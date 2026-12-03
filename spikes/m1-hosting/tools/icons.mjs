@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const variants = { cf: { color: '#3b6fd8', tag: 'CF' }, dbx: { color: '#2e8a57', tag: 'DBX' } };
+const variants = { cf: { color: '#3b6fd8', tag: 'CF' } };
 const browser = await chromium.launch();
 for (const [dir, { color, tag }] of Object.entries(variants)) {
   mkdirSync(join(root, 'web/icons', dir), { recursive: true });

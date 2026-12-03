@@ -1,6 +1,6 @@
 // Minimal service worker: makes the page installable and caches the app shell.
 //  - Navigations are network-first; the cached shell is only an offline fallback.
-//  - API and Dropbox requests are never touched.
+//  - API requests are never touched.
 //  - Static files are cache-first.
 
 const CACHE = 'spike-v2';

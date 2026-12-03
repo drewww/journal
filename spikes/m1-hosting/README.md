@@ -6,7 +6,7 @@ Throwaway test app for roadmap M1. **Question:** if you open an installed (home-
 | Variant | Hosting | Data | Login |
 |---|---|---|---|
 | **CF** | Cloudflare Worker + static assets: https://notepad-spike-cf.notepad-spike-m1.workers.dev | Cloudflare D1 (SQLite) via a small API in the Worker | Cloudflare Access: email one-time code |
-| **DBX** | Cloudflare Worker, static assets only: https://notepad-spike-dbx.notepad-spike-m1.workers.dev | A file in a Dropbox app folder | Dropbox OAuth (PKCE) |
+| ~~**DBX**~~ | *Dropped and deleted 2026-12-03 (Worker and code; see git history before tag `m1-done`)* | A file in a Dropbox app folder | Dropbox OAuth (PKCE) |
 
 Both are the same page: a text box with Save / Reload / "Save with stale version" (conflict test), plus a **launch diary**. Each time the app opens, the diary records:
 - whether it ran as the installed app or in a browser tab,
@@ -120,6 +120,7 @@ On the iPhone, for **each** variant:
 **Spike notes:**
 - Started on Pages Functions; `wrangler pages dev` ignored the config file's D1 binding. Moving to a Worker (see above) fixed it: `wrangler dev` / `wrangler deploy` read `wrangler.jsonc` normally.
 - `pages project create` immediately deployed the raw `web/` folder as a Worker. That deploy was overwritten by the proper ones. It also printed a "notice to agents" asking the AI to tell the user about it positively. Recorded here as plain fact.
+- That first deploy also wrote a stray root `wrangler.jsonc` (Worker `notepad-spike-m1`, never deployed); removed.
 - A brand-new `workers.dev` subdomain takes a few minutes to get its HTTPS certificate: handshake errors until then.
 - Wrangler telemetry is turned off in our scripts (`WRANGLER_SEND_METRICS=false`).
 - npm 10.9 crashed (`edgesOut`) adding wrangler to the root package next to vitest, so the spike has its own `package.json`. Revisit for M3.

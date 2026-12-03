@@ -5,9 +5,7 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "dev:cf": "node tools/build.mjs && cd cf && wrangler dev --port 8788",
-    "dev:dbx": "node tools/build.mjs && cd dbx && wrangler dev --port 8789",
     "deploy:cf": "node tools/build.mjs && cd cf && wrangler deploy",
-    "deploy:dbx": "node tools/build.mjs && cd dbx && wrangler deploy",
     "set-password": "node tools/set-password.mjs"
   },
   "devDependencies": {
