@@ -40,6 +40,36 @@ Scope for the first build. Background and decisions are in design.md (Decision D
 - **Target browsers:** Chrome and Safari on macOS (primary), Safari on iPhone (primary), and Chrome or Edge on the home PC (secondary: checks that the Ctrl-vs-Cmd mapping works).
 
 
+## Running it
+
+```sh
+npm install
+npm run dev            # http://localhost:5173 — also prints a LAN URL for the phone
+npm test               # unit + editor-state tests (Vitest)
+npm run test:browser   # caret/selection checks in Chromium + WebKit (Playwright)
+```
+
+- **Debug panel:** the `{ }` button, top right. It shows live week JSON, the current selection, undo depth, and the two convention toggles, plus *Reset to fixture* and *Load 300-bullet week*.
+- **Saving:** data persists in `localStorage`, so a real session (T16) survives reloads. *Reset to fixture* starts over.
+- **Toolbar:** appears automatically on touch devices. Add `?toolbar` to the URL to see it on desktop.
+- **Phone:** open the LAN URL that `npm run dev` prints (same Wi-Fi). It's plain HTTP, which is fine here.
+
+### Code map
+
+| File | What's in it |
+|---|---|
+| `src/editor/tree.js` | **Start here.** Every structural edit (Enter, Backspace, Tab, move, paste…) as a pure function on a plain JS tree |
+| `src/editor/editor.js` | The keymap: which key runs which command, and arrow-key edge handling |
+| `src/editor/commands.js` | ProseMirror commands wrapping the tree ops; task toggles; Shift-arrow block selection |
+| `src/editor/schema.js` | Document shape: `bullet_list → bullet{id, kind, created, completed} → paragraph, bullet_list?` |
+| `src/editor/convert.js` | ProseMirror doc ↔ tree; cursor ↔ position; minimal-diff transaction |
+| `src/editor/blockselect.js`, `plugins.js`, `bulletview.js` | Whole-bullet selection, clipboard, unique-id safety net, checkbox rendering |
+| `src/week/page.js` | Day editors stacked newest-first; crossing day seams; goal column |
+| `src/week/serialize.js`, `plaintext.js` | Week JSON format (`updated` stamping) and the clipboard text format |
+
+For T15, a good small change to try: in `tree.js`, `defaultKind` decides what kind a new bullet gets; in `editor.js`, `buildKeymap` maps keys to commands.
+
+
 ## 3. Behavior to build
 
 ### P0: Cursor movement & basic editing (the core of the test)
@@ -152,21 +182,23 @@ Ordered by how much they worry me.
 
 ## 7. Results
 
-| Test | Mac Chrome | Mac Safari | iPhone | PC | Notes |
-|---|---|---|---|---|---|
-| T1 | | | | | |
-| T2 | | | | | |
-| T3 | | | | | |
-| T4 | | | | | |
-| T5 | | | | | |
-| T6 | | | | | |
-| T7 | | | | | |
-| T8 | | | | | |
-| T9 | | | | | |
-| T10 | | | | | |
-| T11 | auto | | | | |
-| T12 | auto | | | | |
-| T13 | | | | | |
-| T14 | – | – | | – | |
-| T15 | | | | | |
-| T16 | | | | | |
+Automated runs are done. They're a floor, not a substitute for trying it yourself: headless engines don't tell you how it *feels*, and WebKit isn't exactly Safari.
+
+| Test | Automated (headless) | Mac Chrome | Mac Safari | iPhone | PC | Notes |
+|---|---|---|---|---|---|---|
+| T1 | ✓ Chromium, WebKit | | | | | Goal column through a short bullet; ↓ within a wrapped bullet |
+| T2 | ✓ Chromium, WebKit | | | | | ↑ through depth 5→0 always lands in text |
+| T3 | ✓ Chromium, WebKit | | | | | ↑/↓/←/→ across day seams, through the empty day |
+| T4 | ✓ Chromium, WebKit + state | | | | | Split mid-word → undo restores the bullet and the caret offset |
+| T5 | ✓ state | | | | | Merge with children; undo/redo exact |
+| T6 | ✓ Chromium, WebKit + state | | | | | Tab×3, Shift-Tab×2, undo×5 restores the tree |
+| T7 | ✓ Chromium, WebKit + unit | | | | | Browser: swap with a sibling. Unit tests: hop to the parent's neighbor, stop at the day edge |
+| T8 | ✓ Chromium, WebKit + state | | | | | Checkbox click keeps the caret and focus; Cmd-Enter / Cmd-Shift-Enter |
+| T9 | ✓ Chromium, WebKit | | | | | Shift-↓ snaps to whole bullets; cut from one day, paste into another. *Synthetic clipboard events; real Cmd-X/V still needs a human* |
+| T10 | ✓ Chromium, WebKit | | | | | Indented text → nested bullets; a single line pastes inline |
+| T11 | ✓ state | | | | | JSON round-trip, checked after every fuzz step |
+| T12 | ✓ state | | | | | 500 random ops × 5 seeds: unique ids, `created ≤ updated`, `done ⇔ completed` |
+| T13 | ✓ Chromium, WebKit | | | | | 371 bullets mount in ~4 ms; ~0.1 ms per keystroke (excluding browser paint) |
+| T14 | – | – | – | | – | Not automatable: needs the real iPhone |
+| T15 | – | | | | | You |
+| T16 | – | | | | | You |
