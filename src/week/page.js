@@ -15,8 +15,9 @@ import { formatDayHeader, daysToShow } from './dates.js';
  * @param today     today's date (PT), which decides the days shown
  * @param onChange  () after every edit (the saver debounces)
  * @param onSelect  (info) after every transaction (debug panel)
+ * @param scrollInsetTop  () => px hidden under the sticky header
  */
-export function createWeekPage(root, { doc: week, today, onChange, onSelect } = {}) {
+export function createWeekPage(root, { doc: week, today, onChange, onSelect, scrollInsetTop } = {}) {
   root.replaceChildren();
   const ctx = getCtx();
   const days = [];
@@ -101,6 +102,7 @@ export function createWeekPage(root, { doc: week, today, onChange, onSelect } = 
       place: body,
       tree: dayFromJSON(day.saved, ctx),
       nav,
+      scrollInsetTop,
       onChange: (view, tr) => {
         if (tr.docChanged) onChange?.();
         onSelect?.(info());

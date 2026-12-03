@@ -153,10 +153,13 @@ test.describe('typing always lands somewhere visible', () => {
     const c = window.notepad.cursor();
     return { focused: c.focused, date: window.notepad.dates()[c.day], offset: c.offset };
   });
-  /** Is the caret inside the viewport? */
+  /** Is the caret in view: below the sticky top bar and above the window's bottom? */
+  // (ProseMirror's coordinates: the DOM selection's rect is all zeros in an empty bullet.)
   const caretVisible = (page) => page.evaluate(() => {
-    const r = window.getSelection().getRangeAt(0).getBoundingClientRect();
-    return r.top >= 0 && r.bottom <= innerHeight;
+    const view = window.notepad.page.activeView();
+    const r = view.coordsAtPos(view.state.selection.head);
+    const bar = document.querySelector('.topbar').getBoundingClientRect().bottom;
+    return r.top >= bar && r.bottom <= innerHeight;
   });
 
   test('after every way of switching weeks, the cursor is at the top day, in view', async ({ page, browserName }) => {
@@ -190,6 +193,36 @@ test.describe('typing always lands somewhere visible', () => {
     });
     await page.keyboard.type('!');
     expect((await outline(page, 0))[1]).toBe('[ ] short!');
+    expect(await caretVisible(page)).toBe(true);
+  });
+
+  /** px from the top bar's bottom edge to an element's top (negative = hidden under the bar). */
+  const belowBar = (page, selector, i) => page.evaluate(([sel, n]) =>
+    document.querySelectorAll(sel)[n].getBoundingClientRect().top
+      - document.querySelector('.topbar').getBoundingClientRect().bottom, [selector, i]);
+
+  test('arrowing up into a line hidden under the header scrolls it out from under the header', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 320 }); // short window, so the page scrolls
+    await place(page, 2, 'second of Monday', 3);
+    // Scroll so the line above the caret sits mostly under the sticky header.
+    await page.evaluate(() => {
+      const target = [...document.querySelectorAll('.day')][2].querySelector('li.bullet p');
+      const bar = document.querySelector('.topbar').getBoundingClientRect().bottom;
+      window.scrollBy(0, target.getBoundingClientRect().top - bar + 18);
+    });
+    expect(await belowBar(page, '.day:nth-of-type(3) li.bullet p', 0)).toBeLessThan(0); // setup worked
+    await page.keyboard.press('ArrowUp');
+    await expect.poll(() => page.evaluate(() => window.notepad.cursor().text)).toBe('first of Monday');
+    expect(await caretVisible(page)).toBe(true);
+  });
+
+  test('jumping to a day shows its header fully below the top bar', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 320 });
+    await place(page, 0, 'short', 0);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    expect(await belowBar(page, '.day-header', 1)).toBeLessThan(0); // setup: header scrolled away above
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowDown');
+    expect(await belowBar(page, '.day-header', 1)).toBeGreaterThanOrEqual(0);
     expect(await caretVisible(page)).toBe(true);
   });
 

@@ -12,6 +12,9 @@
 * { box-sizing: border-box; }
 
 html {
+  /* Scrolling stops below the sticky top bar (height measured in ui/insets.js). */
+  scroll-padding-top: var(--scroll-inset-top, 64px);
+  scroll-padding-bottom: 24px;
   /* No double-tap zoom: two quick taps on nearby checkboxes must stay two
      separate taps (iOS otherwise treats them as one gesture). */
   touch-action: manipulation;

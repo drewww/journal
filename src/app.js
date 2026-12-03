@@ -21,7 +21,7 @@ const STATUS_TEXT = {
   'load-error': "Couldn't load",
 };
 
-export function createApp({ store, els, now = () => new Date(), onPage = () => {}, onSelect }) {
+export function createApp({ store, els, now = () => new Date(), onPage = () => {}, onSelect, scrollInsetTop }) {
   let today = todayPT(now());
   let weekId = null;
   let page = null;
@@ -76,7 +76,7 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
     saver?.dispose();
     page?.destroy();
     const t0 = performance.now();
-    page = createWeekPage(els.root, { doc, today, onChange: () => saver.changed(), onSelect });
+    page = createWeekPage(els.root, { doc, today, onChange: () => saver.changed(), onSelect, scrollInsetTop });
     saver = createSaver({ store, weekId, version, snapshot: () => page.snapshot(), onStatus: showStatus, onConflict });
     showStatus('saved');
     console.log(`[notepad] mounted ${page.days.length} days in ${(performance.now() - t0).toFixed(1)} ms`);

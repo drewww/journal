@@ -16,6 +16,7 @@ import { sampleWeeks, perfWeeks } from './dev/sample.js';
 import { todayPT } from './week/dates.js';
 import { installTestHooks } from './dev/hooks.js';
 import { createShortcutsDialog } from './ui/shortcuts.js';
+import { trackTopbar } from './ui/insets.js';
 
 const params = new URLSearchParams(location.search);
 const debugMode = params.has('debug') || !!window.__NOTEPAD_TEST__;
@@ -35,12 +36,14 @@ const els = {
 
 let app = null;
 let debug = null;
+const scrollInsetTop = trackTopbar(document.querySelector('.topbar'));
 
 function boot(seed) {
   app?.destroy();
   app = createApp({
     store: createMemoryStore({ seed }),
     els,
+    scrollInsetTop,
     onSelect: (info) => debug?.showSelection(info),
     onPage: (page) => debug?.showJSON(page.snapshot()),
   });
