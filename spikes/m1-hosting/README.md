@@ -83,7 +83,7 @@ On the iPhone, for **each** variant:
 | | CF (Access + D1) | DBX (Dropbox) |
 |---|---|---|
 | URL | notepad-spike-cf.notepad-spike-m1.workers.dev | notepad-spike-dbx.notepad-spike-m1.workers.dev |
-| Sign-in inside the installed app | Not needed at install: opened from the home screen already signed in (iOS appears to copy Safari's cookies into the app when it's added). Re-login after expiry/revoke: **untested** | dropped |
+| Sign-in inside the installed app | Not needed at install: opened from the home screen already signed in (iOS appears to copy Safari's cookies into the app when it's added). **Re-login after revoke: FAILS.** Access login page → *Sign in with Google* → passkey → back to Cloudflare → infinite redirect loop. Afterwards the app shows Access's *"current authentication token expired"* with no way to recover inside the app. Only fix: delete and re-add from Safari | dropped |
 | Re-logins over ~5 days | | |
 | Survives phone restart | | |
 | Cross-device save/reload | ✓ both directions: phone (installed app) ↔ laptop Chrome | dropped |
@@ -94,6 +94,8 @@ On the iPhone, for **each** variant:
 | Notes | | |
 
 **Decision (2026-12-03): Dropbox path dropped.** Its benefits (files you own, free version history, no server) are real, but the slow cross-site saves (~0.5–1 s) are a big cost for a journaling app. Cloudflare has just worked: fast on mobile, laptop sign-in fine. The DBX code stays in the repo for reference; its phone test is skipped.
+
+**Finding (2026-12-03): Access + installed iOS app can't recover from an expired or revoked session.** Likely cause: the cross-site login chain (app → cloudflareaccess.com → Google → back), which in an iOS standalone web app may run in a separate browser context and/or have its cookies blocked, so the app never receives a fresh CF_Authorization cookie and keeps the revoked one. Not confirmed; the service worker leaves navigations to the network and skips `/cdn-cgi/`, so it's probably not involved. Options: one-time-PIN login (still cross-site), app-level same-origin login (password/passkey → long-lived first-party session cookie), or accepting reinstalls.
 
 **Access session length:** 7 days (seen on laptop via *sessionExpires*).
 
