@@ -6,7 +6,7 @@
 
 import { randomId } from './editor/ids.js';
 import { escapeText, SCHEMA_VERSION } from './week/serialize.js';
-import { todayPT, addDays, isoWeekId } from './week/dates.js';
+import { todayPT, addDays, weekIdOf } from './week/dates.js';
 
 /** Indented outline → stored nodes. "[ ] " open, "[x] " done, else note. */
 function nodes(src, created) {
@@ -66,7 +66,7 @@ export function fixtureWeek(today = todayPT()) {
   const d2 = addDays(today, -2);
   return {
     schemaVersion: SCHEMA_VERSION,
-    week: isoWeekId(today),
+    week: weekIdOf(today),
     days: {
       [d2]: nodes(BUSY, at(d2)),
       [d1]: [],
@@ -82,5 +82,5 @@ export function perfWeek(today = todayPT()) {
     const date = addDays(today, -i);
     days[date] = nodes(BUSY + BUSY.slice(0, 120), `${date}T16:00:00.000Z`);
   }
-  return { schemaVersion: SCHEMA_VERSION, week: isoWeekId(today), days };
+  return { schemaVersion: SCHEMA_VERSION, week: weekIdOf(today), days };
 }
