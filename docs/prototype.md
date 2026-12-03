@@ -51,7 +51,7 @@ npm run test:browser   # caret/selection checks in Chromium + WebKit (Playwright
 
 - **Debug panel:** the `{ }` button, top right. It shows live week JSON, the current selection, undo depth, and the two convention toggles, plus *Reset to fixture* and *Load 300-bullet week*.
 - **Saving:** data persists in `localStorage`, so a real session (T16) survives reloads. *Reset to fixture* starts over.
-- **Toolbar:** appears automatically on touch devices. Add `?toolbar` to the URL to see it on desktop.
+- **Toolbar:** appears in the top bar on touch devices. Add `?toolbar` to the URL to see it on desktop. **+** starts a new task at the end of today; tapping the blank space under any day does the same for that day.
 - **Phone:** open the LAN URL that `npm run dev` prints (same Wi-Fi). It's plain HTTP, which is fine here.
 
 ### Code map

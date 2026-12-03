@@ -5,6 +5,7 @@ import './styles.css';
 import { createWeekPage } from './week/page.js';
 import { createToolbar } from './ui/toolbar.js';
 import { createDebugPanel } from './ui/debug.js';
+import { fitToVisualViewport } from './ui/viewport.js';
 import { fixtureWeek, perfWeek } from './fixtures.js';
 import { cursorInfo, docToTree, posForCursor } from './editor/convert.js';
 import { isBlockSelection } from './editor/blockselect.js';
@@ -55,11 +56,17 @@ mount(week);
 
 document.getElementById('debug-toggle').addEventListener('click', () => debug.toggle());
 
-// Toolbar on touch devices (or ?toolbar to force it on desktop).
+fitToVisualViewport(document.querySelector('.app'));
+
+// Toolbar in the top bar on touch devices (or ?toolbar to force it on desktop).
 const touch = matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('toolbar');
 if (touch) {
   document.body.classList.add('has-toolbar');
-  document.body.append(createToolbar(() => page.activeView()));
+  const toolbar = createToolbar({
+    getView: () => page.activeView(),
+    addToday: () => page.addToToday(),
+  });
+  document.querySelector('.topbar').insertBefore(toolbar, document.getElementById('debug-toggle'));
 }
 
 // Hooks for the console and the browser tests (e2e/).

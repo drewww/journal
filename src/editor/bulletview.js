@@ -21,15 +21,36 @@ export class BulletView {
     this.marker = document.createElement('span');
     this.marker.className = 'marker';
     this.marker.contentEditable = 'false';
-    // Keep focus and caret where they are.
-    for (const type of ['pointerdown', 'mousedown', 'touchstart']) {
-      this.marker.addEventListener(type, (e) => e.preventDefault(), { passive: false });
-    }
-    this.marker.addEventListener('click', (e) => {
-      e.preventDefault();
+    const toggle = () => {
       if (this.node.attrs.kind === 'note') return;
       setKinds(toggledDoneKind, [this.node.attrs.id])(view.state, view.dispatch);
+    };
+
+    // Mouse: cancel mousedown so focus and caret stay put; toggle on click.
+    this.marker.addEventListener('mousedown', (e) => e.preventDefault());
+    this.marker.addEventListener('click', (e) => {
+      e.preventDefault();
+      toggle();
     });
+
+    // Touch: iOS never fires `click` if touchstart is cancelled, and if it
+    // isn't, the click also moves the caret. So we treat a touch that ends
+    // where it started as a tap: toggle, and cancel the touchend so iOS
+    // doesn't follow up with focus/caret changes. A touch that moved is a
+    // scroll and is left alone.
+    let start = null;
+    this.marker.addEventListener('touchstart', (e) => {
+      const t = e.touches[0];
+      start = { x: t.clientX, y: t.clientY };
+    }, { passive: true });
+    this.marker.addEventListener('touchend', (e) => {
+      const t = e.changedTouches[0];
+      const tap = start && Math.hypot(t.clientX - start.x, t.clientY - start.y) < 10;
+      start = null;
+      if (!tap) return;
+      e.preventDefault();
+      toggle();
+    }, { passive: false });
 
     this.contentDOM = document.createElement('div');
     this.contentDOM.className = 'body';

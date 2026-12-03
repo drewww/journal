@@ -4,7 +4,7 @@
 import { Selection, TextSelection } from 'prosemirror-state';
 import { createDayEditor, setSelection } from '../editor/editor.js';
 import { docToTree, posForCursor } from '../editor/convert.js';
-import { getCtx } from '../editor/commands.js';
+import { getCtx, appendBullet } from '../editor/commands.js';
 import { nowISO } from '../editor/ids.js';
 import { dayFromJSON, dayToJSON, sortedDates, SCHEMA_VERSION } from './serialize.js';
 import { formatDayHeader, todayPT } from './dates.js';
@@ -78,10 +78,14 @@ export function createWeekPage(root, week, { onChange, onSelect } = {}) {
     if (date === today) header.dataset.today = '';
     const body = document.createElement('div');
     body.className = 'day-body';
-    section.append(header, body);
+    // The blank space under a day: tap it to start a new bullet there.
+    const tail = document.createElement('div');
+    tail.className = 'day-tail';
+    section.append(header, body, tail);
     root.append(section);
 
     const day = { date, saved: week.days[date], view: null };
+    tail.addEventListener('click', () => addToDay(day));
     day.view = createDayEditor({
       place: body,
       tree: dayFromJSON(week.days[date], ctx),
@@ -120,6 +124,13 @@ export function createWeekPage(root, week, { onChange, onSelect } = {}) {
     return day ? { date: day.date, view: day.view } : null;
   }
 
+  /** New bullet at the end of a day (or its trailing blank one), focused. */
+  function addToDay(day) {
+    goalX = null;
+    day.view.focus();
+    appendBullet(day.view.state, day.view.dispatch);
+  }
+
   /** Caret at the end of today's first bullet, without scrolling the page. */
   function focusToday() {
     const first = days[0]?.view;
@@ -128,7 +139,7 @@ export function createWeekPage(root, week, { onChange, onSelect } = {}) {
     const { doc } = first.state;
     const pos = posForCursor(doc, { id: doc.firstChild.firstChild.attrs.id, offset: Infinity });
     first.dispatch(first.state.tr.setSelection(TextSelection.create(doc, pos)));
-    window.scrollTo(0, 0);
+    root.closest('.scroller')?.scrollTo(0, 0);
   }
 
   return {
@@ -136,6 +147,7 @@ export function createWeekPage(root, week, { onChange, onSelect } = {}) {
     activeView: () => active,
     snapshot,
     focusToday,
+    addToToday: () => days[0] && addToDay(days[0]),
     destroy() {
       clearTimeout(timer);
       for (const d of days) d.view.destroy();

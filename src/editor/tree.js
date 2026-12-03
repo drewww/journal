@@ -99,6 +99,19 @@ export function splitBullet(tree, cursor, ctx) {
   return { tree, cursor: { id: created.id, offset: 0 } };
 }
 
+/**
+ * "+" button / tapping below a day: a new task at the end of the day. If the
+ * day already ends with a blank bullet, use that one instead.
+ */
+export function appendBullet(tree, ctx) {
+  tree = clone(tree);
+  const last = tree[tree.length - 1];
+  if (last && isBlank(last)) return { tree, cursor: { id: last.id, offset: 0 } };
+  const b = newBullet(ctx, 0);
+  tree.push(b);
+  return { tree, cursor: { id: b.id, offset: 0 } };
+}
+
 // ---------------------------------------------------------------------------
 // Backspace at start / Delete at end
 

@@ -13,7 +13,9 @@ export default defineConfig({
     reuseExistingServer: true,
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1000, height: 800 } } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 1000, height: 800 } } },
+    { name: 'chromium', testMatch: 'editor.spec.js', use: { ...devices['Desktop Chrome'], viewport: { width: 1000, height: 800 } } },
+    { name: 'webkit', testMatch: 'editor.spec.js', use: { ...devices['Desktop Safari'], viewport: { width: 1000, height: 800 } } },
+    // Touch emulation (Chromium; headless WebKit's touch/mouse coordinates are unreliable here).
+    { name: 'touch', testMatch: 'touch.spec.js', use: { ...devices['Pixel 7'] } },
   ],
 });

@@ -2,62 +2,9 @@
 // Run: npm run test:browser   (Chromium + WebKit)
 import { test, expect } from '@playwright/test';
 
-const LONG = 'Thinking out loud: ' + 'the main thing I want is that it opens to this week and stays out of the way. '.repeat(5).trim();
+import { LONG, seed, cursor, outline, place, click } from './fixture.js';
 
-/** Stored-node helper: "[ ] text" → open, "[x] text" → done. */
-let n = 0;
-function b(label, children = []) {
-  let kind = 'note';
-  let text = label;
-  if (label.startsWith('[ ] ')) { kind = 'open'; text = label.slice(4); }
-  if (label.startsWith('[x] ')) { kind = 'done'; text = label.slice(4); }
-  const t = '2026-12-01T00:00:00.000Z';
-  return { id: `e${++n}`, kind, text, created: t, updated: t, completed: kind === 'done' ? t : null, children };
-}
-
-const WEEK = {
-  schemaVersion: 1,
-  week: '2026-W49',
-  days: {
-    '2026-12-02': [
-      b('[ ] The quick brown fox jumps over the lazy dog again and again'),
-      b('[ ] short'),
-      b('[ ] Pack my box with five dozen liquor jugs, then pack another box'),
-      b(LONG),
-      b('level0', [b('level1', [b('level2', [b('level3', [b('level4', [b('level5 is the last bullet of the day')])])])])]),
-    ],
-    '2026-12-01': [],
-    '2026-11-30': [b('[ ] first of Monday'), b('second of Monday')],
-  },
-};
-
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript((week) => {
-    if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('notepad.prototype.week', JSON.stringify(week));
-      sessionStorage.setItem('seeded', '1');
-    }
-  }, WEEK);
-  await page.goto('/');
-  await page.waitForFunction(() => window.notepad?.page);
-});
-
-// Native caret moves reach ProseMirror via the async selectionchange event,
-// so let a couple of frames pass before reading.
-const settle = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-const cursor = async (page) => { await settle(page); return page.evaluate(() => window.notepad.cursor()); };
-// Headless WebKit on this macOS version delivers mouse clicks at the wrong
-// coordinates (even on a blank page), so there we dispatch the events on the
-// element instead. Chromium uses real mouse clicks.
-async function click(locator, browserName) {
-  if (browserName !== 'webkit') return locator.click();
-  for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
-    await locator.dispatchEvent(type, { bubbles: true, cancelable: true });
-  }
-}
-const outline = (page, day) => page.evaluate((d) => window.notepad.outline(d), day);
-const place = (page, day, prefix, offset) =>
-  page.evaluate(([d, p, o]) => window.notepad.place(d, p, o), [day, prefix, offset]);
+test.beforeEach(({ page }) => seed(page));
 
 test.describe('T1 goal column', () => {
   test('↓ through a short bullet returns to the original column', async ({ page }) => {
@@ -207,6 +154,12 @@ test.describe('T8 tasks', () => {
     await page.keyboard.press('ControlOrMeta+Shift+Enter');
     expect((await outline(page, 2))[1]).toBe('[x] second of Monday');
   });
+});
+
+test('clicking the space under a day starts a bullet at its end', async ({ page, browserName }) => {
+  await click(page.locator('.day').nth(1).locator('.day-tail'), browserName);
+  const c = await cursor(page);
+  expect([c.day, c.text, c.kind]).toEqual([1, '', 'open']);
 });
 
 test.describe('T9/T10 whole-bullet clipboard', () => {

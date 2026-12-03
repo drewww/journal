@@ -1,52 +1,51 @@
-// Touch toolbar, pinned just above the on-screen keyboard.
-// Buttons never take focus, so the keyboard stays open.
+// Touch toolbar, shown in the top bar on touch devices.
+// Buttons never take focus, so an open keyboard stays open.
 
 import { undo } from 'prosemirror-history';
 import * as C from '../editor/commands.js';
 
-const ACTIONS = [
-  ['⇤', 'Outdent', C.outdent],
-  ['⇥', 'Indent', C.indent],
-  ['☐', 'Task / note', C.toggleTask],
-  ['✓', 'Done', C.toggleDone],
-  ['↑', 'Move up', C.moveUp],
-  ['↓', 'Move down', C.moveDown],
-  ['↶', 'Undo', undo],
-];
+/**
+ * @param getView   () => the day editor the commands act on
+ * @param addToday  () => start a new bullet at the end of today
+ */
+export function createToolbar({ getView, addToday }) {
+  const onView = (cmd) => () => {
+    const view = getView();
+    if (!view) return;
+    cmd(view.state, view.dispatch, view);
+    view.focus();
+  };
+  const actions = [
+    ['+', 'New bullet today', addToday],
+    ['⇤', 'Outdent', onView(C.outdent)],
+    ['⇥', 'Indent', onView(C.indent)],
+    ['☐', 'Task / note', onView(C.toggleTask)],
+    ['✓', 'Done', onView(C.toggleDone)],
+    ['↑', 'Move up', onView(C.moveUp)],
+    ['↓', 'Move down', onView(C.moveDown)],
+    ['↶', 'Undo', onView(undo)],
+  ];
 
-export function createToolbar(getView) {
   const bar = document.createElement('div');
   bar.className = 'toolbar';
-  for (const [label, title, cmd] of ACTIONS) {
+  for (const [label, title, run] of actions) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.textContent = label;
     btn.title = title;
     btn.setAttribute('aria-label', title);
-    for (const type of ['pointerdown', 'mousedown', 'touchstart']) {
-      btn.addEventListener(type, (e) => e.preventDefault(), { passive: false });
-    }
-    // touchstart is prevented, so act on pointerup (fires on touch + mouse).
-    btn.addEventListener('pointerup', () => {
-      const view = getView();
-      if (!view) return;
-      cmd(view.state, view.dispatch, view);
-      view.focus();
-    });
+    // Mouse: don't steal focus; act on click.
+    btn.addEventListener('mousedown', (e) => e.preventDefault());
+    btn.addEventListener('click', run);
+    // Touch: act on touchend and cancel it, which suppresses the follow-up
+    // click and keeps focus in the editor. Acting inside touchend also counts
+    // as a user gesture, so focusing the editor can open the keyboard.
+    btn.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+    btn.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      run();
+    }, { passive: false });
     bar.append(btn);
   }
-
-  // Keep the bar glued to the top of the keyboard (visualViewport shrinks
-  // when the iOS keyboard opens; the layout viewport doesn't).
-  const vv = window.visualViewport;
-  const place = () => {
-    if (!vv) return;
-    const hidden = window.innerHeight - (vv.offsetTop + vv.height);
-    bar.style.transform = `translateY(${-Math.max(0, hidden)}px)`;
-  };
-  vv?.addEventListener('resize', place);
-  vv?.addEventListener('scroll', place);
-  place();
-
   return bar;
 }
