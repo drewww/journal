@@ -83,7 +83,7 @@ On the iPhone, for **each** variant:
 | | CF (Access + D1) | DBX (Dropbox) |
 |---|---|---|
 | URL | notepad-spike-cf.notepad-spike-m1.workers.dev | notepad-spike-dbx.notepad-spike-m1.workers.dev |
-| Sign-in inside the installed app | Not needed at install: opened from the home screen already signed in (iOS appears to copy Safari's cookies into the app when it's added). **Re-login after revoke: FAILS.** Access login page → *Sign in with Google* → passkey → back to Cloudflare → infinite redirect loop. Afterwards the app shows Access's *"current authentication token expired"* with no way to recover inside the app. Only fix: delete and re-add from Safari | dropped |
+| Sign-in inside the installed app | **With in-app password sign-in: ✓ clean re-login after revoke.** With Access (before): not needed at install: opened from the home screen already signed in (iOS appears to copy Safari's cookies into the app when it's added). **Re-login after revoke: FAILS.** Access login page → *Sign in with Google* → passkey → back to Cloudflare → infinite redirect loop. Afterwards the app shows Access's *"current authentication token expired"* with no way to recover inside the app. Only fix: delete and re-add from Safari | dropped |
 | Re-logins over ~5 days | | |
 | Survives phone restart | | |
 | Cross-device save/reload | ✓ both directions: phone (installed app) ↔ laptop Chrome | dropped |
@@ -107,10 +107,17 @@ On the iPhone, for **each** variant:
   - Password set via `npm run set-password`; Access turned off (the address serves the app; the API answers 401 without a session).
   - Laptop Chrome sign-in works, and 1Password saved and autofilled it.
   - iPhone sign-in works; saves sync both ways.
+  - **Revoke test passes:** *Sign out everywhere* on the laptop → the installed iPhone app shows the app's own password box → signing in works cleanly.
 
 **Access session length (before the change):** 7 days (seen on laptop via *sessionExpires*).
 
-**Spike notes so far:**
+**M1 outcome (2026-12-03): done.**
+- **Hosting:** Cloudflare Worker + static assets + D1.
+- **Sign-in:** in-app password sign-in with long-lived sessions. Cloudflare Access is not used: its redirect-based login fails intermittently in installed iOS apps.
+- **Dropbox:** dropped (slow saves).
+- **Still open:** custom domain vs the `workers.dev` subdomain; decide before M4.
+
+**Spike notes:**
 - Started on Pages Functions; `wrangler pages dev` ignored the config file's D1 binding. Moving to a Worker (see above) fixed it: `wrangler dev` / `wrangler deploy` read `wrangler.jsonc` normally.
 - `pages project create` immediately deployed the raw `web/` folder as a Worker. That deploy was overwritten by the proper ones. It also printed a "notice to agents" asking the AI to tell the user about it positively. Recorded here as plain fact.
 - A brand-new `workers.dev` subdomain takes a few minutes to get its HTTPS certificate: handshake errors until then.

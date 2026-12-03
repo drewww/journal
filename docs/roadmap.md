@@ -32,7 +32,7 @@ M1 Hosting/auth spike ────┘                                ▲
 | | Milestone | Ends with | Size |
 |---|---|---|---|
 | M0 | Editor prototype | ✅ **Done (2026-12-02, tag `m0-approved`):** ProseMirror is a go | L |
-| M1 | Hosting & auth spike | **Cloudflare chosen (2026-12-03)**; Dropbox dropped (slow saves). Installed-app phone test in progress | S |
+| M1 | Hosting & auth spike | ✅ **Done (2026-12-03, tag `m1-done`):** Cloudflare Worker + D1 with in-app password sign-in (Access fails in installed iOS apps); Dropbox dropped | S |
 | M2 | Week page, local-only | Usable journal on one device (browser storage) | M |
 | M3 | Server + sync | Usable on all desktops, synced | M |
 | M4 | Installable PWA | Daily use on phone | S–M |
@@ -107,7 +107,8 @@ Tailscale/Pi (A2) isn't spiked. The storage interface keeps it available later.
   - Routes: `GET /api/weeks/:id`, `PUT /api/weeks/:id` (body: doc + baseVersion, returns 409 with the current doc if the version is stale), `GET /api/weeks` (list, needed by export).
   - Storage: a D1 table `weeks(id TEXT PRIMARY KEY, doc TEXT, version INTEGER, updated_at TEXT)`.
   - Version check: a conditional `UPDATE … WHERE version = ?`.
-- Deploy with Wrangler (Cloudflare's command-line tool); put Pages + Worker behind Cloudflare Access.
+- Deploy with Wrangler (Cloudflare's command-line tool) as a Worker with static assets.
+- **Auth, from M1:** in-app password sign-in. Port `spikes/m1-hosting/cf/src/auth.js`: PBKDF2 hash as a Worker secret, `sessions` table keyed by token hash, a 1-year session cookie that page scripts can't read and other sites can't send, rate-limited logins, sign out everywhere. **Not** Cloudflare Access.
 - A `storage/http.js` adapter implementing the M2 interface.
 
 **Scope (if Dropbox):** no server. A `storage/dropbox.js` adapter: one file per week (`/weeks/2026-W49.json`); the version is Dropbox's revision id; writes only succeed if the file is still at that revision; a write conflict maps to `conflict`. Login via Dropbox OAuth (PKCE), with tokens in IndexedDB.

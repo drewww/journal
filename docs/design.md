@@ -124,7 +124,7 @@ Ruled out early: **iCloud as a backend.** There's no browser-accessible iCloud D
 
 **A1. Cloudflare (Pages + Workers + D1/KV), auth via Cloudflare Access**
 - Static PWA on Pages, small JS API on a Worker, data in D1 (SQLite) or KV.
-- Auth: Cloudflare Access (free tier) puts an email-one-time-code login in front of the whole site with zero auth code on our side. Session lasts weeks.
+- Auth: Cloudflare Access (free tier) puts an email-one-time-code login in front of the whole site with zero auth code on our side. Session lasts weeks. *(Superseded by M1: Access fails in installed iOS apps; using in-app password sign-in instead. See resolution below.)*
 - ➕ $0, always up, HTTPS automatic (required for PWA), works on every device including the work laptop with nothing installed. Cron triggers for backups built in.
 - ➖ Vendor-specific runtime (mitigated — see Decision E). Data isn't literally files you can `ls`.
 
@@ -146,7 +146,15 @@ Ruled out early: **iCloud as a backend.** There's no browser-accessible iCloud D
 
 > Tentatively A1, with potentially the Dropbox-based A3.
 
-> **Resolved (2026-12-03, M1):** A1, Cloudflare. Built as a Worker + static assets (not classic Pages) + D1, behind Cloudflare Access (Cloudflare-account login, all traffic, 7-day sessions). Dropbox dropped for now: slow saves. Storage medium for B3 is therefore D1.
+> **Resolved (2026-12-03, M1):** A1, Cloudflare, built as a Worker + static assets (not classic Pages) + D1. Storage medium for B3 is therefore D1. Dropbox dropped for now: slow saves.
+>
+> **Auth changed from the plan:** Cloudflare Access is *not* used. Its sign-in is a chain of cross-site redirects that fails intermittently inside an installed iOS app once a session ends: redirect loops, and a stale token with no way to recover. Instead, the app signs in on its own origin:
+> - a password form, checked against a PBKDF2 hash stored as a Worker secret;
+> - a 1-year session cookie that page scripts can't read and other sites can't send, renewed while in use;
+> - sessions in D1, stored by token hash; "sign out everywhere" ends them all;
+> - rate-limited logins.
+>
+> Verified on laptop and iPhone, including re-login after a revoke. Passkeys could replace the password later. See `spikes/m1-hosting/README.md`.
 
 
 ## Decision B — Data model & storage format (your Q2, Q12)
