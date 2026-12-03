@@ -1,9 +1,8 @@
-// Debug panel: live week JSON, selection info, convention toggles, fixtures.
+// Debug panel (?debug): live week JSON, selection info, event log, viewport, sample data.
 
 import { undoDepth, redoDepth } from 'prosemirror-history';
 import { cursorInfo } from '../editor/convert.js';
 import { isBlockSelection, blockRoots } from '../editor/blockselect.js';
-import { settings } from '../editor/settings.js';
 import { onLog } from '../debuglog.js';
 
 export function createDebugPanel({ onReset, onPerf, getJSON }) {
@@ -15,23 +14,8 @@ export function createDebugPanel({ onReset, onPerf, getJSON }) {
       <strong>Debug</strong> <code class="debug-build"></code>
       <button type="button" data-act="close">Close</button>
     </div>
-    <fieldset>
-      <legend>Conventions</legend>
-      <label>Enter at end of a parent
-        <select data-setting="enterOnParent">
-          <option value="firstChild">new first child</option>
-          <option value="sibling">new sibling after subtree</option>
-        </select>
-      </label>
-      <label>Shift-Tab (outdent)
-        <select data-setting="outdentMode">
-          <option value="siblingsBecomeChildren">following siblings become children</option>
-          <option value="logical">following siblings stay put</option>
-        </select>
-      </label>
-    </fieldset>
     <div class="debug-row">
-      <button type="button" data-act="reset">Reset to fixture</button>
+      <button type="button" data-act="reset">Reset to sample data</button>
       <button type="button" data-act="perf">Load 300-bullet week</button>
       <button type="button" data-act="copy">Copy JSON</button>
     </div>
@@ -40,12 +24,6 @@ export function createDebugPanel({ onReset, onPerf, getJSON }) {
     <details><summary>Viewport</summary><pre class="debug-vp"></pre></details>
     <details open><summary>Week JSON</summary><pre class="debug-json"></pre></details>
   `;
-  for (const select of panel.querySelectorAll('select[data-setting]')) {
-    select.value = settings[select.dataset.setting];
-    select.addEventListener('change', () => {
-      settings[select.dataset.setting] = select.value;
-    });
-  }
   panel.querySelector('.debug-build').textContent = typeof __BUILD__ === 'undefined' ? 'dev' : __BUILD__;
   const logEl = panel.querySelector('.debug-log');
   onLog((entries) => { logEl.textContent = entries.slice().reverse().join('\n') || '(empty)'; });
@@ -73,7 +51,7 @@ export function createDebugPanel({ onReset, onPerf, getJSON }) {
   panel.addEventListener('click', (e) => {
     const act = e.target.dataset?.act;
     if (act === 'close') panel.hidden = true;
-    if (act === 'reset' && confirm('Replace everything with the fixture data?')) onReset();
+    if (act === 'reset' && confirm('Replace everything with sample data?')) onReset();
     if (act === 'perf' && confirm('Replace everything with a synthetic 300-bullet week?')) onPerf();
     if (act === 'copy') navigator.clipboard.writeText(JSON.stringify(getJSON(), null, 2));
   });
@@ -85,7 +63,7 @@ export function createDebugPanel({ onReset, onPerf, getJSON }) {
       if (!panel.hidden) this.showJSON(getJSON());
     },
     showJSON(week) {
-      if (!panel.hidden) json.textContent = JSON.stringify(week, null, 2);
+      if (!panel.hidden && week) json.textContent = JSON.stringify(week, null, 2);
     },
     showSelection(info) {
       if (panel.hidden || !info) return;

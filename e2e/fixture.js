@@ -4,7 +4,7 @@ export const LONG = 'Thinking out loud: ' + 'the main thing I want is that it op
 
 /** Stored-node helper: "[ ] text" → open, "[x] text" → done. */
 let n = 0;
-function b(label, children = []) {
+export function b(label, children = []) {
   let kind = 'note';
   let text = label;
   if (label.startsWith('[ ] ')) { kind = 'open'; text = label.slice(4); }
@@ -13,7 +13,7 @@ function b(label, children = []) {
   return { id: `e${++n}`, kind, text, created: t, updated: t, completed: kind === 'done' ? t : null, children };
 }
 
-const WEEK = {
+export const WEEK = {
   schemaVersion: 1,
   week: '2026-W49',
   days: {
@@ -29,14 +29,20 @@ const WEEK = {
   },
 };
 
-export async function seed(page) {
-  await page.addInitScript((week) => {
-    if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('notepad.prototype.week', JSON.stringify(week));
-      sessionStorage.setItem('seeded', '1');
-    }
-  }, WEEK);
-  await page.goto('/');
+// Tests run as if it's Wednesday 2026-12-02, 10:00 Pacific, in week 2026-W49.
+export const NOW = '2026-12-02T18:00:00Z';
+
+/**
+ * Load the app with a fixed clock and seeded weeks (default: just WEEK).
+ * The clock is fixed, not frozen: timers still run.
+ */
+export async function seed(page, { weeks = { '2026-W49': WEEK }, now = NOW, url = '/' } = {}) {
+  await page.clock.setFixedTime(new Date(now));
+  await page.addInitScript((w) => {
+    window.__NOTEPAD_TEST__ = true;
+    window.__NOTEPAD_SEED__ = w;
+  }, weeks);
+  await page.goto(url);
   await page.waitForFunction(() => window.notepad?.page);
 }
 

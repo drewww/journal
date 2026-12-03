@@ -3,14 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Notepad (prototype)</title>
+    <title>Notepad</title>
   </head>
   <body>
     <header class="topbar">
-      <span class="title">Notepad <span class="badge">prototype</span></span>
-      <button id="debug-toggle" type="button" title="Debug panel">{ }</button>
+      <span class="title">Notepad</span>
+      <span id="status" class="status" data-status="loading" aria-live="polite">Loading…</span>
+      <button id="debug-toggle" type="button" title="Debug panel" hidden>{ }</button>
     </header>
-    <main id="week" class="page"></main>
+    <main class="page">
+      <nav class="weeknav" aria-label="Weeks">
+        <button id="prev-week" type="button" title="Previous week (⌘[)" aria-label="Previous week">‹</button>
+        <span id="week-label" class="week-label"></span>
+        <button id="next-week" type="button" title="Next week (⌘])" aria-label="Next week">›</button>
+        <button id="this-week" type="button" class="this-week" title="This week (⌘.)" hidden>This week</button>
+      </nav>
+      <div id="conflict" class="conflict" role="alert" hidden></div>
+      <div id="week"></div>
+      <footer class="footer">
+        Export everything:
+        <button id="export-json" type="button" class="link">JSON</button> ·
+        <button id="export-md" type="button" class="link">Markdown</button>
+      </footer>
+    </main>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

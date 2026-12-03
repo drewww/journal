@@ -6,16 +6,17 @@ import { createDayEditor, setSelection } from '../editor/editor.js';
 import { docToTree, posForCursor } from '../editor/convert.js';
 import { getCtx, appendBullet, prependBullet } from '../editor/commands.js';
 import { nowISO } from '../editor/ids.js';
-import { dayFromJSON, dayToJSON, sortedDates, SCHEMA_VERSION } from './serialize.js';
-import { formatDayHeader, todayPT } from './dates.js';
+import { dayFromJSON, dayToJSON, SCHEMA_VERSION } from './serialize.js';
+import { formatDayHeader, daysToShow } from './dates.js';
 
 /**
  * @param root      element to render into
- * @param week      stored week JSON
- * @param onChange  (weekJSON) — debounced after edits
- * @param onSelect  (info) — after every transaction (debug panel)
+ * @param doc       the stored week (week/format.js)
+ * @param today     today's date (PT), which decides the days shown
+ * @param onChange  () after every edit (the saver debounces)
+ * @param onSelect  (info) after every transaction (debug panel)
  */
-export function createWeekPage(root, week, { onChange, onSelect } = {}) {
+export function createWeekPage(root, { doc: week, today, onChange, onSelect } = {}) {
   root.replaceChildren();
   const ctx = getCtx();
   const days = [];
@@ -68,8 +69,8 @@ export function createWeekPage(root, week, { onChange, onSelect } = {}) {
     setSelection(target, sel);
   }
 
-  const today = todayPT();
-  for (const date of sortedDates(week)) {
+  const withContent = Object.keys(week.days).filter((d) => week.days[d].length);
+  for (const date of daysToShow(week.week, today, withContent)) {
     const section = document.createElement('section');
     section.className = 'day';
     // Tap the header to start a new task at the top of that day.
@@ -93,15 +94,15 @@ export function createWeekPage(root, week, { onChange, onSelect } = {}) {
     section.append(header, body, tail);
     root.append(section);
 
-    const day = { date, saved: week.days[date], view: null };
+    const day = { date, saved: week.days[date] ?? [], view: null };
     header.addEventListener('click', () => addToDay(day, 'top'));
     tail.addEventListener('click', () => addToDay(day, 'bottom'));
     day.view = createDayEditor({
       place: body,
-      tree: dayFromJSON(week.days[date], ctx),
+      tree: dayFromJSON(day.saved, ctx),
       nav,
       onChange: (view, tr) => {
-        if (tr.docChanged) scheduleSave();
+        if (tr.docChanged) onChange?.();
         onSelect?.(info());
       },
       onFocus: (view) => {
@@ -113,18 +114,13 @@ export function createWeekPage(root, week, { onChange, onSelect } = {}) {
   }
   active = days[0]?.view ?? null;
 
-  let timer = null;
-  function scheduleSave() {
-    clearTimeout(timer);
-    timer = setTimeout(() => onChange?.(snapshot()), 300);
-  }
-
+  /** The week as stored. Empty days are left out. */
   function snapshot() {
     const now = nowISO();
     const out = { schemaVersion: SCHEMA_VERSION, week: week.week, days: {} };
     for (const day of days) {
       day.saved = dayToJSON(docToTree(day.view.state.doc), day.saved, now);
-      out.days[day.date] = day.saved;
+      if (day.saved.length) out.days[day.date] = day.saved;
     }
     return out;
   }
@@ -190,12 +186,12 @@ export function createWeekPage(root, week, { onChange, onSelect } = {}) {
 
   return {
     days,
+    weekId: week.week,
     activeView: () => active,
     snapshot,
     focusToday,
-    addToToday: () => days[0] && addToDay(days[0], 'top'),
+    addToTop: () => days[0] && addToDay(days[0], 'top'),
     destroy() {
-      clearTimeout(timer);
       for (const d of days) d.view.destroy();
       root.replaceChildren();
     },

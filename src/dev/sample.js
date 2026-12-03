@@ -1,12 +1,10 @@
-// Seed data for the prototype (prototype.md §2): three days ending today.
-//   today       – mixed kinds, a long wrapping bullet, nesting to depth 6
-//   yesterday   – empty
-//   2 days ago  – a busy ~50-bullet day
-// Plus a synthetic ~300-bullet week for the performance check (T13).
+// Sample data for dev mode (until the server exists, M3) and the perf check.
+// Each returns { [weekId]: weekDoc }, ready to seed a memory store.
 
-import { randomId } from './editor/ids.js';
-import { escapeText, SCHEMA_VERSION } from './week/serialize.js';
-import { todayPT, addDays, weekIdOf } from './week/dates.js';
+import { randomId } from '../editor/ids.js';
+import { escapeText } from '../week/serialize.js';
+import { SCHEMA_VERSION } from '../week/format.js';
+import { addDays, weekIdOf, weekDates } from '../week/dates.js';
 
 /** Indented outline → stored nodes. "[ ] " open, "[x] " done, else note. */
 function nodes(src, created) {
@@ -43,13 +41,10 @@ Thinking about the notes app: the main thing I want is that it opens to this wee
   Why weekly pages?
     A day is too small to see patterns; a month is too big to hold in your head
       Paper journals got this right
-        Bullet journal "migration" is the opposite of what I want
-          Things should fall off unless I rewrite them
 [ ] Order birthday present for Mom
   Ideas
     Gardening book
     The good olive oil
-[ ] Call the bank re: wire transfer < $10k & limits
 `;
 
 const BUSY = Array.from({ length: 12 }, (_, i) => `
@@ -59,28 +54,32 @@ const BUSY = Array.from({ length: 12 }, (_, i) => `
   Notes: ${'lorem ipsum dolor sit amet '.repeat((i % 3) + 1).trim()}
 `).join('\n');
 
-export function fixtureWeek(today = todayPT()) {
-  const at = (date) => `${date}T16:00:00.000Z`;
-  const d0 = today;
-  const d1 = addDays(today, -1);
-  const d2 = addDays(today, -2);
-  return {
-    schemaVersion: SCHEMA_VERSION,
-    week: weekIdOf(today),
-    days: {
-      [d2]: nodes(BUSY, at(d2)),
-      [d1]: [],
-      [d0]: nodes(TODAY, at(d0)),
-    },
-  };
+/** Put day contents into the right week docs. */
+function byWeek(days) {
+  const weeks = {};
+  for (const [date, content] of Object.entries(days)) {
+    const id = weekIdOf(date);
+    weeks[id] ??= { schemaVersion: SCHEMA_VERSION, week: id, days: {} };
+    if (content.length) weeks[id].days[date] = content;
+  }
+  return weeks;
 }
 
-/** ~300 bullets over 7 days, for T13. */
-export function perfWeek(today = todayPT()) {
+/** Today (mixed, deep nesting, long wrap), two days ago (busy), and something last week. */
+export function sampleWeeks(today) {
+  const at = (date) => `${date}T16:00:00.000Z`;
+  const twoAgo = addDays(today, -2);
+  const lastWeek = addDays(today, -7);
+  return byWeek({
+    [today]: nodes(TODAY, at(today)),
+    [twoAgo]: nodes(BUSY, at(twoAgo)),
+    [lastWeek]: nodes('[x] Something from last week\n  with a note', at(lastWeek)),
+  });
+}
+
+/** ~370 bullets: every day of the current week, for the perf check (T13). */
+export function perfWeeks(today) {
   const days = {};
-  for (let i = 0; i < 7; i++) {
-    const date = addDays(today, -i);
-    days[date] = nodes(BUSY + BUSY.slice(0, 120), `${date}T16:00:00.000Z`);
-  }
-  return { schemaVersion: SCHEMA_VERSION, week: weekIdOf(today), days };
+  for (const date of weekDates(weekIdOf(today))) days[date] = nodes(BUSY + BUSY.slice(0, 120), `${date}T16:00:00.000Z`);
+  return byWeek(days);
 }

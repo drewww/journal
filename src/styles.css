@@ -39,12 +39,36 @@ html, body {
 }
 .has-toolbar .topbar { padding: max(4px, env(safe-area-inset-top)) 6px 4px; }
 .has-toolbar .title { display: none; }
-.title { font-weight: 600; }
-.badge {
-  font-size: 11px; font-weight: 500; color: var(--muted);
-  border: 1px solid var(--faint); border-radius: 4px; padding: 1px 5px; margin-left: 6px;
-  text-transform: uppercase; letter-spacing: .04em;
+.title { font-weight: 600; margin-right: auto; }
+
+/* Save status, top right. */
+.status {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  transition: transform .15s;
 }
+.status::before {
+  content: "";
+  display: inline-block;
+  width: 7px; height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--faint);
+  vertical-align: 1px;
+}
+.status[data-status="saved"]::before { background: #6aa86f; }
+.status[data-status="saving"]::before,
+.status[data-status="dirty"]::before { background: #d9a441; }
+.status[data-status="error"],
+.status[data-status="conflict"],
+.status[data-status="load-error"] { color: #b3261e; }
+.status[data-status="error"]::before,
+.status[data-status="conflict"]::before,
+.status[data-status="load-error"]::before { background: #b3261e; }
+.status.nudge { transform: scale(1.15); }
+.has-toolbar .status { font-size: 0; } /* dot only on phones */
+.has-toolbar .status::before { margin: 0 6px; width: 9px; height: 9px; }
 .topbar button {
   font: 13px ui-monospace, monospace; color: var(--muted);
   background: none; border: 1px solid var(--faint); border-radius: 6px; padding: 3px 8px; cursor: pointer;
@@ -54,6 +78,64 @@ html, body {
   max-width: 760px;
   margin: 0 auto;
   padding: 8px 20px 40vh;
+}
+
+/* Week navigation */
+.weeknav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 16px 0 0;
+}
+.weeknav button {
+  font: inherit;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--faint);
+  border-radius: 6px;
+  min-width: 32px;
+  height: 30px;
+  cursor: pointer;
+}
+.weeknav button:disabled { opacity: .35; cursor: default; }
+.weeknav .this-week { padding: 0 10px; font-size: 14px; margin-left: auto; color: var(--accent); }
+.week-label { font-weight: 600; font-size: 15px; padding: 0 4px; }
+
+.conflict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fbe3e1;
+  color: #8c1d18;
+  font-size: 15px;
+}
+.conflict[hidden] { display: none; }
+.conflict button {
+  font: inherit; font-size: 14px;
+  padding: 4px 10px;
+  border: 1px solid #e3b4af;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  cursor: pointer;
+}
+
+.footer {
+  margin-top: 48px;
+  font-size: 13px;
+  color: var(--muted);
+}
+button.link {
+  font: inherit;
+  color: var(--accent);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
 }
 
 .day-header {

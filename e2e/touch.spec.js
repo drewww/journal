@@ -1,7 +1,7 @@
 // Touch-device checks (emulated phone in Chromium): checkbox taps, the top
 // toolbar, and starting a new bullet without precise caret placement.
 import { test, expect } from '@playwright/test';
-import { seed, cursor, outline, place } from './fixture.js';
+import { seed, cursor, outline, place, WEEK } from './fixture.js';
 
 test.beforeEach(({ page }) => seed(page));
 
@@ -17,16 +17,12 @@ test('tapping a checkbox toggles done without moving the caret', async ({ page }
 });
 
 test('two quick taps on neighboring checkboxes check both; a late ghost click is ignored', async ({ page }) => {
-  await page.evaluate(() => {
-    const week = JSON.parse(localStorage.getItem('notepad.prototype.week'));
-    const t = '2026-12-01T00:00:00.000Z';
-    week.days['2026-12-01'] = ['', '', 'c', '', 'e'].map((text, i) => ({
-      id: `t${i}`, kind: 'open', text, created: t, updated: t, completed: null, children: [],
-    }));
-    localStorage.setItem('notepad.prototype.week', JSON.stringify(week));
-  });
-  await page.reload();
-  await page.waitForFunction(() => window.notepad?.page);
+  const t = '2026-12-01T00:00:00.000Z';
+  const week = structuredClone(WEEK);
+  week.days['2026-12-01'] = ['', '', 'c', '', 'e'].map((text, i) => ({
+    id: `t${i}`, kind: 'open', text, created: t, updated: t, completed: null, children: [],
+  }));
+  await seed(page, { weeks: { '2026-W49': week } });
   const markers = page.locator('.day').nth(1).locator('li.bullet .marker');
   await markers.nth(0).tap();
   await markers.nth(1).tap();
@@ -100,4 +96,13 @@ test('toolbar buttons act on the focused bullet', async ({ page }) => {
   expect(await outline(page, 2)).toEqual(['[ ] first of Monday', '  second of Monday']);
   await page.getByRole('button', { name: 'Undo' }).tap();
   expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
+});
+
+test('"+" while viewing an older week jumps to this week and adds there', async ({ page }) => {
+  await page.locator('#prev-week').tap();
+  await expect(page.locator('#week-label')).toHaveText('Nov 23 – 29, 2026');
+  await page.getByRole('button', { name: 'New task at the top of today' }).tap();
+  await expect(page.locator('#week-label')).toHaveText('Nov 30 – Dec 6, 2026');
+  await page.keyboard.type('from the past');
+  expect((await outline(page, 0))[0]).toBe('[ ] from the past');
 });
