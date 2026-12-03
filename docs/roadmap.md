@@ -1,0 +1,194 @@
+ROADMAP TO v1
+-------------
+
+Order of work from the prototype to a small v1 you use every day. Decisions referenced (A–F) are in design.md; the first milestone is detailed in prototype.md.
+
+**Sequencing principle:** retire the scariest unknowns first, and get to "I'm actually using this" as early as possible. Each milestone ends in something you can use or a decision, not just code.
+
+
+## What v1 is
+
+**In v1:**
+- Week page: Monday-start weeks in PT, today at top, reverse-chronological days with empty headers. Past days are editable.
+- Bullet editor from the prototype: nested bullets, smooth cursor, tab/shift-tab, move up/down, task/note toggle, checkboxes with strikethrough, whole-bullet copy/paste, undo.
+- Week navigation (buttons + shortcuts, jump to today).
+- Saved to a server and synced across all four devices, with a warning on conflicting edits (C2).
+- Login-protected (basic access control).
+- Installable on iPhone home screen with a touch toolbar.
+- "Export everything" button (JSON + markdown). This is the v1 safety net, since scheduled snapshots aren't v1.
+
+**Not in v1 (backlog, roughly in order of likely want):** scheduled backups/snapshots, search, collapse/expand, bold/italic/links, offline editing, per-node merge (C3), custom domain, Pi/self-host adapter.
+
+
+## Milestones at a glance
+
+```
+M0 Editor prototype ──────┐
+                          ├──► M2 Week page (local) ──► M3 Server + sync ──► M4 Installable PWA ──► M5 v1 polish ──► v1
+M1 Hosting/auth spike ────┘                                ▲
+   (can run alongside M0)  └── decides A + storage medium ─┘
+```
+
+| | Milestone | Ends with | Size |
+|---|---|---|---|
+| M0 | Editor prototype | Go/no-go on ProseMirror; editor module kept | L |
+| M1 | Hosting & auth spike | Decision A (Cloudflare vs Dropbox) and the storage medium (B3) | S |
+| M2 | Week page, local-only | Usable journal on one device (browser storage) | M |
+| M3 | Server + sync | Usable on all desktops, synced | M |
+| M4 | Installable PWA | Daily use on phone | S–M |
+| M5 | v1 polish & dogfood | v1 | S |
+
+Sizes are relative. M0 is deliberately the biggest because the editor is where most of the real work and risk is.
+
+
+## M0 — Editor prototype
+
+**Detailed in prototype.md.** Summary: three hard-coded day editors with seed data; cursor movement, structure editing, whole-bullet copy/paste, editor ↔ JSON mapping, mobile toolbar; test scripts T1–T16.
+
+**Setup work that carries forward:**
+- `git init`; Vite project.
+- Module layout (below).
+- Vitest wired up.
+- The bullet JSON schema from B (`id, kind, text, created, updated, completed, children`) written down as the canonical format, with a `schemaVersion` field on the week doc so future changes can be migrated.
+
+**Exit:** T1–T16 pass, or their failures are understood and acceptable. The three conventions are settled. You can read and modify the editor code (T15).
+
+**If no-go:** fall back to D1 (one editable field per bullet, block selection). The data mapping and tests from P3 still carry over.
+
+
+## M1 — Hosting & auth spike (parallel with M0)
+
+**Why now:** the #2 risk in prototype.md is that logging in from an installed iPhone app is flaky. If the login flow is bad on the phone, that decides between Cloudflare and Dropbox, and it's cheap to find out early. It also settles the open storage-medium question from B3.
+
+**Scope:** a hello-world installable app (manifest + trivial service worker + a page that reads and writes one JSON blob), deployed two ways:
+- **A1:** Cloudflare Pages + Worker + D1, behind Cloudflare Access (email one-time code). Test on the `*.pages.dev` / `*.workers.dev` URL.
+- **A3-Dropbox:** the same static page, reading and writing `/Apps/notepad/test.json` with Dropbox OAuth (PKCE). Verify that a long-lived refresh token works in the browser, and that a conditional write fails as expected when the file has changed underneath it.
+
+**Test, on each:**
+- Install to the iPhone home screen. Open it from the home screen daily for ~5 days: how often are you asked to log in, does login stay inside the app or bounce to Safari, does it work cold after the phone restarts?
+- Open it on the work laptop (network policy, blocked domains).
+- Write from the phone and read from the laptop, and vice versa.
+
+**Exit — decide:**
+1. **A:** Cloudflare or Dropbox. Default to Cloudflare unless login inside the installed app is clearly worse there.
+2. **Storage medium (B3):** D1 rows (Cloudflare) or JSON files in a Dropbox app folder.
+3. **Domain** (open question 5): it doesn't change the design, but an installed app is tied to its exact web address, and so is the Dropbox login's registered redirect address. Changing the domain later means reinstalling on the phone and updating the redirect address. So choose before M4: either commit to the free `*.pages.dev` URL or buy a domain then.
+
+Tailscale/Pi (A2) isn't spiked. The storage interface keeps it available later.
+
+
+## M2 — Week page, local-only
+
+**Goal:** a real, usable journal on one device, storing data in the browser (IndexedDB). Start using it for real on your main laptop at the end of this milestone.
+
+**Scope:**
+- **Date logic (`week/dates.js`):** PT "today" via `Intl` with `America/Los_Angeles`; Monday-start weeks; week ids like `2026-W49`; list of days in a week. Unit tests cover daylight-saving transitions, Sunday→Monday, and New Year (when the ISO week year differs from the calendar year).
+- **Week page:**
+  - Day headers in reverse order (current week: today down to Monday; past weeks: all seven).
+  - One editor per day, with arrow-key movement between them.
+  - Focus today's editor on open.
+- **Rollover:** if the app is open across midnight PT, today's header appears on the next focus or visibility change (no surprise re-render while typing).
+- **Navigation:** previous/next week and "this week" buttons; shortcuts (cmd-[ / cmd-], plus a jump-to-today key); the week id in the URL hash so reload and back/forward work.
+- **Storage interface (`storage/`):** `getWeek(id) → {doc, version}`, `putWeek(id, doc, baseVersion) → {version} | conflict`, `listWeeks()`. The first adapter is IndexedDB, so the sync code in M3 is written against this interface from day one.
+- **Save loop:** save about 1.5 s after typing stops, on blur, on tab switch (`visibilitychange`), and on week navigation. A small saved/saving indicator.
+- **Export everything:** download all weeks as one JSON file plus one markdown file per week. The markdown export is used again for backups later.
+
+**Exit:** a week of real use on one laptop; date tests green; no lost bullets.
+
+**Risks retired:** the full week page (layout, focus across seven editors, rollover), and time zone/week math.
+
+
+## M3 — Server + sync
+
+**Goal:** the same app on every desktop, synced, behind login.
+
+**Scope (if Cloudflare):**
+- `server/`: a Hono app.
+  - Routes: `GET /api/weeks/:id`, `PUT /api/weeks/:id` (body: doc + baseVersion, returns 409 with the current doc if the version is stale), `GET /api/weeks` (list, needed by export).
+  - Storage: a D1 table `weeks(id TEXT PRIMARY KEY, doc TEXT, version INTEGER, updated_at TEXT)`.
+  - Version check: a conditional `UPDATE … WHERE version = ?`.
+- Deploy with Wrangler (Cloudflare's command-line tool); put Pages + Worker behind Cloudflare Access.
+- A `storage/http.js` adapter implementing the M2 interface.
+
+**Scope (if Dropbox):** no server. A `storage/dropbox.js` adapter: one file per week (`/weeks/2026-W49.json`); the version is Dropbox's revision id; writes only succeed if the file is still at that revision; a write conflict maps to `conflict`. Login via Dropbox OAuth (PKCE), with tokens in IndexedDB.
+
+**Client sync (both paths):**
+- **Local draft for crash safety:** write unsaved changes to IndexedDB *before* each network save. On startup, replay any draft newer than the server copy. This retires the "iOS kills the app before the save" risk.
+- **Save on `pagehide` as well**, using `fetch(…, {keepalive: true})`.
+- **Refresh on focus, done safely:** re-fetch the visible week when the window regains focus or the page becomes visible. Replace a day editor's contents **only if that day changed** on the server, and **never touch the editor holding the caret** while it has unsaved local changes; that case becomes a conflict instead. This retires the "update arrives under the cursor" risk.
+- **Conflict banner:** "This week was changed on another device." Choices: [Load theirs] [Keep mine]. *Keep mine* overwrites, with a copy of theirs saved to a local conflict log so nothing is ever silently destroyed.
+- Offline and errors: if a save fails, keep the draft, show "Not saved — retrying", and retry with backoff. (This isn't offline support, just not losing work during a blip.)
+
+**Exit:** a week of use across home laptop, home PC and work laptop. Deliberately cause a conflict (edit the same week in two tabs) and confirm the banner appears and nothing is lost.
+
+**Risks retired:** remote updates under the cursor, data loss on save failure, and the conflict experience.
+
+
+## M4 — Installable PWA
+
+**Goal:** daily use on the phone from the home screen.
+
+**Scope:**
+- Manifest (name, icons, `display: standalone`, theme color) and iOS meta tags and icons.
+- **Service worker: caches only the app's own files (HTML, JS, CSS); data always comes from the network.** New versions use a "new version available — tap to reload" prompt, never a silent swap mid-edit.
+- Standalone-mode layout: safe areas (the notch and home indicator), `viewport-fit=cover`, and the toolbar pinned above the keyboard using the `visualViewport` API.
+- Touch: bigger checkbox hit areas; final toolbar set (indent, outdent, toggle task, complete, move up/down, undo); week navigation buttons sized for thumbs. Swiping between weeks is optional and probably later.
+- **Re-run prototype T14 in installed mode**, plus: app switch while typing → return (nothing lost, caret restored), force-quit → reopen (draft replayed), airplane mode → type → reconnect (it retries and saves).
+
+**Exit:** a week of real phone use alongside the desktops.
+
+**Risks retired:** quirks of the installed iPhone app, and data loss when iOS kills the app (verified end to end).
+
+
+## M5 — v1 polish & dogfood
+
+**Scope:** a bug list from M2–M4 dogfooding, plus:
+- A shortcut help overlay (`?`).
+- Loading and empty states; offline and error messaging.
+- Final save-status indicator design.
+- Check that "Export everything" works against the real backend; do one export and keep it.
+- A short `README.md` covering deploy, local development and the data format.
+
+**Exit / v1 definition of done:**
+- Two weeks of daily use across all four devices with no data loss and no bugs that make you avoid the app.
+- Every item in "What v1 is" is present.
+
+
+## Cross-cutting
+
+**Module layout** (established in M0, filled in over time):
+```
+src/
+  editor/     schema.js, keymap.js, commands/, plugins/ (ids, checkbox, clipboard, cross-editor nav), serialize.js
+  week/       dates.js, page.js, nav.js
+  sync/       saver.js (debounce/triggers), drafts.js (IndexedDB), conflicts.js
+  storage/    interface.js, indexeddb.js, http.js | dropbox.js
+  ui/         toolbar.js, status.js, banner.js, help.js
+  export/     markdown.js, exportAll.js
+server/       (Cloudflare path only) Hono app, D1 schema/migrations
+tests/
+```
+
+**Testing:**
+- Vitest for pure logic: serialization, commands on documents, dates, the sync state machine, the storage adapters (against a fake).
+- Manual scripts for anything involving the cursor or the device.
+- Playwright (browser automation) for a smoke suite only if regressions start creeping in. Not planned for v1.
+
+**Safety net through v1:**
+- Local drafts (M3) and the export button (M2).
+- Platform history: D1 has point-in-time restore (Time Travel; check the retention period on the free plan), and Dropbox keeps file versions (30 days). Either is enough until real snapshots exist.
+
+**Data format discipline:** the week doc carries `schemaVersion: 1`. Any later change (adding marks, collapsed state) comes with a small migration function, plus a test using a saved real export.
+
+
+## Post-v1 backlog (with notes)
+
+| Item | Notes |
+|---|---|
+| Scheduled backups | Cloudflare: a nightly scheduled Worker → markdown + JSON to a private GitHub repo. Dropbox: largely covered by version history; add a nightly export if wanted. |
+| Search | Fetch all weeks in the browser (a few MB) and search in memory; cache in IndexedDB. A server-side full-text index only if that's slow. |
+| Collapse/expand | `collapsed` attribute on bullets; deep trees make this likely the first ask. |
+| Bold/italic/links | Add marks to the schema plus a sanitizer; cmd-K for links; pasted URLs become links. No data migration needed (text is already stored as an HTML-subset string). |
+| Offline editing | Service worker + the existing draft queue; sync on reconnect; conflicts already handled. |
+| Per-node merge (C3) | Only if the conflict banner shows up often in practice. |
+| Pi / self-host adapter | A file-system storage adapter + Node entry for Hono; Tailscale for access. |
