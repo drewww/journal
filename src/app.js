@@ -56,6 +56,7 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
       button('Load theirs', () => {
         saver.takeTheirs(version);
         mount(doc ?? emptyWeek(weekId), version);
+        focusTop();
       }),
       button('Keep mine', () => saver.keepMine(version)),
     );
@@ -82,7 +83,21 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
     onPage(page);
   }
 
-  async function open(target, { focus = false } = {}) {
+  const touch = () => matchMedia('(pointer: coarse)').matches;
+
+  /**
+   * Put the cursor at the start of the top day and show the top of the page.
+   * Every way of opening a week ends here, so typing always lands somewhere
+   * visible. (Not on touch screens: focusing would pop up the keyboard every
+   * time you look at another week.)
+   */
+  function focusTop() {
+    if (!page || touch()) return;
+    page.focusDay(0);
+    window.scrollTo(0, 0);
+  }
+
+  async function open(target, { focus = true } = {}) {
     const mine = ++token;
     if (weekId && !(await leave())) {
       // Unsaved edits that can't be saved right now (offline or conflict):
@@ -108,7 +123,7 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
     }
     if (mine !== token) return false;
     mount(res.doc ?? emptyWeek(target), res.version);
-    if (focus && isCurrent() && !matchMedia('(pointer: coarse)').matches) page.focusToday();
+    if (focus) focusTop();
     return true;
   }
 
@@ -184,6 +199,24 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
     else checkRollover();
   });
   listen(window, 'focus', () => checkRollover());
+
+  // Safety net: if focus has ended up outside the editors (on a button, the
+  // page margin, the week label…) and you start typing, send the keystroke to
+  // the day editor you were last in, at its last cursor position, and scroll
+  // there. Characters land in the editor; keys like Enter or Tab just bring
+  // focus back (they're handled before the editor could see them).
+  const EDITING_KEYS = new Set(['Enter', 'Backspace', 'Delete', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+  listen(document, 'keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+    if (e.key.length !== 1 && !EDITING_KEYS.has(e.key)) return;
+    const el = document.activeElement;
+    if (el?.closest?.('.ProseMirror, input, textarea, select, [contenteditable="true"], dialog[open]')) return;
+    const view = page?.activeView();
+    if (!view) return;
+    if (e.key.length !== 1) e.preventDefault(); // e.g. Tab shouldn't also move focus to the next button
+    view.focus();
+    view.dispatch(view.state.tr.scrollIntoView());
+  }, true);
   listen(window, 'beforeunload', (e) => {
     if (saver?.unsaved) e.preventDefault(); // browser asks "leave site?"
   });

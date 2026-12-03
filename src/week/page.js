@@ -3,7 +3,7 @@
 
 import { Selection, TextSelection } from 'prosemirror-state';
 import { createDayEditor, setSelection } from '../editor/editor.js';
-import { docToTree, posForCursor } from '../editor/convert.js';
+import { docToTree } from '../editor/convert.js';
 import { getCtx, appendBullet, prependBullet } from '../editor/commands.js';
 import { nowISO } from '../editor/ids.js';
 import { dayFromJSON, dayToJSON, SCHEMA_VERSION } from './serialize.js';
@@ -189,23 +189,11 @@ export function createWeekPage(root, { doc: week, today, onChange, onSelect } = 
     day.header.scrollIntoView({ block: 'nearest' });
   }
 
-  /** Caret at the end of today's first bullet, without scrolling the page. */
-  function focusToday() {
-    const first = days[0]?.view;
-    if (!first) return;
-    first.focus({ preventScroll: true });
-    const { doc } = first.state;
-    const pos = posForCursor(doc, { id: doc.firstChild.firstChild.attrs.id, offset: Infinity });
-    first.dispatch(first.state.tr.setSelection(TextSelection.create(doc, pos)));
-    window.scrollTo(0, 0);
-  }
-
   return {
     days,
     weekId: week.week,
     activeView: () => active,
     snapshot,
-    focusToday,
     focusDay,
     activeDayIndex,
     addToTop: () => days[0] && addToDay(days[0], 'top'),

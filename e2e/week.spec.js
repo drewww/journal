@@ -146,6 +146,75 @@ test.describe('moving between days', () => {
   });
 });
 
+test.describe('typing always lands somewhere visible', () => {
+  test.beforeEach(({ page }) => seed(page, { weeks: { '2026-W49': WEEK, '2026-W48': LAST_WEEK } }));
+
+  const focused = (page) => page.evaluate(() => {
+    const c = window.notepad.cursor();
+    return { focused: c.focused, date: window.notepad.dates()[c.day], offset: c.offset };
+  });
+  /** Is the caret inside the viewport? */
+  const caretVisible = (page) => page.evaluate(() => {
+    const r = window.getSelection().getRangeAt(0).getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= innerHeight;
+  });
+
+  test('after every way of switching weeks, the cursor is at the top day, in view', async ({ page, browserName }) => {
+    const top = async (date) => {
+      await expect.poll(() => focused(page)).toEqual({ focused: true, date, offset: 0 });
+      expect(await caretVisible(page)).toBe(true);
+    };
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); // start scrolled away
+    await click(page.locator('#prev-week'), browserName); // button
+    await top('2026-11-29');
+    await page.keyboard.press('ControlOrMeta+BracketRight'); // shortcut
+    await top('2026-12-02');
+    await page.goBack(); // history
+    await top('2026-11-29');
+    await click(page.locator('#this-week'), browserName); // "This week"
+    await top('2026-12-02');
+  });
+
+  test('typing right after switching weeks goes into that week', async ({ page, browserName }) => {
+    await click(page.locator('#prev-week'), browserName);
+    await expect.poll(() => focused(page)).toMatchObject({ focused: true });
+    await page.keyboard.type('sunday note');
+    expect(await outline(page, 0)).toEqual(['[ ] sunday note']);
+  });
+
+  test('if focus wandered off, typing goes back to where you were and scrolls there', async ({ page }) => {
+    await place(page, 0, 'short', 5);
+    await page.evaluate(() => {
+      document.activeElement.blur();
+      window.scrollTo(0, document.body.scrollHeight);
+    });
+    await page.keyboard.type('!');
+    expect((await outline(page, 0))[1]).toBe('[ ] short!');
+    expect(await caretVisible(page)).toBe(true);
+  });
+
+  test('a button keeping focus does not swallow typing', async ({ page, browserName }) => {
+    await place(page, 0, 'short', 5);
+    await page.locator('#shortcuts-link').focus(); // e.g. after clicking it
+    await page.keyboard.type('?');
+    expect((await outline(page, 0))[1]).toBe('[ ] short?');
+  });
+
+  test('after "Load theirs" the cursor is back in the page', async ({ page, browserName }) => {
+    await page.evaluate(async () => {
+      const s = window.notepad.store;
+      const { doc, version } = await s.getWeek('2026-W49');
+      doc.days['2026-12-02'][1].text = 'phone';
+      await s.putWeek('2026-W49', doc, version);
+    });
+    await place(page, 0, 'short', 5);
+    await page.keyboard.type('x');
+    await expect(page.locator('#conflict')).toBeVisible({ timeout: 4000 });
+    await click(page.getByRole('button', { name: 'Load theirs' }), browserName);
+    await expect.poll(() => focused(page)).toEqual({ focused: true, date: '2026-12-02', offset: 0 });
+  });
+});
+
 test.describe('saving', () => {
   test.beforeEach(({ page }) => seed(page));
 
