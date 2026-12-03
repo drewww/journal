@@ -1,0 +1,10 @@
+// DBX variant: static assets only (data goes browser → Dropbox directly).
+// Deploy: cd dbx && wrangler deploy
+{
+  "name": "notepad-spike-dbx",
+  "compatibility_date": "2026-11-01",
+  // Only the main workers.dev address (which Access protects); no per-version preview URLs.
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "public" }
+}
