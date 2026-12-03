@@ -4,6 +4,7 @@ import { undoDepth, redoDepth } from 'prosemirror-history';
 import { cursorInfo } from '../editor/convert.js';
 import { isBlockSelection, blockRoots } from '../editor/blockselect.js';
 import { settings } from '../editor/settings.js';
+import { onLog } from '../debuglog.js';
 
 export function createDebugPanel({ onReset, onPerf, getJSON }) {
   const panel = document.createElement('aside');
@@ -11,7 +12,7 @@ export function createDebugPanel({ onReset, onPerf, getJSON }) {
   panel.hidden = true;
   panel.innerHTML = `
     <div class="debug-row">
-      <strong>Debug</strong>
+      <strong>Debug</strong> <code class="debug-build"></code>
       <button type="button" data-act="close">Close</button>
     </div>
     <fieldset>
@@ -35,7 +36,9 @@ export function createDebugPanel({ onReset, onPerf, getJSON }) {
       <button type="button" data-act="copy">Copy JSON</button>
     </div>
     <pre class="debug-sel"></pre>
-    <pre class="debug-json"></pre>
+    <details open><summary>Event log</summary><pre class="debug-log"></pre></details>
+    <details><summary>Viewport</summary><pre class="debug-vp"></pre></details>
+    <details open><summary>Week JSON</summary><pre class="debug-json"></pre></details>
   `;
   for (const select of panel.querySelectorAll('select[data-setting]')) {
     select.value = settings[select.dataset.setting];
@@ -43,6 +46,28 @@ export function createDebugPanel({ onReset, onPerf, getJSON }) {
       settings[select.dataset.setting] = select.value;
     });
   }
+  panel.querySelector('.debug-build').textContent = typeof __BUILD__ === 'undefined' ? 'dev' : __BUILD__;
+  const logEl = panel.querySelector('.debug-log');
+  onLog((entries) => { logEl.textContent = entries.slice().reverse().join('\n') || '(empty)'; });
+
+  // Viewport numbers: what iOS reports as the keyboard opens/closes.
+  const vpEl = panel.querySelector('.debug-vp');
+  const vp = () => {
+    const vv = window.visualViewport;
+    vpEl.textContent = [
+      `inner      ${innerWidth}×${innerHeight}  scrollY ${Math.round(scrollY)}`,
+      vv ? `visual     ${Math.round(vv.width)}×${Math.round(vv.height)}  offsetTop ${Math.round(vv.offsetTop)}  scale ${vv.scale.toFixed(2)}` : 'visual     (none)',
+      `doc        ${document.documentElement.scrollHeight}px tall`,
+      `topbar     y=${Math.round(document.querySelector('.topbar').getBoundingClientRect().top)}`,
+      `touch      ${matchMedia('(pointer: coarse)').matches}  standalone ${matchMedia('(display-mode: standalone)').matches}`,
+      `ua         ${navigator.userAgent}`,
+    ].join('\n');
+  };
+  window.visualViewport?.addEventListener('resize', vp);
+  window.visualViewport?.addEventListener('scroll', vp);
+  window.addEventListener('scroll', vp, { passive: true });
+  vp();
+
   const sel = panel.querySelector('.debug-sel');
   const json = panel.querySelector('.debug-json');
   panel.addEventListener('click', (e) => {

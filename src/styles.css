@@ -11,10 +11,13 @@
 
 * { box-sizing: border-box; }
 
+html {
+  /* No double-tap zoom: two quick taps on nearby checkboxes must stay two
+     separate taps (iOS otherwise treats them as one gesture). */
+  touch-action: manipulation;
+}
+
 html, body {
-  height: 100%;
-  overflow: hidden;
-  overscroll-behavior: none;
   margin: 0;
   background: var(--paper);
   color: var(--ink);
@@ -22,25 +25,9 @@ html, body {
   -webkit-text-size-adjust: 100%;
 }
 
-/* App shell: fills the visible area (see ui/viewport.js). The page never
-   scrolls; only .scroller does. */
-.app {
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-.scroller {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-}
-
 .topbar {
-  flex: none;
+  position: sticky;
+  top: 0;
   z-index: 5;
   display: flex;
   gap: 8px;
@@ -214,6 +201,16 @@ li.bullet {
 .debug fieldset { border: 1px solid var(--faint); border-radius: 6px; margin: 0 0 8px; }
 .debug label { display: block; margin: 4px 0; }
 .debug select { display: block; width: 100%; margin-top: 2px; }
+.error-banner {
+  position: fixed;
+  left: 8px; right: 8px; bottom: 8px;
+  z-index: 50;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #b3261e;
+  color: #fff;
+  font: 12px/1.4 ui-monospace, monospace;
+}
 .debug pre {
   font: 11px/1.4 ui-monospace, monospace;
   background: #f6f5f2; border-radius: 6px; padding: 8px;

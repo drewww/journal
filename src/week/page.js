@@ -139,7 +139,7 @@ export function createWeekPage(root, week, { onChange, onSelect } = {}) {
     const { doc } = first.state;
     const pos = posForCursor(doc, { id: doc.firstChild.firstChild.attrs.id, offset: Infinity });
     first.dispatch(first.state.tr.setSelection(TextSelection.create(doc, pos)));
-    root.closest('.scroller')?.scrollTo(0, 0);
+    window.scrollTo(0, 0);
   }
 
   return {

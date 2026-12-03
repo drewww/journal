@@ -1,11 +1,11 @@
 // Prototype entry point. Data lives in localStorage so a real journaling
 // session (T16) survives reloads; there's no server yet.
 
+import './ui/errors.js';
 import './styles.css';
 import { createWeekPage } from './week/page.js';
 import { createToolbar } from './ui/toolbar.js';
 import { createDebugPanel } from './ui/debug.js';
-import { fitToVisualViewport } from './ui/viewport.js';
 import { fixtureWeek, perfWeek } from './fixtures.js';
 import { cursorInfo, docToTree, posForCursor } from './editor/convert.js';
 import { isBlockSelection } from './editor/blockselect.js';
@@ -55,8 +55,7 @@ function mount(data) {
 mount(week);
 
 document.getElementById('debug-toggle').addEventListener('click', () => debug.toggle());
-
-fitToVisualViewport(document.querySelector('.app'));
+if (new URLSearchParams(location.search).has('debug')) debug.toggle();
 
 // Toolbar in the top bar on touch devices (or ?toolbar to force it on desktop).
 const touch = matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('toolbar');

@@ -16,6 +16,26 @@ test('tapping a checkbox toggles done without moving the caret', async ({ page }
   expect((await outline(page, 2))[0]).toBe('[ ] first of Monday');
 });
 
+test('two quick taps on neighboring checkboxes check both; a late ghost click is ignored', async ({ page }) => {
+  await page.evaluate(() => {
+    const week = JSON.parse(localStorage.getItem('notepad.prototype.week'));
+    const t = '2026-12-01T00:00:00.000Z';
+    week.days['2026-12-01'] = ['', '', 'c', '', 'e'].map((text, i) => ({
+      id: `t${i}`, kind: 'open', text, created: t, updated: t, completed: null, children: [],
+    }));
+    localStorage.setItem('notepad.prototype.week', JSON.stringify(week));
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.notepad?.page);
+  const markers = page.locator('.day').nth(1).locator('li.bullet .marker');
+  await markers.nth(0).tap();
+  await markers.nth(1).tap();
+  // The kind of synthesized click iOS can deliver to the first checkbox
+  // after a fast second tap:
+  await markers.nth(0).dispatchEvent('click');
+  expect(await outline(page, 1)).toEqual(['[x] ', '[x] ', '[ ] c', '[ ] ', '[ ] e']);
+});
+
 test('tapping a checkbox with no editor focused does not focus one (keyboard stays down)', async ({ page }) => {
   await page.evaluate(() => document.activeElement?.blur());
   await page.locator('.day').nth(2).locator('li.bullet .marker').first().tap();

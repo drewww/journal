@@ -11,6 +11,11 @@
 
 import { setKinds } from './commands.js';
 import { toggledDoneKind } from './tree.js';
+import { log } from '../debuglog.js';
+
+// Time of the last touch on any checkbox (shared, so a ghost click on a
+// neighboring checkbox is caught too).
+let lastTouch = -Infinity;
 
 export class BulletView {
   constructor(node, view, getPos) {
@@ -21,16 +26,25 @@ export class BulletView {
     this.marker = document.createElement('span');
     this.marker.className = 'marker';
     this.marker.contentEditable = 'false';
-    const toggle = () => {
-      if (this.node.attrs.kind === 'note') return;
-      setKinds(toggledDoneKind, [this.node.attrs.id])(view.state, view.dispatch);
+    const toggle = (via) => {
+      const { id, kind } = this.node.attrs;
+      log('toggle', via, id, kind, '→', toggledDoneKind(kind));
+      if (kind === 'note') return;
+      setKinds(toggledDoneKind, [id])(view.state, view.dispatch);
     };
 
     // Mouse: cancel mousedown so focus and caret stay put; toggle on click.
+    // Clicks shortly after any touch are ignored: on iOS those are "ghost"
+    // clicks synthesized from taps we've already handled (see below), and
+    // they can land on a *different* checkbox than the one just tapped.
     this.marker.addEventListener('mousedown', (e) => e.preventDefault());
     this.marker.addEventListener('click', (e) => {
       e.preventDefault();
-      toggle();
+      if (performance.now() - lastTouch < 800) {
+        log('ignored ghost click', this.node.attrs.id);
+        return;
+      }
+      toggle('click');
     });
 
     // Touch: iOS never fires `click` if touchstart is cancelled, and if it
@@ -40,16 +54,18 @@ export class BulletView {
     // scroll and is left alone.
     let start = null;
     this.marker.addEventListener('touchstart', (e) => {
+      lastTouch = performance.now();
       const t = e.touches[0];
       start = { x: t.clientX, y: t.clientY };
     }, { passive: true });
     this.marker.addEventListener('touchend', (e) => {
+      lastTouch = performance.now();
       const t = e.changedTouches[0];
       const tap = start && Math.hypot(t.clientX - start.x, t.clientY - start.y) < 10;
       start = null;
       if (!tap) return;
-      e.preventDefault();
-      toggle();
+      if (e.cancelable) e.preventDefault();
+      toggle(e.cancelable ? 'tap' : 'tap (uncancelable)');
     }, { passive: false });
 
     this.contentDOM = document.createElement('div');

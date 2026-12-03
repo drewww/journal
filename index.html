@@ -2,19 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Notepad (prototype)</title>
   </head>
   <body>
-    <div class="app">
-      <header class="topbar">
-        <span class="title">Notepad <span class="badge">prototype</span></span>
-        <button id="debug-toggle" type="button" title="Debug panel">{ }</button>
-      </header>
-      <main class="scroller">
-        <div id="week" class="page"></div>
-      </main>
-    </div>
+    <header class="topbar">
+      <span class="title">Notepad <span class="badge">prototype</span></span>
+      <button id="debug-toggle" type="button" title="Debug panel">{ }</button>
+    </header>
+    <main id="week" class="page"></main>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
