@@ -162,6 +162,12 @@ test('clicking the space under a day starts a bullet at its end', async ({ page,
   expect([c.day, c.text, c.kind]).toEqual([1, '', 'open']);
 });
 
+test('clicking a day header starts a task at the top of that day', async ({ page, browserName }) => {
+  await click(page.locator('.day-header').nth(2), browserName);
+  await page.keyboard.type('jot');
+  expect(await outline(page, 2)).toEqual(['[ ] jot', '[ ] first of Monday', 'second of Monday']);
+});
+
 test.describe('T9/T10 whole-bullet clipboard', () => {
   /** Fire a clipboard event on the focused editor, carrying a shared DataTransfer. */
   const clip = (page, type, text) => page.evaluate(([t, txt]) => {

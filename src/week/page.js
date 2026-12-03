@@ -4,7 +4,7 @@
 import { Selection, TextSelection } from 'prosemirror-state';
 import { createDayEditor, setSelection } from '../editor/editor.js';
 import { docToTree, posForCursor } from '../editor/convert.js';
-import { getCtx, appendBullet } from '../editor/commands.js';
+import { getCtx, appendBullet, prependBullet } from '../editor/commands.js';
 import { nowISO } from '../editor/ids.js';
 import { dayFromJSON, dayToJSON, sortedDates, SCHEMA_VERSION } from './serialize.js';
 import { formatDayHeader, todayPT } from './dates.js';
@@ -72,9 +72,18 @@ export function createWeekPage(root, week, { onChange, onSelect } = {}) {
   for (const date of sortedDates(week)) {
     const section = document.createElement('section');
     section.className = 'day';
+    // Tap the header to start a new task at the top of that day.
     const header = document.createElement('h2');
     header.className = 'day-header';
-    header.textContent = formatDayHeader(date);
+    header.title = 'New task at the top of this day';
+    const label = document.createElement('span');
+    label.className = 'day-label';
+    label.textContent = formatDayHeader(date);
+    const plus = document.createElement('span');
+    plus.className = 'day-add';
+    plus.textContent = '+';
+    plus.setAttribute('aria-hidden', 'true');
+    header.append(label, plus);
     if (date === today) header.dataset.today = '';
     const body = document.createElement('div');
     body.className = 'day-body';
@@ -85,7 +94,8 @@ export function createWeekPage(root, week, { onChange, onSelect } = {}) {
     root.append(section);
 
     const day = { date, saved: week.days[date], view: null };
-    tail.addEventListener('click', () => addToDay(day));
+    header.addEventListener('click', () => addToDay(day, 'top'));
+    tail.addEventListener('click', () => addToDay(day, 'bottom'));
     day.view = createDayEditor({
       place: body,
       tree: dayFromJSON(week.days[date], ctx),
@@ -124,12 +134,48 @@ export function createWeekPage(root, week, { onChange, onSelect } = {}) {
     return day ? { date: day.date, view: day.view } : null;
   }
 
-  /** New bullet at the end of a day (or its trailing blank one), focused. */
-  function addToDay(day) {
+  /** New task at the top or bottom of a day (reusing a blank one there), focused. */
+  function addToDay(day, where) {
     goalX = null;
     day.view.focus();
-    appendBullet(day.view.state, day.view.dispatch);
+    (where === 'top' ? prependBullet : appendBullet)(day.view.state, day.view.dispatch);
   }
+
+  // Touch: double-tap a bullet to put the caret at the start of its text.
+  // (Replaces iOS's double-tap word selection inside bullets; long-press
+  // still selects.) The first tap is left to the browser as usual.
+  let lastTap = null;
+  let touchStart = null;
+  root.addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    touchStart = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
+  }, { passive: true });
+  root.addEventListener('touchend', (e) => {
+    const t = e.changedTouches[0];
+    const start = touchStart;
+    touchStart = null;
+    const day = days.find((d) => d.view.dom.contains(e.target));
+    const isTap = start && Math.hypot(t.clientX - start.x, t.clientY - start.y) < 10;
+    if (!day || !isTap || e.target.closest('.marker')) {
+      lastTap = null;
+      return;
+    }
+    const now = performance.now();
+    const tap = { time: now, x: t.clientX, y: t.clientY, view: day.view };
+    const double = lastTap && lastTap.view === day.view && now - lastTap.time < 350
+      && Math.hypot(tap.x - lastTap.x, tap.y - lastTap.y) < 30;
+    lastTap = double ? null : tap;
+    if (!double) return;
+
+    const hit = day.view.posAtCoords({ left: t.clientX, top: t.clientY });
+    if (!hit) return;
+    const $pos = day.view.state.doc.resolve(hit.pos);
+    if (!$pos.parent.isTextblock) return;
+    if (e.cancelable) e.preventDefault();
+    goalX = null;
+    day.view.focus();
+    day.view.dispatch(day.view.state.tr.setSelection(TextSelection.create(day.view.state.doc, $pos.start())));
+  }, { passive: false });
 
   /** Caret at the end of today's first bullet, without scrolling the page. */
   function focusToday() {
@@ -147,7 +193,7 @@ export function createWeekPage(root, week, { onChange, onSelect } = {}) {
     activeView: () => active,
     snapshot,
     focusToday,
-    addToToday: () => days[0] && addToDay(days[0]),
+    addToToday: () => days[0] && addToDay(days[0], 'top'),
     destroy() {
       clearTimeout(timer);
       for (const d of days) d.view.destroy();

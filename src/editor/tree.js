@@ -112,6 +112,19 @@ export function appendBullet(tree, ctx) {
   return { tree, cursor: { id: b.id, offset: 0 } };
 }
 
+/**
+ * Tapping a day's header / "+": a new task at the top of the day. If the day
+ * already starts with a blank bullet, use that one instead.
+ */
+export function prependBullet(tree, ctx) {
+  tree = clone(tree);
+  const first = tree[0];
+  if (first && isBlank(first)) return { tree, cursor: { id: first.id, offset: 0 } };
+  const b = newBullet(ctx, 0);
+  tree.unshift(b);
+  return { tree, cursor: { id: b.id, offset: 0 } };
+}
+
 // ---------------------------------------------------------------------------
 // Backspace at start / Delete at end
 

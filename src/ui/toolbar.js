@@ -6,7 +6,7 @@ import * as C from '../editor/commands.js';
 
 /**
  * @param getView   () => the day editor the commands act on
- * @param addToday  () => start a new bullet at the end of today
+ * @param addToday  () => start a new task at the top of today
  */
 export function createToolbar({ getView, addToday }) {
   const onView = (cmd) => () => {
@@ -16,7 +16,7 @@ export function createToolbar({ getView, addToday }) {
     view.focus();
   };
   const actions = [
-    ['+', 'New bullet today', addToday],
+    ['+', 'New task at the top of today', addToday],
     ['⇤', 'Outdent', onView(C.outdent)],
     ['⇥', 'Indent', onView(C.indent)],
     ['☐', 'Task / note', onView(C.toggleTask)],

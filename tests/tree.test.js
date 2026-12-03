@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   splitBullet, mergeBackward, mergeForward, indent, outdent, moveUp, moveDown,
-  setKind, toggledTaskKind, toggledDoneKind, deleteBullets, insertBullets, locate, appendBullet,
+  setKind, toggledTaskKind, toggledDoneKind, deleteBullets, insertBullets, locate, appendBullet, prependBullet,
 } from '../src/editor/tree.js';
 import { testCtx, outline, show, trim } from './helpers.js';
 
@@ -84,6 +84,23 @@ describe('appendBullet (+ button / tap below a day)', () => {
   it('reuses a trailing blank bullet instead of piling up empties', () => {
     const res = appendBullet(outline('[ ] a\n[ ] e:'), testCtx());
     expectTree(res, '[ ] a\n[ ] e:');
+    expect(res.cursor).toEqual({ id: 'e', offset: 0 });
+  });
+});
+
+describe('prependBullet (tap a day header)', () => {
+  it('adds an open task at the top of the day', () => {
+    const res = prependBullet(outline('[ ] a\n  b'), testCtx());
+    expectTree(res, `
+      [ ] x1:
+      [ ] a
+        b`);
+    expect(res.cursor).toEqual({ id: 'x1', offset: 0 });
+  });
+
+  it('reuses a leading blank bullet', () => {
+    const res = prependBullet(outline('[ ] e:\n[ ] a'), testCtx());
+    expectTree(res, '[ ] e:\n[ ] a');
     expect(res.cursor).toEqual({ id: 'e', offset: 0 });
   });
 });

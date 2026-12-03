@@ -52,7 +52,7 @@ npm run test:browser   # caret/selection checks in Chromium + WebKit (Playwright
 - **Debug panel:** the `{ }` button, top right, or add `?debug` to the URL. It shows the build id, an event log (checkbox taps etc.), what iOS reports about the viewport, live week JSON, the current selection, undo depth, and the two convention toggles, plus *Reset to fixture* and *Load 300-bullet week*.
 - **Errors:** any JavaScript error appears as a red banner at the bottom of the screen (tap to dismiss).
 - **Saving:** data persists in `localStorage`, so a real session (T16) survives reloads. *Reset to fixture* starts over.
-- **Toolbar:** appears in the top bar on touch devices. Add `?toolbar` to the URL to see it on desktop. **+** starts a new task at the end of today; tapping the blank space under any day does the same for that day.
+- **Toolbar:** appears in the top bar on touch devices. Add `?toolbar` to the URL to see it on desktop. **+** starts a new task at the top of today. Tapping a day's header does the same for that day; tapping the blank space under a day adds one at its end. Double-tapping a bullet (touch) puts the caret at its start.
 - **Phone:** open the LAN URL that `npm run dev` prints (same Wi-Fi). It's plain HTTP, which is fine here.
 
 ### Code map

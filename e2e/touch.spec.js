@@ -50,15 +50,41 @@ test('the toolbar sits in the top bar', async ({ page }) => {
   expect(box.y).toBeLessThan(60);
 });
 
-test('"+" starts a new task at the end of today, focused', async ({ page }) => {
+test('"+" starts a new task at the top of today, focused', async ({ page }) => {
   const before = await outline(page, 0);
-  await page.getByRole('button', { name: 'New bullet today' }).tap();
+  await page.getByRole('button', { name: 'New task at the top of today' }).tap();
   await page.keyboard.type('buy milk');
-  expect(await outline(page, 0)).toEqual([...before, '[ ] buy milk']);
-  // Pressing it again on a blank bullet doesn't stack up empties.
-  await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'New bullet today' }).tap();
-  expect((await outline(page, 0)).filter((l) => l === '[ ] ')).toHaveLength(1);
+  expect(await outline(page, 0)).toEqual(['[ ] buy milk', ...before]);
+});
+
+test('tapping a day header starts a task at the top of that day; again reuses the blank one', async ({ page }) => {
+  await page.locator('.day-header').nth(2).tap();
+  await page.locator('.day-header').nth(2).tap();
+  await page.keyboard.type('jot');
+  expect(await outline(page, 2)).toEqual(['[ ] jot', '[ ] first of Monday', 'second of Monday']);
+  expect((await cursor(page)).day).toBe(2);
+});
+
+test('double-tapping a bullet puts the caret at its start', async ({ page }) => {
+  const text = page.locator('.day').nth(2).locator('li.bullet p').nth(1);
+  await text.scrollIntoViewIfNeeded();
+  const box = await text.boundingBox();
+  const x = box.x + box.width - 10;
+  const y = box.y + box.height / 2;
+  await page.touchscreen.tap(x, y);
+  await page.touchscreen.tap(x, y);
+  const c = await cursor(page);
+  expect([c.text, c.offset]).toEqual(['second of Monday', 0]);
+});
+
+test('a single tap still places the caret where you tap', async ({ page }) => {
+  const text = page.locator('.day').nth(2).locator('li.bullet p').nth(1);
+  await text.scrollIntoViewIfNeeded();
+  const box = await text.boundingBox();
+  await page.touchscreen.tap(box.x + box.width - 3, box.y + box.height / 2);
+  const c = await cursor(page);
+  expect(c.text).toBe('second of Monday');
+  expect(c.offset).toBeGreaterThan(10);
 });
 
 test('tapping the space under a day starts a bullet there', async ({ page }) => {

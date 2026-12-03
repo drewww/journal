@@ -84,6 +84,10 @@ export const del = (state, dispatch) => {
 export const appendBullet = (state, dispatch) =>
   applyTreeResult(state, dispatch, T.appendBullet(docToTree(state.doc), getCtx()));
 
+/** New task at the top of the day (or reuse a leading blank bullet). */
+export const prependBullet = (state, dispatch) =>
+  applyTreeResult(state, dispatch, T.prependBullet(docToTree(state.doc), getCtx()));
+
 const blockNoop = (cmd) => (state, dispatch, view) =>
   isBlockSelection(state.selection) ? true : cmd(state, dispatch, view);
 
