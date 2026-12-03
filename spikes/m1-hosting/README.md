@@ -83,13 +83,13 @@ On the iPhone, for **each** variant:
 | | CF (Access + D1) | DBX (Dropbox) |
 |---|---|---|
 | URL | notepad-spike-cf.notepad-spike-m1.workers.dev | notepad-spike-dbx.notepad-spike-m1.workers.dev |
-| Sign-in inside the installed app | | |
+| Sign-in inside the installed app | Not needed at install: opened from the home screen already signed in (iOS appears to copy Safari's cookies into the app when it's added). Re-login after expiry/revoke: **untested** | dropped |
 | Re-logins over ~5 days | | |
 | Survives phone restart | | |
-| Cross-device save/reload | | |
+| Cross-device save/reload | ✓ phone (installed app) → laptop Chrome | dropped |
 | Conflict detected | ✓ local (409 on stale version) | |
 | Work laptop | | n/a |
-| Typical load time | | |
+| Typical load time | Fast on mobile | dropped |
 | Access setup | Worker page → Protect behind Access → Cloudflare account, All traffic | n/a |
 | Notes | | |
 
