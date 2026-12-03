@@ -1,0 +1,314 @@
+// Pure outline operations on a plain-JS tree.
+//
+// A day is an array of bullets:
+//   { id, kind: 'note'|'open'|'done', text, created, completed, children: [] }
+//
+// Every structural edit in the editor (split, merge, indent, outdent, move,
+// delete, paste) is one of these functions. The editor converts its document
+// to a tree, runs the op, and converts back. Keeping them pure makes them easy
+// to read and to unit-test without a browser.
+//
+// Each op takes (tree, cursor, ctx) and returns { tree, cursor } or null when
+// it doesn't apply. `cursor` is { id, offset } — a bullet and a text offset.
+// `ctx` is { now, newId, options } so tests can control time and ids.
+
+export const defaultKind = (depth) => (depth === 0 ? 'open' : 'note');
+
+export const DEFAULT_OPTIONS = {
+  // Enter at the end of a bullet that has children:
+  //   'firstChild' → new bullet becomes its first child (outliner convention)
+  //   'sibling'    → new bullet goes after the whole subtree
+  enterOnParent: 'firstChild',
+  // Shift-Tab:
+  //   'siblingsBecomeChildren' → following siblings move under the outdented bullet
+  //   'logical'                → following siblings stay where they are
+  outdentMode: 'siblingsBecomeChildren',
+};
+
+export function newBullet(ctx, depth, text = '') {
+  return {
+    id: ctx.newId(),
+    kind: defaultKind(depth),
+    text,
+    created: ctx.now(),
+    completed: null,
+    children: [],
+  };
+}
+
+const clone = (tree) => structuredClone(tree);
+const isBlank = (b) => b.text === '' && b.children.length === 0;
+const opt = (ctx, key) => ctx.options?.[key] ?? DEFAULT_OPTIONS[key];
+
+/** Find a bullet: { node, list, index, parent, depth } or null. */
+export function locate(tree, id) {
+  function walk(list, parent, depth) {
+    for (let index = 0; index < list.length; index++) {
+      const node = list[index];
+      if (node.id === id) return { node, list, index, parent, depth };
+      const found = walk(node.children, node, depth + 1);
+      if (found) return found;
+    }
+    return null;
+  }
+  return walk(tree, null, 0);
+}
+
+/** Pre-order (= visual top-to-bottom) list of { node, depth }. */
+export function flatten(tree) {
+  const out = [];
+  (function walk(list, depth) {
+    for (const node of list) {
+      out.push({ node, depth });
+      walk(node.children, depth + 1);
+    }
+  })(tree, 0);
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Enter
+
+export function splitBullet(tree, cursor, ctx) {
+  tree = clone(tree);
+  const loc = locate(tree, cursor.id);
+  if (!loc) return null;
+  const b = loc.node;
+
+  // Enter on an empty nested bullet: outdent it instead.
+  if (isBlank(b) && loc.depth > 0) return outdent(tree, cursor, ctx);
+
+  // Caret at the very start of a non-empty bullet: open a new bullet above,
+  // leaving this one (and its id) intact.
+  if (cursor.offset === 0 && b.text !== '') {
+    loc.list.splice(loc.index, 0, newBullet(ctx, loc.depth));
+    return { tree, cursor: { id: b.id, offset: 0 } };
+  }
+
+  const after = b.text.slice(cursor.offset);
+  b.text = b.text.slice(0, cursor.offset);
+
+  let created;
+  if (b.children.length > 0 && opt(ctx, 'enterOnParent') === 'firstChild') {
+    created = newBullet(ctx, loc.depth + 1, after);
+    b.children.unshift(created);
+  } else {
+    created = newBullet(ctx, loc.depth, after);
+    loc.list.splice(loc.index + 1, 0, created);
+  }
+  return { tree, cursor: { id: created.id, offset: 0 } };
+}
+
+// ---------------------------------------------------------------------------
+// Backspace at start / Delete at end
+
+export function mergeBackward(tree, cursor, ctx) {
+  tree = clone(tree);
+  const flat = flatten(tree);
+  const i = flat.findIndex((f) => f.node.id === cursor.id);
+  if (i < 0) return null;
+  const loc = locate(tree, cursor.id);
+  const b = loc.node;
+
+  if (i === 0) {
+    // First bullet of the day: only an empty bullet with others after it is removed.
+    if (isBlank(b) && flat.length > 1) {
+      loc.list.splice(loc.index, 1);
+      return { tree, cursor: { id: flatten(tree)[0].node.id, offset: 0 } };
+    }
+    return null;
+  }
+
+  const prev = flat[i - 1].node;
+  loc.list.splice(loc.index, 1);
+  const offset = prev.text.length;
+  prev.text += b.text;
+
+  if (b.children.length > 0) {
+    if (loc.parent === prev) {
+      // We were prev's first child: our children take our place.
+      loc.list.splice(loc.index, 0, ...b.children);
+    } else {
+      // prev is inside our previous sibling's subtree (or is that sibling):
+      // our children join the end of that sibling's children, keeping depth.
+      loc.list[loc.index - 1].children.push(...b.children);
+    }
+  }
+  return { tree, cursor: { id: prev.id, offset } };
+}
+
+export function mergeForward(tree, cursor, ctx) {
+  const flat = flatten(tree);
+  const i = flat.findIndex((f) => f.node.id === cursor.id);
+  if (i < 0 || i === flat.length - 1) return null;
+  return mergeBackward(tree, { id: flat[i + 1].node.id, offset: 0 }, ctx);
+}
+
+// ---------------------------------------------------------------------------
+// Tab / Shift-Tab
+
+export function indent(tree, cursor, ctx) {
+  tree = clone(tree);
+  const loc = locate(tree, cursor.id);
+  if (!loc || loc.index === 0) return null;
+  const b = loc.node;
+  const prevSibling = loc.list[loc.index - 1];
+  loc.list.splice(loc.index, 1);
+  prevSibling.children.push(b);
+  // A fresh empty bullet takes on the default kind for its new depth, so
+  // "Enter, Tab, type" under a task gives you a note.
+  if (isBlank(b)) b.kind = defaultKind(loc.depth + 1);
+  return { tree, cursor };
+}
+
+export function outdent(tree, cursor, ctx) {
+  tree = clone(tree);
+  const loc = locate(tree, cursor.id);
+  if (!loc || !loc.parent) return null;
+  const b = loc.node;
+  const wasBlank = isBlank(b);
+  const parentLoc = locate(tree, loc.parent.id);
+
+  const following = loc.list.splice(loc.index + 1);
+  loc.list.splice(loc.index, 1);
+  if (opt(ctx, 'outdentMode') === 'siblingsBecomeChildren') {
+    b.children.push(...following);
+  } else {
+    loc.list.push(...following);
+  }
+  parentLoc.list.splice(parentLoc.index + 1, 0, b);
+  if (wasBlank) b.kind = defaultKind(parentLoc.depth);
+  return { tree, cursor };
+}
+
+// ---------------------------------------------------------------------------
+// Cmd-Shift-Up / Down. Moves a bullet (with subtree) past its neighbor,
+// keeping its depth. At the first/last sibling it hops into the parent's
+// neighbor. It never leaves the day.
+
+export function moveUp(tree, cursor, ctx) {
+  tree = clone(tree);
+  const loc = locate(tree, cursor.id);
+  if (!loc) return null;
+  const { list, index, node } = loc;
+  if (index > 0) {
+    [list[index - 1], list[index]] = [list[index], list[index - 1]];
+    return { tree, cursor };
+  }
+  if (!loc.parent) return null;
+  const parentLoc = locate(tree, loc.parent.id);
+  if (parentLoc.index === 0) return null;
+  list.splice(index, 1);
+  parentLoc.list[parentLoc.index - 1].children.push(node);
+  return { tree, cursor };
+}
+
+export function moveDown(tree, cursor, ctx) {
+  tree = clone(tree);
+  const loc = locate(tree, cursor.id);
+  if (!loc) return null;
+  const { list, index, node } = loc;
+  if (index < list.length - 1) {
+    [list[index], list[index + 1]] = [list[index + 1], list[index]];
+    return { tree, cursor };
+  }
+  if (!loc.parent) return null;
+  const parentLoc = locate(tree, loc.parent.id);
+  if (parentLoc.index === parentLoc.list.length - 1) return null;
+  list.splice(index, 1);
+  parentLoc.list[parentLoc.index + 1].children.unshift(node);
+  return { tree, cursor };
+}
+
+// ---------------------------------------------------------------------------
+// Task state
+
+/** Cmd-Enter: note ↔ task. */
+export const toggledTaskKind = (kind) => (kind === 'note' ? 'open' : 'note');
+/** Checkbox / Cmd-Shift-Enter: open ↔ done. Notes are unaffected. */
+export const toggledDoneKind = (kind) => (kind === 'open' ? 'done' : kind === 'done' ? 'open' : 'note');
+
+/** New attrs after a kind change; `completed` tracks the done state. */
+export function withKind(bullet, kind, now) {
+  if (kind === bullet.kind) return bullet;
+  return { ...bullet, kind, completed: kind === 'done' ? now : null };
+}
+
+export function setKind(tree, cursor, ctx, toggle) {
+  tree = clone(tree);
+  const loc = locate(tree, cursor.id);
+  if (!loc) return null;
+  const next = withKind(loc.node, toggle(loc.node.kind), ctx.now());
+  if (next === loc.node) return null;
+  loc.list[loc.index] = next;
+  return { tree, cursor };
+}
+
+// ---------------------------------------------------------------------------
+// Whole-bullet delete & paste
+
+/** Remove bullets (each with its subtree). `ids` are the selected roots. */
+export function deleteBullets(tree, ids, ctx) {
+  tree = clone(tree);
+  const flat = flatten(tree);
+  const first = flat.findIndex((f) => ids.includes(f.node.id));
+  if (first < 0) return null;
+  const prev = first > 0 ? flat[first - 1].node : null;
+
+  for (const id of ids) {
+    const loc = locate(tree, id);
+    if (loc) loc.list.splice(loc.index, 1);
+  }
+  if (tree.length === 0) tree.push(newBullet(ctx, 0));
+
+  const cursor = prev
+    ? { id: prev.id, offset: prev.text.length }
+    : { id: tree[0].id, offset: 0 };
+  return { tree, cursor };
+}
+
+/**
+ * Insert a forest of bullets (from the clipboard).
+ *  - replaceIds: selected roots to replace (block selection), or
+ *  - afterId: insert as siblings after this bullet (replacing it if it's blank).
+ * Inserted bullets get fresh ids but keep kind/created/completed.
+ */
+export function insertBullets(tree, { afterId, replaceIds }, forest, ctx) {
+  if (forest.length === 0) return null;
+  tree = clone(tree);
+  forest = reId(clone(forest), ctx);
+
+  let list, index;
+  if (replaceIds?.length) {
+    const loc = locate(tree, replaceIds[0]);
+    if (!loc) return null;
+    ({ list, index } = loc);
+    for (const id of replaceIds) {
+      const l = locate(tree, id);
+      if (l) l.list.splice(l.index, 1);
+    }
+  } else {
+    const loc = locate(tree, afterId);
+    if (!loc) return null;
+    list = loc.list;
+    if (isBlank(loc.node)) {
+      list.splice(loc.index, 1);
+      index = loc.index;
+    } else {
+      index = loc.index + 1;
+    }
+  }
+  list.splice(index, 0, ...forest);
+
+  const inserted = flatten(forest);
+  const last = inserted[inserted.length - 1].node;
+  return { tree, cursor: { id: last.id, offset: last.text.length } };
+}
+
+function reId(forest, ctx) {
+  for (const { node } of flatten(forest)) {
+    node.id = ctx.newId();
+    node.created ??= ctx.now();
+  }
+  return forest;
+}
