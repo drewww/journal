@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <title>Notepad spike</title>
+    <style>
+      :root { --ink: #222; --muted: #8a8780; --faint: #d9d5cc; --paper: #fbfaf7; --accent: #3b6fd8; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; background: var(--paper); color: var(--ink);
+        font: 16px/1.45 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+        padding: max(12px, env(safe-area-inset-top)) 16px 40px;
+      }
+      main { max-width: 640px; margin: 0 auto; }
+      h1 { font-size: 18px; margin: 4px 0 2px; }
+      .sub { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+      .status { padding: 8px 10px; border-radius: 8px; background: #efece5; margin-bottom: 12px; font-size: 14px; }
+      .status.bad { background: #fbe3e1; color: #8c1d18; }
+      .status.good { background: #e3f1e4; color: #1d5c25; }
+      textarea {
+        width: 100%; min-height: 120px; padding: 10px; font: inherit;
+        border: 1px solid var(--faint); border-radius: 8px; background: #fff;
+      }
+      .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 16px; }
+      button {
+        font: inherit; font-size: 15px; padding: 8px 12px; border-radius: 8px;
+        border: 1px solid var(--faint); background: #fff; color: var(--ink);
+      }
+      button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 20px 0 6px; }
+      table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--faint); vertical-align: top; }
+      th { color: var(--muted); font-weight: 600; }
+      pre { font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; word-break: break-all; background: #f3f1ec; padding: 8px; border-radius: 8px; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1 id="title">Notepad spike</h1>
+      <div class="sub" id="sub"></div>
+      <div class="status" id="status">Starting…</div>
+
+      <div id="login" hidden>
+        <button class="primary" id="login-btn" type="button">Sign in</button>
+      </div>
+
+      <div id="editor" hidden>
+        <textarea id="text" placeholder="Type something, save, then open on another device."></textarea>
+        <div class="row">
+          <button class="primary" id="save" type="button">Save</button>
+          <button id="reload" type="button">Reload from server</button>
+          <button id="stale" type="button">Save with stale version (conflict test)</button>
+        </div>
+      </div>
+
+      <h2>Launch diary</h2>
+      <table>
+        <thead><tr><th>When</th><th>Mode</th><th>Login?</th><th>Load</th><th>Note</th></tr></thead>
+        <tbody id="diary"></tbody>
+      </table>
+      <div class="row"><button id="copy-diary" type="button">Copy diary</button><button id="clear-diary" type="button">Clear diary</button></div>
+
+      <h2>Details</h2>
+      <pre id="details"></pre>
+    </main>
+    <script src="/config.js"></script>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

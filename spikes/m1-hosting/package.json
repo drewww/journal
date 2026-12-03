@@ -1,0 +1,13 @@
+{
+  "name": "notepad-spike-m1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "dev:cf": "node tools/build.mjs && cd cf && WRANGLER_SEND_METRICS=false wrangler pages dev public --port 8788 --d1 DB=notepad-spike",
+    "dev:dbx": "node tools/build.mjs && npx --yes serve -l 8789 dbx/public"
+  },
+  "devDependencies": {
+    "wrangler": "^4.170.0"
+  }
+}

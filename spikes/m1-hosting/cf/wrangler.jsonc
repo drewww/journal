@@ -1,0 +1,11 @@
+// Cloudflare Pages project for the M1 spike (CF variant).
+// database_id: replaced with the real id after `wrangler d1 create` (see README).
+// Note: `wrangler pages dev` 4.170 ignores this file locally; npm run dev:cf passes --d1.
+{
+  "name": "notepad-spike-cf",
+  "pages_build_output_dir": "public",
+  "compatibility_date": "2026-11-01",
+  "d1_databases": [
+    { "binding": "DB", "database_name": "notepad-spike", "database_id": "local-only-replace-on-deploy" }
+  ]
+}

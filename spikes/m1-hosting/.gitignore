@@ -1,0 +1,4 @@
+node_modules/
+.wrangler/
+cf/public/
+dbx/public/
