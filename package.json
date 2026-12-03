@@ -8,7 +8,8 @@
     "build": "vite build",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "test:server": "vitest run --config vitest.server.config.js"
   },
   "dependencies": {
     "prosemirror-commands": "^1.7.2",

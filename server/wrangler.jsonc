@@ -1,0 +1,25 @@
+// The Notepad Worker: serves the built app (../dist) and the /api.
+//   local:   npm run dev      (local D1 in .wrangler/, password from .dev.vars)
+//   deploy:  npm run deploy   (from the repo root: builds the app first)
+{
+  "name": "notepad",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "../dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "notepad",
+      // Replaced with the real id on first deploy (wrangler d1 create notepad).
+      "database_id": "local-only",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "observability": { "enabled": true }
+}
