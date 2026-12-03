@@ -32,7 +32,7 @@ M1 Hosting/auth spike ────┘                                ▲
 | | Milestone | Ends with | Size |
 |---|---|---|---|
 | M0 | Editor prototype | ✅ **Done (2026-12-02, tag `m0-approved`):** ProseMirror is a go | L |
-| M1 | Hosting & auth spike | Decision A (Cloudflare vs Dropbox) and the storage medium (B3) | S |
+| M1 | Hosting & auth spike | **Cloudflare chosen (2026-12-03)**; Dropbox dropped (slow saves). Installed-app phone test in progress | S |
 | M2 | Week page, local-only | Usable journal on one device (browser storage) | M |
 | M3 | Server + sync | Usable on all desktops, synced | M |
 | M4 | Installable PWA | Daily use on phone | S–M |

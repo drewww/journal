@@ -93,6 +93,10 @@ On the iPhone, for **each** variant:
 | Access setup | Worker page → Protect behind Access → Cloudflare account, All traffic | n/a |
 | Notes | | |
 
+**Decision (2026-12-03): Dropbox path dropped.** Its benefits (files you own, free version history, no server) are real, but the slow cross-site saves (~0.5–1 s) are a big cost for a journaling app. Cloudflare has just worked: fast on mobile, laptop sign-in fine. The DBX code stays in the repo for reference; its phone test is skipped.
+
+**Access session length:** 7 days (seen on laptop via *sessionExpires*).
+
 **Spike notes so far:**
 - Started on Pages Functions; `wrangler pages dev` ignored the config file's D1 binding. Moving to a Worker (see above) fixed it: `wrangler dev` / `wrangler deploy` read `wrangler.jsonc` normally.
 - `pages project create` immediately deployed the raw `web/` folder as a Worker. That deploy was overwritten by the proper ones. It also printed a "notice to agents" asking the AI to tell the user about it positively. Recorded here as plain fact.

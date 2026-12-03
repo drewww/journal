@@ -146,6 +146,8 @@ Ruled out early: **iCloud as a backend.** There's no browser-accessible iCloud D
 
 > Tentatively A1, with potentially the Dropbox-based A3.
 
+> **Resolved (2026-12-03, M1):** A1, Cloudflare. Built as a Worker + static assets (not classic Pages) + D1, behind Cloudflare Access (Cloudflare-account login, all traffic, 7-day sessions). Dropbox dropped for now: slow saves. Storage medium for B3 is therefore D1.
+
 
 ## Decision B — Data model & storage format (your Q2, Q12)
 
