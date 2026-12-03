@@ -33,7 +33,7 @@ M1 Hosting/auth spike ────┘                                ▲
 |---|---|---|---|
 | M0 | Editor prototype | ✅ **Done (2026-12-02, tag `m0-approved`):** ProseMirror is a go | L |
 | M1 | Hosting & auth spike | ✅ **Done (2026-12-03, tag `m1-done`):** Cloudflare Worker + D1 with in-app password sign-in (Access fails in installed iOS apps); Dropbox dropped | S |
-| M2 | Week page + storage contract | ✅ **Built (2026-12-03), awaiting review:** week page, navigation, save loop, conflicts, rollover, export; 118 unit + 81 browser tests | M |
+| M2 | Week page + storage contract | ✅ **Done (2026-12-04, tag `m2-done`):** week page, navigation, save loop, conflicts, rollover, export, shortcut list, day shortcuts, cursor always placed; 118 unit + 103 browser tests | M |
 | M3 | Server + sync | Usable on all devices, synced. **Real use starts here** | M |
 | M4 | Installable PWA | Daily use on phone | S–M |
 | M5 | v1 polish & dogfood | v1 | S |
