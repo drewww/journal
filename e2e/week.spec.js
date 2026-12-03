@@ -95,7 +95,7 @@ test.describe('shortcut list', () => {
     await page.keyboard.press('ControlOrMeta+Slash');
     const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
     await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText('Previous day (the one below)');
+    await expect(dialog).toContainText('Day below (older)');
     await expect(dialog).toContainText('Back to this week');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
@@ -119,28 +119,28 @@ test.describe('moving between days', () => {
     return [window.notepad.dates()[c.day], c.offset];
   });
 
-  test('⌘⇧[ goes down a day (older), into last week at the bottom', async ({ page }) => {
+  test('⌘⌥↓ goes down a day (older), into last week at the bottom', async ({ page }) => {
     await place(page, 0, 'short', 3);
-    await page.keyboard.press('ControlOrMeta+Shift+BracketLeft');
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowDown');
     expect(await where(page)).toEqual(['2026-12-01', 0]);
-    await page.keyboard.press('ControlOrMeta+Shift+BracketLeft');
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowDown');
     expect(await where(page)).toEqual(['2026-11-30', 0]);
-    await page.keyboard.press('ControlOrMeta+Shift+BracketLeft');
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowDown');
     await expect(page.locator('#week-label')).toHaveText('Nov 23 – 29, 2026');
     expect(await where(page)).toEqual(['2026-11-29', 0]); // top (newest) day of last week
   });
 
-  test('⌘⇧] goes up a day (newer), into the next week at the top, and stops at today', async ({ page }) => {
+  test('⌘⌥↑ goes up a day (newer), into the next week at the top, and stops at today', async ({ page }) => {
     await page.goto('/#2026-W48');
     await page.waitForFunction(() => window.notepad?.page);
     await page.evaluate(() => window.notepad.page.focusDay(0));
-    await page.keyboard.press('ControlOrMeta+Shift+BracketRight');
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowUp');
     await expect(page.locator('#week-label')).toHaveText('Nov 30 – Dec 6, 2026');
     expect(await where(page)).toEqual(['2026-11-30', 0]); // bottom (oldest) day of this week
-    await page.keyboard.press('ControlOrMeta+Shift+BracketRight');
-    await page.keyboard.press('ControlOrMeta+Shift+BracketRight');
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowUp');
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowUp');
     expect(await where(page)).toEqual(['2026-12-02', 0]);
-    await page.keyboard.press('ControlOrMeta+Shift+BracketRight'); // nothing newer than today
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowUp'); // nothing newer than today
     expect(await where(page)).toEqual(['2026-12-02', 0]);
     await expect(page.locator('#week-label')).toHaveText('Nov 30 – Dec 6, 2026');
   });

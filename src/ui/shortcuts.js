@@ -23,8 +23,8 @@ export const SHORTCUTS = [
   ['Getting around', [
     ['Mod ↑', 'Top of this day'],
     ['Mod ↓', 'Bottom of this day'],
-    ['Mod Shift [', 'Previous day (the one below)'],
-    ['Mod Shift ]', 'Next day (the one above)'],
+    ['Mod Alt ↑', 'Day above (newer)'],
+    ['Mod Alt ↓', 'Day below (older)'],
     ['Mod [', 'Previous week'],
     ['Mod ]', 'Next week'],
     ['Mod .', 'Back to this week'],
@@ -45,6 +45,7 @@ function keysFor(combo) {
   return combo.split(' ').map((k) => {
     if (k === 'Mod') return isMac ? '⌘' : 'Ctrl';
     if (k === 'Shift') return isMac ? '⇧' : 'Shift';
+    if (k === 'Alt') return isMac ? '⌥' : 'Alt';
     return k;
   });
 }

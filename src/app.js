@@ -158,25 +158,34 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
   listen(els.prev, 'click', () => navigate(shiftWeek(weekId, -1)));
   listen(els.next, 'click', () => navigate(shiftWeek(weekId, 1)));
   listen(els.thisWeek, 'click', () => navigate(currentWeek()));
-  // Week/day shortcuts (listed in ui/shortcuts.js). Uses e.code because
-  // Shift changes e.key ('[' → '{').
+  // Week/day shortcuts (listed in ui/shortcuts.js). Matched on e.code so
+  // modifiers can't change the key (Shift turns '[' into '{').
+  //   ⌘[ / ⌘]   previous / next week      ⌘.  this week
+  //   ⌘⌥↑ / ⌘⌥↓ day above (newer) / below (older)
+  // (⌘⇧[ / ⌘⇧] would be nicer for days, but browsers reserve them for tabs.)
   listen(document, 'keydown', (e) => {
-    if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
-    const bracket = { BracketLeft: -1, BracketRight: 1 }[e.code];
-    if (bracket && e.shiftKey) {
+    if (!(e.metaKey || e.ctrlKey) || e.shiftKey) return;
+    if (e.altKey) {
+      const day = { ArrowUp: 1, ArrowDown: -1 }[e.code];
+      if (day) {
+        e.preventDefault();
+        e.stopPropagation(); // don't let the editor also treat it as an arrow key
+        stepDay(day);
+      }
+      return;
+    }
+    const week = { BracketLeft: -1, BracketRight: 1 }[e.code];
+    if (week) {
       e.preventDefault();
-      stepDay(bracket);
-    } else if (bracket) {
-      e.preventDefault();
-      navigate(shiftWeek(weekId, bracket));
-    } else if (e.code === 'Period' && !e.shiftKey) {
+      navigate(shiftWeek(weekId, week));
+    } else if (e.code === 'Period') {
       e.preventDefault();
       navigate(currentWeek());
     }
   }, true);
 
   /**
-   * ⌘⇧[ (dir -1): the previous, older day — the one below. ⌘⇧] (dir 1): the
+   * ⌘⌥↓ (dir -1): the previous, older day — the one below. ⌘⌥↑ (dir 1): the
    * next, newer day — the one above. Crosses into the adjacent week at the edges.
    */
   async function stepDay(dir) {
