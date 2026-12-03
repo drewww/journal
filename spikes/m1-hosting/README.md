@@ -86,7 +86,7 @@ On the iPhone, for **each** variant:
 | Sign-in inside the installed app | Not needed at install: opened from the home screen already signed in (iOS appears to copy Safari's cookies into the app when it's added). Re-login after expiry/revoke: **untested** | dropped |
 | Re-logins over ~5 days | | |
 | Survives phone restart | | |
-| Cross-device save/reload | ✓ phone (installed app) → laptop Chrome | dropped |
+| Cross-device save/reload | ✓ both directions: phone (installed app) ↔ laptop Chrome | dropped |
 | Conflict detected | ✓ local (409 on stale version) | |
 | Work laptop | | n/a |
 | Typical load time | Fast on mobile | dropped |
