@@ -94,7 +94,7 @@ export function createWeekPage(root, { doc: week, today, onChange, onSelect } = 
     section.append(header, body, tail);
     root.append(section);
 
-    const day = { date, saved: week.days[date] ?? [], view: null };
+    const day = { date, saved: week.days[date] ?? [], view: null, header };
     header.addEventListener('click', () => addToDay(day, 'top'));
     tail.addEventListener('click', () => addToDay(day, 'bottom'));
     day.view = createDayEditor({
@@ -173,6 +173,22 @@ export function createWeekPage(root, { doc: week, today, onChange, onSelect } = 
     day.view.dispatch(day.view.state.tr.setSelection(TextSelection.create(day.view.state.doc, $pos.start())));
   }, { passive: false });
 
+  /** Index of the day holding the caret (or last focused), top = 0. */
+  function activeDayIndex() {
+    const i = days.findIndex((d) => d.view === active);
+    return i < 0 ? 0 : i;
+  }
+
+  /** Put the caret at the start of a day's first bullet and bring the day into view. */
+  function focusDay(i) {
+    const day = days[Math.max(0, Math.min(days.length - 1, i))];
+    if (!day) return;
+    goalX = null;
+    day.view.focus({ preventScroll: true });
+    day.view.dispatch(day.view.state.tr.setSelection(Selection.atStart(day.view.state.doc)));
+    day.header.scrollIntoView({ block: 'nearest' });
+  }
+
   /** Caret at the end of today's first bullet, without scrolling the page. */
   function focusToday() {
     const first = days[0]?.view;
@@ -190,6 +206,8 @@ export function createWeekPage(root, { doc: week, today, onChange, onSelect } = 
     activeView: () => active,
     snapshot,
     focusToday,
+    focusDay,
+    activeDayIndex,
     addToTop: () => days[0] && addToDay(days[0], 'top'),
     destroy() {
       for (const d of days) d.view.destroy();

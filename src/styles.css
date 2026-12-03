@@ -125,9 +125,65 @@ html, body {
 }
 
 .footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
   margin-top: 48px;
   font-size: 13px;
   color: var(--muted);
+}
+.has-toolbar #shortcuts-link, .has-toolbar #shortcuts-toggle { display: none; } /* no keyboard on phones */
+
+.icon-button {
+  width: 26px; height: 26px;
+  font: 600 13px/1 -apple-system, system-ui, sans-serif;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--faint);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.icon-button:hover { color: var(--ink); }
+
+/* Shortcut list */
+dialog.shortcuts {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  padding: 16px 20px 20px;
+  border: 1px solid var(--faint);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .15);
+}
+dialog.shortcuts::backdrop { background: rgba(30, 28, 24, .25); }
+.shortcuts-head { display: flex; align-items: center; justify-content: space-between; }
+.shortcuts-head h2 { margin: 0; font-size: 17px; }
+.shortcuts-head button {
+  font: inherit; font-size: 14px; color: var(--muted);
+  background: none; border: 1px solid var(--faint); border-radius: 6px; padding: 3px 10px; cursor: pointer;
+}
+.shortcuts h3 {
+  margin: 18px 0 6px;
+  font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase;
+  color: var(--muted);
+}
+.shortcuts table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.shortcuts td { padding: 4px 0; vertical-align: top; }
+.shortcuts td:first-child { width: 190px; white-space: nowrap; color: var(--muted); }
+kbd {
+  display: inline-block;
+  min-width: 20px;
+  margin-right: 3px;
+  padding: 1px 5px;
+  font: 12px/1.5 -apple-system, system-ui, sans-serif;
+  text-align: center;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--faint);
+  border-bottom-width: 2px;
+  border-radius: 4px;
 }
 button.link {
   font: inherit;

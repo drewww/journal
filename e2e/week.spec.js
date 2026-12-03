@@ -87,6 +87,65 @@ test.describe('opening and navigating', () => {
   });
 });
 
+test.describe('shortcut list', () => {
+  test.beforeEach(({ page }) => seed(page));
+
+  test('⌘/ shows the shortcuts and Escape closes them', async ({ page }) => {
+    await place(page, 0, 'short', 2);
+    await page.keyboard.press('ControlOrMeta+Slash');
+    const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('Previous day (the one below)');
+    await expect(dialog).toContainText('Back to this week');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  });
+
+  test('the ? button and the footer link open it too', async ({ page, browserName }) => {
+    const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    await click(page.locator('#shortcuts-toggle'), browserName);
+    await expect(dialog).toBeVisible();
+    await click(dialog.getByRole('button', { name: 'Close' }), browserName);
+    await expect(dialog).toBeHidden();
+    await click(page.locator('#shortcuts-link'), browserName);
+    await expect(dialog).toBeVisible();
+  });
+});
+
+test.describe('moving between days', () => {
+  test.beforeEach(({ page }) => seed(page, { weeks: { '2026-W49': WEEK, '2026-W48': LAST_WEEK } }));
+  const where = (page) => page.evaluate(() => {
+    const c = window.notepad.cursor();
+    return [window.notepad.dates()[c.day], c.offset];
+  });
+
+  test('⌘⇧[ goes down a day (older), into last week at the bottom', async ({ page }) => {
+    await place(page, 0, 'short', 3);
+    await page.keyboard.press('ControlOrMeta+Shift+BracketLeft');
+    expect(await where(page)).toEqual(['2026-12-01', 0]);
+    await page.keyboard.press('ControlOrMeta+Shift+BracketLeft');
+    expect(await where(page)).toEqual(['2026-11-30', 0]);
+    await page.keyboard.press('ControlOrMeta+Shift+BracketLeft');
+    await expect(page.locator('#week-label')).toHaveText('Nov 23 – 29, 2026');
+    expect(await where(page)).toEqual(['2026-11-29', 0]); // top (newest) day of last week
+  });
+
+  test('⌘⇧] goes up a day (newer), into the next week at the top, and stops at today', async ({ page }) => {
+    await page.goto('/#2026-W48');
+    await page.waitForFunction(() => window.notepad?.page);
+    await page.evaluate(() => window.notepad.page.focusDay(0));
+    await page.keyboard.press('ControlOrMeta+Shift+BracketRight');
+    await expect(page.locator('#week-label')).toHaveText('Nov 30 – Dec 6, 2026');
+    expect(await where(page)).toEqual(['2026-11-30', 0]); // bottom (oldest) day of this week
+    await page.keyboard.press('ControlOrMeta+Shift+BracketRight');
+    await page.keyboard.press('ControlOrMeta+Shift+BracketRight');
+    expect(await where(page)).toEqual(['2026-12-02', 0]);
+    await page.keyboard.press('ControlOrMeta+Shift+BracketRight'); // nothing newer than today
+    expect(await where(page)).toEqual(['2026-12-02', 0]);
+    await expect(page.locator('#week-label')).toHaveText('Nov 30 – Dec 6, 2026');
+  });
+});
+
 test.describe('saving', () => {
   test.beforeEach(({ page }) => seed(page));
 

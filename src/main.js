@@ -15,6 +15,7 @@ import { createToolbar } from './ui/toolbar.js';
 import { sampleWeeks, perfWeeks } from './dev/sample.js';
 import { todayPT } from './week/dates.js';
 import { installTestHooks } from './dev/hooks.js';
+import { createShortcutsDialog } from './ui/shortcuts.js';
 
 const params = new URLSearchParams(location.search);
 const debugMode = params.has('debug') || !!window.__NOTEPAD_TEST__;
@@ -59,6 +60,10 @@ if (debugMode) {
   if (params.has('debug')) debug.toggle();
   installTestHooks(() => app);
 }
+
+const shortcuts = createShortcutsDialog();
+$('shortcuts-toggle').addEventListener('click', shortcuts.toggle);
+$('shortcuts-link').addEventListener('click', shortcuts.toggle);
 
 await boot(window.__NOTEPAD_SEED__ ?? sampleWeeks(todayPT()));
 

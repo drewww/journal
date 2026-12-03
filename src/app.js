@@ -143,17 +143,36 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
   listen(els.prev, 'click', () => navigate(shiftWeek(weekId, -1)));
   listen(els.next, 'click', () => navigate(shiftWeek(weekId, 1)));
   listen(els.thisWeek, 'click', () => navigate(currentWeek()));
+  // Week/day shortcuts (listed in ui/shortcuts.js). Uses e.code because
+  // Shift changes e.key ('[' → '{').
   listen(document, 'keydown', (e) => {
-    if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
-    const go = { '[': -1, ']': 1 }[e.key];
-    if (go) {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+    const bracket = { BracketLeft: -1, BracketRight: 1 }[e.code];
+    if (bracket && e.shiftKey) {
       e.preventDefault();
-      navigate(shiftWeek(weekId, go));
-    } else if (e.key === '.') {
+      stepDay(bracket);
+    } else if (bracket) {
+      e.preventDefault();
+      navigate(shiftWeek(weekId, bracket));
+    } else if (e.code === 'Period' && !e.shiftKey) {
       e.preventDefault();
       navigate(currentWeek());
     }
   }, true);
+
+  /**
+   * ⌘⇧[ (dir -1): the previous, older day — the one below. ⌘⇧] (dir 1): the
+   * next, newer day — the one above. Crosses into the adjacent week at the edges.
+   */
+  async function stepDay(dir) {
+    if (!page) return;
+    const i = page.activeDayIndex() - dir; // newest is at the top (index 0)
+    if (i >= 0 && i < page.days.length) return page.focusDay(i);
+    const target = shiftWeek(weekId, dir);
+    if (compareWeeks(target, currentWeek()) > 0) return; // no future weeks
+    await navigate(target);
+    if (weekId === target) page.focusDay(dir < 0 ? 0 : page.days.length - 1);
+  }
 
   // -------------------------------------------------------------------------
   // saving at the right moments, and the midnight rollover
@@ -228,6 +247,7 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
     get today() { return today; },
     store,
     navigate,
+    stepDay,
     checkRollover,
     /** "+": a new task at the top of today, switching to this week if needed. */
     async addToToday() {
