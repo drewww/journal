@@ -9,7 +9,7 @@
 // `updated` is computed here: a bullet's `updated` is kept from the previous
 // saved version if its text and kind are unchanged, otherwise set to now.
 
-export const SCHEMA_VERSION = 1;
+export { SCHEMA_VERSION } from './format.js';
 
 export function escapeText(s) {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
