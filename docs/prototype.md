@@ -44,6 +44,8 @@ Scope for the first build. Background and decisions are in design.md (Decision D
 
 ## Running it
 
+*Superseded by M2 (2026-12-03): there's no localStorage or fixture data now. The app runs on an in-memory store with sample data until M3, and the debug panel and `window.notepad` appear only with `?debug`. The notes below describe the prototype as it was at tag `m0-approved`.*
+
 ```sh
 npm install
 npm run dev            # http://localhost:5173 — also prints a LAN URL for the phone

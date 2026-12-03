@@ -33,7 +33,7 @@ M1 Hosting/auth spike ────┘                                ▲
 |---|---|---|---|
 | M0 | Editor prototype | ✅ **Done (2026-12-02, tag `m0-approved`):** ProseMirror is a go | L |
 | M1 | Hosting & auth spike | ✅ **Done (2026-12-03, tag `m1-done`):** Cloudflare Worker + D1 with in-app password sign-in (Access fails in installed iOS apps); Dropbox dropped | S |
-| M2 | Week page + storage contract | Correct, well-tested week page and save loop, against an in-memory backend. No browser storage | M |
+| M2 | Week page + storage contract | ✅ **Built (2026-12-03), awaiting review:** week page, navigation, save loop, conflicts, rollover, export; 118 unit + 81 browser tests | M |
 | M3 | Server + sync | Usable on all devices, synced. **Real use starts here** | M |
 | M4 | Installable PWA | Daily use on phone | S–M |
 | M5 | v1 polish & dogfood | v1 | S |
@@ -124,6 +124,15 @@ Tailscale/Pi (A2) isn't spiked. The storage interface keeps it available later.
 - The M0 cursor and editing tests still pass.
 
 **Risks retired:** the full week page (layout, focus across seven editors, rollover), time zone and week math, and save-loop correctness.
+
+**As built (2026-12-03):**
+- **Code:** `src/app.js` (controller), `src/sync/saver.js`, `src/storage/memory.js`, `src/week/format.js`, `src/export/export.js`, `src/dev/` (sample data, test hooks).
+- **Export:** two downloads (all weeks as JSON; all weeks as one Markdown file) rather than one Markdown file per week.
+- **Shortcuts:** ⌘[ / ⌘] / ⌘. (this week).
+- **Refused navigation:** while edits can't be saved (offline or conflict), navigating away is refused and the status indicator nudges.
+- **Tests:**
+  - Unit: dates, storage contract (memory), saver, export round-trip, editor.
+  - Browser (Chromium + WebKit + touch): `e2e/week.spec.js` alongside the M0 suites.
 
 
 ## M3 — Server + sync
