@@ -48,6 +48,8 @@ export function createDebugPanel({ onReset, onPerf, getJSON }) {
 
   const sel = panel.querySelector('.debug-sel');
   const json = panel.querySelector('.debug-json');
+  if (!onReset) panel.querySelector('[data-act="reset"]').hidden = true;
+  if (!onPerf) panel.querySelector('[data-act="perf"]').hidden = true;
   panel.addEventListener('click', (e) => {
     const act = e.target.dataset?.act;
     if (act === 'close') panel.hidden = true;

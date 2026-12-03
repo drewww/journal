@@ -1,10 +1,13 @@
 // Entry point.
 //
-// Until the server exists (M3) the app runs on an in-memory store seeded with
-// sample data: nothing persists across reloads, by design.
+// Where the data lives:
+//   - the deployed app, and `npm run dev:server`: the Notepad Worker (/api),
+//     behind the sign-in screen
+//   - `npm run dev`: an in-memory store with sample data. Nothing persists;
+//     a "dev" badge says so
+//   - tests: an in-memory store seeded via window.__NOTEPAD_SEED__
 //
-// ?debug shows the debug panel; tests set window.__NOTEPAD_TEST__ and may
-// provide window.__NOTEPAD_SEED__ = { [weekId]: weekDoc }. Both expose
+// ?debug shows the debug panel; tests set window.__NOTEPAD_TEST__. Both expose
 // window.notepad (hooks for the console and the browser tests).
 
 import './ui/errors.js';
@@ -17,9 +20,12 @@ import { todayPT } from './week/dates.js';
 import { installTestHooks } from './dev/hooks.js';
 import { createShortcutsDialog } from './ui/shortcuts.js';
 import { trackTopbar } from './ui/insets.js';
+import { createHttpStore, getSession, signOut } from './storage/http.js';
+import { createSignIn } from './ui/signin.js';
 
 const params = new URLSearchParams(location.search);
 const debugMode = params.has('debug') || !!window.__NOTEPAD_TEST__;
+const useServer = !window.__NOTEPAD_SEED__ && (import.meta.env.PROD || import.meta.env.VITE_BACKEND === 'server');
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -38,10 +44,26 @@ let app = null;
 let debug = null;
 const scrollInsetTop = trackTopbar(document.querySelector('.topbar'));
 
+const signin = useServer ? createSignIn() : null;
+
+/** A store for this session: the server, or memory seeded with `seed`. */
+function makeStore(seed) {
+  if (!useServer) return createMemoryStore({ seed });
+  return createHttpStore({
+    // Signed out mid-session (expired, or "sign out everywhere" elsewhere):
+    // show the sign-in screen over the page. Edits stay in the editor and the
+    // saver keeps retrying; once signed back in, save right away.
+    onUnauthorized: () => {
+      if (signin.visible) return;
+      signin.show('You were signed out. Sign in to keep saving.').then(() => app?.saver?.flush());
+    },
+  });
+}
+
 function boot(seed) {
   app?.destroy();
   app = createApp({
-    store: createMemoryStore({ seed }),
+    store: makeStore(seed),
     els,
     scrollInsetTop,
     onSelect: (info) => debug?.showSelection(info),
@@ -53,9 +75,10 @@ function boot(seed) {
 if (debugMode) {
   const { createDebugPanel } = await import('./ui/debug.js');
   debug = createDebugPanel({
-    getJSON: () => app.page?.snapshot(),
-    onReset: () => boot(sampleWeeks(todayPT())),
-    onPerf: () => boot(perfWeeks(todayPT())),
+    getJSON: () => app?.page?.snapshot(),
+    // Sample data only makes sense on the in-memory store.
+    onReset: useServer ? null : () => boot(sampleWeeks(todayPT())),
+    onPerf: useServer ? null : () => boot(perfWeeks(todayPT())),
   });
   document.body.append(debug.el);
   $('debug-toggle').hidden = false;
@@ -68,7 +91,25 @@ const shortcuts = createShortcutsDialog();
 $('shortcuts-toggle').addEventListener('click', shortcuts.toggle);
 $('shortcuts-link').addEventListener('click', shortcuts.toggle);
 
-await boot(window.__NOTEPAD_SEED__ ?? sampleWeeks(todayPT()));
+if (useServer) {
+  if (!(await getSession())) await signin.show();
+  $('account').hidden = false;
+  $('sign-out').addEventListener('click', async () => {
+    await app?.saver?.flush();
+    await signOut();
+    location.reload();
+  });
+  $('sign-out-all').addEventListener('click', async () => {
+    if (!confirm('Sign out on every device, including this one?')) return;
+    await app?.saver?.flush();
+    await signOut({ everywhere: true });
+    location.reload();
+  });
+} else if (!window.__NOTEPAD_SEED__) {
+  $('dev-badge').hidden = false; // `npm run dev`: sample data, nothing saved
+}
+
+await boot(window.__NOTEPAD_SEED__ ?? (useServer ? undefined : sampleWeeks(todayPT())));
 
 // Touch toolbar in the top bar on touch devices (or ?toolbar to force it).
 if (matchMedia('(pointer: coarse)').matches || params.has('toolbar')) {

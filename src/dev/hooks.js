@@ -7,11 +7,11 @@ import { isBlockSelection } from '../editor/blockselect.js';
 import { flatten } from '../editor/tree.js';
 
 export function installTestHooks(getApp) {
-  const page = () => getApp().page;
+  const page = () => getApp()?.page;
   window.notepad = {
     get app() { return getApp(); },
     get page() { return page(); },
-    get store() { return getApp().store; },
+    get store() { return getApp()?.store; },
     /** Where the caret is: { day, id, offset, text, kind, block, focused, x }. */
     cursor() {
       const view = page().activeView();

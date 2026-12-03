@@ -7,7 +7,7 @@
   </head>
   <body>
     <header class="topbar">
-      <span class="title">Notepad</span>
+      <span class="title">Notepad <span id="dev-badge" class="badge" title="npm run dev: sample data in memory, nothing is saved" hidden>dev</span></span>
       <span id="status" class="status" data-status="loading" aria-live="polite">Loading…</span>
       <button id="shortcuts-toggle" type="button" class="icon-button" title="Keyboard shortcuts (⌘/)" aria-label="Keyboard shortcuts">?</button>
       <button id="debug-toggle" type="button" title="Debug panel" hidden>{ }</button>
@@ -28,6 +28,10 @@
           <button id="export-md" type="button" class="link">Markdown</button>
         </span>
         <button id="shortcuts-link" type="button" class="link">Keyboard shortcuts</button>
+        <span id="account" hidden>
+          <button id="sign-out" type="button" class="link">Sign out</button> ·
+          <button id="sign-out-all" type="button" class="link">Sign out everywhere</button>
+        </span>
       </footer>
     </main>
     <script type="module" src="/src/main.js"></script>

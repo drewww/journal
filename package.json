@@ -9,7 +9,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:browser": "playwright test",
-    "test:server": "vitest run --config vitest.server.config.js"
+    "test:server": "vitest run --config vitest.server.config.js",
+    "dev:server": "npm --prefix server run migrate:local && (npm --prefix server run dev & VITE_BACKEND=server vite --host; kill %1)",
+    "deploy": "vite build && npm --prefix server run deploy"
   },
   "dependencies": {
     "prosemirror-commands": "^1.7.2",
