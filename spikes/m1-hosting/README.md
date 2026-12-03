@@ -37,16 +37,13 @@ tools/      build.mjs (web → cf/public, dbx/public), icons.mjs
 - D1 database `notepad-spike` (id in `cf/wrangler.jsonc`); the table is created on first API call.
 - Workers `notepad-spike-cf` and `notepad-spike-dbx` deployed (URLs above).
 
-### 3. Put Cloudflare Access in front of the CF variant (you, in the dashboard)
-1. dash.cloudflare.com → **Workers & Pages** → **notepad-spike-cf** → **Settings** → **Domains & Routes**.
-2. On the `workers.dev` row, turn on **Cloudflare Access**. The first time, Cloudflare may walk you through setting up **Zero Trust**: pick any team name and the **Free** plan. It may ask for a payment method even on the free plan.
-3. Then **Zero Trust → Access → Applications**, open the app it created for `notepad-spike-cf…workers.dev`, and check two settings:
-   - **Policy:** *Allow*, Include → *Emails* → your email.
-   - **Session duration:** **1 month**. The default is 24 hours, which would make the test meaningless.
-4. **Login method:** *One-time PIN*, on by default.
-5. Check it: visit the URL in a private window. You should get Cloudflare's login page, then a code by email.
+### 3. Cloudflare Access in front of the CF variant: done
+The 2026-12 dashboard differs from older docs: there's no "Domains & Routes" tab. What worked:
+1. Worker **notepad-spike-cf** → Access page ("This Worker is not protected by Access") → **Protect this Worker behind Access**.
+2. **Who:** *Cloudflare account*. Not *Email domain*, which for gmail.com would admit every Gmail user.
+3. **Scope:** *All traffic*. *Previews only* would leave the main address public.
 
-If the toggle isn't there: **Zero Trust → Access → Applications → Add an application → Self-hosted**, with the CF variant's hostname as the application domain, and the same policy and session settings.
+Verified: every path (`/`, `/api/*`, static files) now 302s to `odd-disk-194b.cloudflareaccess.com` (auto-generated team name). Session length: check *sessionExpires* in the app's Details after signing in.
 
 Leave the DBX variant public: Dropbox's own login protects its data, and without it the page has nothing.
 
@@ -93,6 +90,7 @@ On the iPhone, for **each** variant:
 | Conflict detected | ✓ local (409 on stale version) | |
 | Work laptop | | n/a |
 | Typical load time | | |
+| Access setup | Worker page → Protect behind Access → Cloudflare account, All traffic | n/a |
 | Notes | | |
 
 **Spike notes so far:**
