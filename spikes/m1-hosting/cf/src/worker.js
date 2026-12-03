@@ -3,27 +3,29 @@
 // GET  /api/blob → { text, version }            (version 0 = nothing saved yet)
 // PUT  /api/blob { text, baseVersion } → { version }
 //                or 409 { text, version } if baseVersion is stale.
-// GET  /api/whoami → { email, iat, exp } from the Cloudflare Access JWT.
+// Sign-in: /api/login, /api/session, /api/logout, /api/logout-all (auth.js).
+// /api/blob requires a session.
 //
 // The version check is the C2 "optimistic versioning" scheme from design.md,
 // in miniature. Everything else falls through to the static assets.
 
+import { AUTH_SCHEMA, login, session, logout, logoutAll, currentSession } from './auth.js';
+
 const ID = 'spike';
 
-// Create the table on first use (once per isolate): no separate migration step.
+// Create tables on first use (once per isolate): no separate migration step.
 let ready = null;
-const init = (db) => (ready ??= db.prepare(
-  'CREATE TABLE IF NOT EXISTS blobs (id TEXT PRIMARY KEY, text TEXT NOT NULL, version INTEGER NOT NULL, updated_at TEXT NOT NULL)',
-).run());
+const init = (db) => (ready ??= db.batch([
+  db.prepare('CREATE TABLE IF NOT EXISTS blobs (id TEXT PRIMARY KEY, text TEXT NOT NULL, version INTEGER NOT NULL, updated_at TEXT NOT NULL)'),
+  ...AUTH_SCHEMA.map((sql) => db.prepare(sql)),
+]));
 
 async function getBlob(env) {
-  await init(env.DB);
   const row = await env.DB.prepare('SELECT text, version FROM blobs WHERE id = ?').bind(ID).first();
   return Response.json(row ?? { text: '', version: 0 });
 }
 
 async function putBlob(env, request) {
-  await init(env.DB);
   const { text, baseVersion } = await request.json().catch(() => ({}));
   if (typeof text !== 'string' || !Number.isInteger(baseVersion)) {
     return Response.json({ error: 'expected { text: string, baseVersion: integer }' }, { status: 400 });
@@ -39,23 +41,22 @@ async function putBlob(env, request) {
   return Response.json({ version: row.version });
 }
 
-// Access adds a signed JWT to every request it lets through. The spike only
-// reads the payload (to see when the session was issued); Access itself does
-// the enforcement. The real app (M3) should verify the signature too.
-function whoami(request) {
-  const jwt = request.headers.get('cf-access-jwt-assertion');
-  if (!jwt) return Response.json({ email: null, note: 'no Access JWT (local dev, or Access not enabled)' });
-  const payload = JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-  return Response.json({ email: payload.email, iat: payload.iat, exp: payload.exp });
-}
-
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
-    if (pathname === '/api/blob' && request.method === 'GET') return getBlob(env);
-    if (pathname === '/api/blob' && request.method === 'PUT') return putBlob(env, request);
-    if (pathname === '/api/whoami') return whoami(request);
-    if (pathname.startsWith('/api/')) return Response.json({ error: 'not found' }, { status: 404 });
-    return env.ASSETS.fetch(request);
+    if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+    await init(env.DB);
+    const route = `${request.method} ${pathname}`;
+
+    if (route === 'POST /api/login') return login(request, env);
+    if (route === 'GET /api/session') return session(request, env);
+    if (route === 'POST /api/logout') return logout(request, env);
+    if (route === 'POST /api/logout-all') return logoutAll(request, env);
+
+    // Everything below needs a signed-in session.
+    if (!(await currentSession(request, env))) return Response.json({ error: 'signed out' }, { status: 401 });
+    if (route === 'GET /api/blob') return getBlob(env);
+    if (route === 'PUT /api/blob') return putBlob(env, request);
+    return Response.json({ error: 'not found' }, { status: 404 });
   },
 };

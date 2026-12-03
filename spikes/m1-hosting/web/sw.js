@@ -1,10 +1,9 @@
 // Minimal service worker: makes the page installable and caches the app shell.
-//  - Navigations are network-first, so Cloudflare Access can intercept them to
-//    show its login page; the cached shell is only an offline fallback.
+//  - Navigations are network-first; the cached shell is only an offline fallback.
 //  - API and Dropbox requests are never touched.
 //  - Static files are cache-first.
 
-const CACHE = 'spike-v1';
+const CACHE = 'spike-v2';
 const SHELL = ['/', '/app.js', '/config.js', '/manifest.webmanifest', '/icon-180.png', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (e) => {

@@ -7,3 +7,4 @@ dbx/public/
 !.dev.vars.example
 .env*
 !.env.example
+.dev.vars

@@ -22,6 +22,10 @@
       .status { padding: 8px 10px; border-radius: 8px; background: #efece5; margin-bottom: 12px; font-size: 14px; }
       .status.bad { background: #fbe3e1; color: #8c1d18; }
       .status.good { background: #e3f1e4; color: #1d5c25; }
+      input[type=password] {
+        flex: 1; min-width: 0; font: inherit; padding: 8px 10px;
+        border: 1px solid var(--faint); border-radius: 8px; background: #fff;
+      }
       textarea {
         width: 100%; min-height: 120px; padding: 10px; font: inherit;
         border: 1px solid var(--faint); border-radius: 8px; background: #fff;
@@ -47,7 +51,12 @@
       <div class="status" id="status">Starting…</div>
 
       <div id="login" hidden>
-        <button class="primary" id="login-btn" type="button">Sign in</button>
+        <form id="login-form" class="row" autocomplete="on">
+          <!-- hidden username so password managers file it under this site -->
+          <input type="text" name="username" autocomplete="username" value="notepad" hidden />
+          <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Password" required />
+          <button class="primary" id="login-btn" type="submit">Sign in</button>
+        </form>
       </div>
 
       <div id="editor" hidden>
@@ -56,6 +65,10 @@
           <button class="primary" id="save" type="button">Save</button>
           <button id="reload" type="button">Reload from server</button>
           <button id="stale" type="button">Save with stale version (conflict test)</button>
+        </div>
+        <div class="row">
+          <button id="logout" type="button">Sign out (this device)</button>
+          <button id="logout-all" type="button">Sign out everywhere (revoke test)</button>
         </div>
       </div>
 

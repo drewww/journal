@@ -60,29 +60,34 @@ function showDetails(extra) {
 }
 
 // ---------------------------------------------------------------------------
-// Backend: Cloudflare (Pages Functions + D1, behind Cloudflare Access)
+// Backend: Cloudflare (Worker + D1), same-origin password sign-in
 //
-// Access sits in front of everything. If the session has expired, API calls
-// get redirected to the Access login page; we detect that (redirect: manual)
-// and do a top-level navigation so Access can show its login.
+// No redirects or other sites: the sign-in form posts to /api/login on this
+// origin, which sets a long-lived HttpOnly session cookie. That's the case an
+// installed iOS app handles reliably (Cloudflare Access's redirect chain wasn't).
 
 const cf = {
   async api(path, init = {}) {
-    const res = await fetch(path, { ...init, redirect: 'manual', credentials: 'same-origin' });
-    if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403) {
-      throw Object.assign(new Error('signed out'), { signedOut: true });
-    }
+    const res = await fetch(path, { ...init, credentials: 'same-origin' });
+    if (res.status === 401) throw Object.assign(new Error('signed out'), { signedOut: true });
     return res;
   },
   async start() {
-    const who = await (await this.api('/api/whoami')).json();
-    // A new Access session has a new "iat" (issued-at). Compare with last launch.
-    const prev = localStorage.getItem('spike.cf.iat');
-    const iat = who.iat ? String(who.iat) : null;
-    if (iat) localStorage.setItem('spike.cf.iat', iat);
-    entry.login = !prev ? 'first' : prev !== iat ? 'YES (new session)' : 'no';
-    showDetails({ who, sessionIssued: who.iat && new Date(who.iat * 1000).toISOString(), sessionExpires: who.exp && new Date(who.exp * 1000).toISOString() });
-    return who.email ?? 'local dev (no Access)';
+    const params = new URLSearchParams(location.search);
+    if (params.has('signedin')) {
+      entry.login = 'YES (signed in)';
+      history.replaceState(null, '', '/');
+    }
+    let s;
+    try {
+      s = await (await this.api('/api/session')).json();
+    } catch (err) {
+      if (err.signedOut && entry.login === '?') entry.login = 'YES (no session)';
+      throw err;
+    }
+    if (entry.login === '?') entry.login = 'no';
+    showDetails({ sessionCreated: s.created, sessionLastSeen: s.lastSeen });
+    return `session from ${new Date(s.created).toLocaleString()}`;
   },
   async load() {
     const { text, version: v } = await (await this.api('/api/blob')).json();
@@ -99,10 +104,16 @@ const cf = {
     if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
     return { version: body.version };
   },
-  signIn() {
-    // Navigate (not fetch) so Access can show its login page. The service
-    // worker is network-first for navigations, so this reaches Access.
-    location.href = `/?signin=${Date.now()}`;
+  async signIn(password) {
+    const res = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password }),
+      credentials: 'same-origin',
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+    location.replace('/?signedin=1');
   },
 };
 
@@ -263,8 +274,26 @@ const dbx = {
 const backend = cfg.backend === 'cf' ? cf : dbx;
 $('title').textContent = cfg.label;
 $('sub').textContent = `${standalone ? 'Installed app' : 'Browser tab'} · ${location.host}`;
-$('login-btn').textContent = cfg.backend === 'cf' ? 'Sign in (Cloudflare Access)' : 'Connect Dropbox';
-$('login-btn').onclick = () => backend.signIn();
+if (cfg.backend === 'cf') {
+  $('login-form').onsubmit = (e) => {
+    e.preventDefault();
+    status('Signing in…');
+    backend.signIn($('password').value).catch((err) => status(err.message, 'bad'));
+  };
+  const post = (path) => fetch(path, { method: 'POST', credentials: 'same-origin' }).then((r) => r.json());
+  $('logout').onclick = () => post('/api/logout').then(() => location.reload());
+  $('logout-all').onclick = () => {
+    if (!confirm('Sign out every device (including this one)?')) return;
+    post('/api/logout-all').then((r) => { alert(`Ended ${r.ended ?? 0} session(s).`); location.reload(); });
+  };
+} else {
+  // Dropbox variant (dropped, kept for reference): OAuth button instead of a password.
+  $('password').hidden = true;
+  $('login-btn').textContent = 'Connect Dropbox';
+  $('login-form').onsubmit = (e) => { e.preventDefault(); backend.signIn(); };
+  $('logout').hidden = true;
+  $('logout-all').hidden = true;
+}
 
 async function save(baseVersion) {
   status('Saving…');
@@ -296,7 +325,7 @@ function fail(err) {
   if (err.signedOut) {
     $('editor').hidden = true;
     $('login').hidden = false;
-    status(cfg.backend === 'cf' ? 'Signed out of Cloudflare Access.' : 'Not connected to Dropbox.', 'bad');
+    status(cfg.backend === 'cf' ? 'Signed out. Enter the password to sign in.' : 'Not connected to Dropbox.', 'bad');
   } else {
     status(`Error: ${err.message}`, 'bad');
   }
@@ -314,7 +343,7 @@ function fail(err) {
     entry.ms = Math.round(performance.now() - t0);
     showDetails({ loadMs: entry.ms });
     $('editor').hidden = false;
-    status(`Signed in as ${who}. Loaded version ${version ?? '(none)'} in ${entry.ms} ms.`, 'good');
+    status(`Signed in (${who}). Loaded version ${version ?? '(none)'} in ${entry.ms} ms.`, 'good');
     saveDiary();
   } catch (err) {
     fail(err);

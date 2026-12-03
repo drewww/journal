@@ -97,7 +97,14 @@ On the iPhone, for **each** variant:
 
 **Finding (2026-12-03): Access + installed iOS app can't recover from an expired or revoked session.** Likely cause: the cross-site login chain (app → cloudflareaccess.com → Google → back), which in an iOS standalone web app may run in a separate browser context and/or have its cookies blocked, so the app never receives a fresh CF_Authorization cookie and keeps the revoked one. Not confirmed; the service worker leaves navigations to the network and skips `/cdn-cgi/`, so it's probably not involved. Options: one-time-PIN login (still cross-site), app-level same-origin login (password/passkey → long-lived first-party session cookie), or accepting reinstalls.
 
-**Access session length:** 7 days (seen on laptop via *sessionExpires*).
+**Change (2026-12-03): in-app password sign-in replaces Access.**
+- **Sign-in:** a form on the app's own address posts to `/api/login`. The Worker checks it against `PASSWORD_HASH` (PBKDF2-SHA256, 100k iterations, stored as an encrypted Worker secret) and sets a 1-year cookie that page scripts can't read and other sites can't send (`HttpOnly; Secure; SameSite=Strict`). The expiry renews daily while the app is in use.
+- **Sessions:** stored in D1 by SHA-256 of the token. *Sign out everywhere* deletes them all, which is the revoke test.
+- **Brute force:** 5 failed attempts per IP per 15 min, 30 per hour overall. The flip side is that someone hammering the login could lock you out for up to an hour.
+- **Set the password:** run `npm run set-password` in your own terminal (hidden prompt; only the hash goes to Cloudflare). For local dev, `npm run set-password -- --local` writes `cf/.dev.vars`.
+- **Verified locally:** sign in, save, a second device sees it, sign out everywhere, the first device is signed out, sign back in. No redirects anywhere.
+
+**Access session length (before the change):** 7 days (seen on laptop via *sessionExpires*).
 
 **Spike notes so far:**
 - Started on Pages Functions; `wrangler pages dev` ignored the config file's D1 binding. Moving to a Worker (see above) fixed it: `wrangler dev` / `wrangler deploy` read `wrangler.jsonc` normally.
