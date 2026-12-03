@@ -22,6 +22,7 @@ import { createShortcutsDialog } from './ui/shortcuts.js';
 import { trackTopbar } from './ui/insets.js';
 import { createHttpStore, getSession, signOut } from './storage/http.js';
 import { createSignIn } from './ui/signin.js';
+import { createDrafts, createMemoryDrafts } from './sync/drafts.js';
 
 const params = new URLSearchParams(location.search);
 const debugMode = params.has('debug') || !!window.__NOTEPAD_TEST__;
@@ -60,10 +61,14 @@ function makeStore(seed) {
   });
 }
 
+// Drafts persist on the device only when the data does (on the server).
+const drafts = useServer ? createDrafts() : createMemoryDrafts();
+
 function boot(seed) {
   app?.destroy();
   app = createApp({
     store: makeStore(seed),
+    drafts,
     els,
     scrollInsetTop,
     onSelect: (info) => debug?.showSelection(info),

@@ -10,6 +10,8 @@ import { createSaver } from './sync/saver.js';
 import { emptyWeek } from './week/format.js';
 import { todayPT, weekIdOf, shiftWeek, compareWeeks, isWeekId, formatWeekRange } from './week/dates.js';
 import { exportAll } from './export/export.js';
+import { createMemoryDrafts, sameDoc } from './sync/drafts.js';
+import { validateWeek } from './week/format.js';
 
 const STATUS_TEXT = {
   loading: 'Loading…',
@@ -21,7 +23,10 @@ const STATUS_TEXT = {
   'load-error': "Couldn't load",
 };
 
-export function createApp({ store, els, now = () => new Date(), onPage = () => {}, onSelect, scrollInsetTop }) {
+/**
+ * @param drafts  local copies of unsaved edits (sync/drafts.js); memory by default
+ */
+export function createApp({ store, els, now = () => new Date(), onPage = () => {}, onSelect, scrollInsetTop, drafts = createMemoryDrafts() }) {
   let today = todayPT(now());
   let weekId = null;
   let page = null;
@@ -58,8 +63,27 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
         mount(doc ?? emptyWeek(weekId), version);
         focusTop();
       }),
-      button('Keep mine', () => saver.keepMine(version)),
+      button('Keep mine', async () => {
+        // Keep a copy of what we're about to overwrite, on this device.
+        await drafts.logConflict(weekId, { doc, version }).catch(() => {});
+        saver.keepMine(version);
+      }),
     );
+  }
+
+  // -------------------------------------------------------------------------
+  // local drafts: unsaved edits are also kept on this device (crash safety)
+
+  let draftTimer = null;
+  function scheduleDraft() {
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(writeDraft, 300);
+  }
+  function writeDraft() {
+    clearTimeout(draftTimer);
+    draftTimer = null;
+    if (!page || !saver?.unsaved) return;
+    drafts.put(weekId, { doc: page.snapshot(), baseVersion: saver.version, at: new Date().toISOString() }).catch(() => {});
   }
 
   // -------------------------------------------------------------------------
@@ -75,9 +99,24 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
   function mount(doc, version) {
     saver?.dispose();
     page?.destroy();
+    clearTimeout(draftTimer);
     const t0 = performance.now();
-    page = createWeekPage(els.root, { doc, today, onChange: () => saver.changed(), onSelect, scrollInsetTop });
-    saver = createSaver({ store, weekId, version, snapshot: () => page.snapshot(), onStatus: showStatus, onConflict });
+    const id = weekId;
+    page = createWeekPage(els.root, {
+      doc, today, onSelect, scrollInsetTop,
+      onChange: () => {
+        saver.changed();
+        scheduleDraft();
+      },
+    });
+    saver = createSaver({
+      store, weekId: id, version, snapshot: () => page.snapshot(), onConflict,
+      onStatus: (status, detail) => {
+        showStatus(status, detail);
+        // Everything is on the server now: the local draft is no longer needed.
+        if (status === 'saved' && !saver?.unsaved) drafts.delete(id).catch(() => {});
+      },
+    });
     showStatus('saved');
     console.log(`[notepad] mounted ${page.days.length} days in ${(performance.now() - t0).toFixed(1)} ms`);
     onPage(page);
@@ -122,9 +161,45 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
       return false;
     }
     if (mine !== token) return false;
-    mount(res.doc ?? emptyWeek(target), res.version);
+    const serverDoc = res.doc ?? emptyWeek(target);
+
+    // Unsaved edits left on this device (the app was closed or killed before
+    // they reached the server)? Restore them and save. If the server moved on
+    // in the meantime, saving turns into the usual conflict choice.
+    const draft = await drafts.get(target).catch(() => null);
+    if (mine !== token) return false;
+    if (draft && !sameDoc(draft.doc, serverDoc) && validateWeek(draft.doc, target).length === 0) {
+      mount(draft.doc, draft.baseVersion);
+      saver.changed();
+      saver.flush();
+    } else {
+      if (draft) drafts.delete(target).catch(() => {});
+      mount(serverDoc, res.version);
+    }
     if (focus) focusTop();
     return true;
+  }
+
+  /**
+   * Coming back to the app: if another device saved this week since we
+   * loaded it and we have no unsaved edits, bring the page up to date in
+   * place (only changed days; the caret keeps its place). With unsaved edits
+   * we leave the page alone: saving them will surface the conflict.
+   */
+  let refreshing = false;
+  async function refresh() {
+    if (refreshing || !page || !saver || saver.unsaved || saver.status !== 'saved') return;
+    refreshing = true;
+    try {
+      const id = weekId;
+      const res = await store.getWeek(id).catch(() => null);
+      if (!res || id !== weekId || saver.unsaved || res.version <= saver.version) return;
+      const doc = res.doc ?? emptyWeek(id);
+      if (page.applyRemote(doc)) saver.takeTheirs(res.version);
+      else mount(doc, res.version); // different set of days: rebuild the page
+    } finally {
+      refreshing = false;
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -201,13 +276,23 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
   // -------------------------------------------------------------------------
   // saving at the right moments, and the midnight rollover
 
+  // Leaving: keep the draft and push the save out, with keepalive so it can
+  // finish even if the page is being closed or the app backgrounded.
+  const goingAway = () => {
+    writeDraft();
+    saver?.flush({ keepalive: true });
+  };
+  const comingBack = async () => {
+    await checkRollover();
+    await refresh();
+  };
   listen(window, 'blur', () => saver?.flush());
-  listen(window, 'pagehide', () => saver?.flush());
+  listen(window, 'pagehide', goingAway);
   listen(document, 'visibilitychange', () => {
-    if (document.visibilityState === 'hidden') saver?.flush();
-    else checkRollover();
+    if (document.visibilityState === 'hidden') goingAway();
+    else comingBack();
   });
-  listen(window, 'focus', () => checkRollover());
+  listen(window, 'focus', comingBack);
 
   // Safety net: if focus has ended up outside the editors (on a button, the
   // page margin, the week label…) and you start typing, send the keystroke to
@@ -291,6 +376,8 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
     navigate,
     stepDay,
     checkRollover,
+    refresh,
+    drafts,
     /** "+": a new task at the top of today, switching to this week if needed. */
     async addToToday() {
       if (!isCurrent()) await navigate(currentWeek());
@@ -298,6 +385,7 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
     },
     destroy() {
       token++;
+      clearTimeout(draftTimer);
       saver?.dispose();
       page?.destroy();
       cleanups.forEach((fn) => fn());

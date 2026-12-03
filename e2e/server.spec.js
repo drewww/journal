@@ -97,3 +97,111 @@ test('signed out elsewhere mid-edit: sign back in and the edit is saved', async 
   const c = await device(browser);
   expect(await outline(c.page)).toEqual(['[ ] written while signed out']);
 });
+
+// --- crash safety, refresh on focus -----------------------------------------
+
+/** New task at the top of day i (0 = today). */
+const typeInDay = async (page, i, text) => {
+  await page.locator('.day-header').nth(i).click();
+  await page.keyboard.type(text);
+  await expect(page.locator('#status')).toHaveAttribute('data-status', /dirty|saving|conflict|error/);
+};
+const comeBack = (page) => page.evaluate(() => window.dispatchEvent(new Event('focus')));
+/**
+ * Take this device fully offline until `online()` is called. (Blocking routes
+ * isn't enough: the keepalive save sent as a page closes can slip past them.)
+ */
+async function offline(context) {
+  await context.setOffline(true);
+  return () => context.setOffline(false);
+}
+/** Reopen the app in the same "device" (same storage), as after the app was killed. */
+async function reopen(context) {
+  const page = await context.newPage();
+  await page.clock.setFixedTime(new Date(NOW));
+  await page.addInitScript(() => { window.__NOTEPAD_TEST__ = true; });
+  await page.goto('/');
+  await page.waitForFunction(() => window.notepad?.page);
+  return page;
+}
+
+test('app killed before saving: the draft is restored and saved on reopening', async ({ browser }) => {
+  const a = await device(browser);
+  const online = await offline(a.context);
+  await typeInDay(a.page, 0, 'written on the subway');
+  await expect(a.page.locator('#status')).toHaveAttribute('data-status', 'error', { timeout: 5000 });
+  await a.page.close({ runBeforeUnload: false }); // iOS kills the app
+  await online();
+  const again = await reopen(a.context);
+  expect(await outline(again)).toEqual(['[ ] written on the subway']);
+  await saved(again);
+  const other = await device(browser);
+  expect(await outline(other.page)).toEqual(['[ ] written on the subway']);
+});
+
+test('a draft whose week changed elsewhere becomes a conflict, and "Keep mine" logs theirs', async ({ browser }) => {
+  const a = await device(browser);
+  const online = await offline(a.context);
+  await typeInDay(a.page, 0, 'offline on the phone');
+  await expect(a.page.locator('#status')).toHaveAttribute('data-status', 'error', { timeout: 5000 });
+  await a.page.close({ runBeforeUnload: false });
+  await online();
+
+  const b = await device(browser);
+  await typeInDay(b.page, 0, 'meanwhile on the laptop');
+  await saved(b.page);
+
+  const again = await reopen(a.context);
+  expect(await outline(again)).toEqual(['[ ] offline on the phone']); // the draft, not lost
+  await expect(again.locator('#conflict')).toBeVisible({ timeout: 5000 });
+  await again.getByRole('button', { name: 'Keep mine' }).click();
+  await saved(again);
+  const log = await again.evaluate(() => window.notepad.app.drafts.conflicts());
+  expect(log.at(-1).doc.days['2026-12-02'][0].text).toBe('meanwhile on the laptop');
+});
+
+test('coming back to the app picks up changes from another device', async ({ browser }) => {
+  const a = await device(browser);
+  const b = await device(browser);
+  await typeInDay(a.page, 0, 'from the laptop');
+  await saved(a.page);
+  await comeBack(b.page);
+  await expect.poll(() => outline(b.page)).toEqual(['[ ] from the laptop']);
+  // and B can carry on editing without a conflict
+  await typeInDay(b.page, 2, 'monday, from the phone');
+  await saved(b.page);
+  await expect(b.page.locator('#conflict')).toBeHidden();
+});
+
+test("a refresh doesn't move your cursor", async ({ browser }) => {
+  const a = await device(browser);
+  await typeInDay(a.page, 0, 'wednesday line');
+  await saved(a.page);
+  const b = await device(browser);
+  await b.page.evaluate(() => window.notepad.place(0, 'wednesday line', 4));
+  const before = await b.page.evaluate(() => window.notepad.cursor());
+
+  await a.page.reload();
+  await a.page.waitForFunction(() => window.notepad?.page);
+  await typeInDay(a.page, 2, 'monday, from the laptop'); // a different day
+  await saved(a.page);
+
+  await comeBack(b.page);
+  await expect.poll(() => outline(b.page, 2)).toEqual(['[ ] monday, from the laptop']);
+  const after = await b.page.evaluate(() => window.notepad.cursor());
+  expect([after.day, after.id, after.offset, after.focused]).toEqual([before.day, before.id, before.offset, true]);
+});
+
+test('a refresh never overwrites unsaved edits; saving them shows the conflict', async ({ browser }) => {
+  const a = await device(browser);
+  const b = await device(browser);
+  const online = await offline(b.context); // keep B's edit unsaved
+  await typeInDay(b.page, 0, 'unsaved on B');
+  await typeInDay(a.page, 0, 'saved on A');
+  await saved(a.page);
+  await comeBack(b.page);
+  expect(await outline(b.page)).toEqual(['[ ] unsaved on B']);
+  await online();
+  await b.page.evaluate(() => window.notepad.app.saver.flush());
+  await expect(b.page.locator('#conflict')).toBeVisible({ timeout: 5000 });
+});

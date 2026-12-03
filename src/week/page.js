@@ -3,7 +3,7 @@
 
 import { Selection, TextSelection } from 'prosemirror-state';
 import { createDayEditor, setSelection } from '../editor/editor.js';
-import { docToTree } from '../editor/convert.js';
+import { docToTree, treeToDoc, replaceDocTr } from '../editor/convert.js';
 import { getCtx, appendBullet, prependBullet } from '../editor/commands.js';
 import { nowISO } from '../editor/ids.js';
 import { dayFromJSON, dayToJSON, SCHEMA_VERSION } from './serialize.js';
@@ -104,7 +104,7 @@ export function createWeekPage(root, { doc: week, today, onChange, onSelect, scr
       nav,
       scrollInsetTop,
       onChange: (view, tr) => {
-        if (tr.docChanged) onChange?.();
+        if (tr.docChanged && !tr.getMeta('remote')) onChange?.();
         onSelect?.(info());
       },
       onFocus: (view) => {
@@ -175,6 +175,26 @@ export function createWeekPage(root, { doc: week, today, onChange, onSelect, scr
     day.view.dispatch(day.view.state.tr.setSelection(TextSelection.create(day.view.state.doc, $pos.start())));
   }, { passive: false });
 
+  /**
+   * Bring the page up to a newer version from the server, day by day: only
+   * days whose content changed are touched, and the caret keeps its place
+   * (positions are mapped through the change). Returns false if the set of
+   * days shown would change — the caller should remount instead.
+   */
+  function applyRemote(doc) {
+    const withContent = Object.keys(doc.days).filter((d) => doc.days[d].length);
+    const shown = daysToShow(doc.week, today, withContent);
+    if (shown.join() !== days.map((d) => d.date).join()) return false;
+    for (const day of days) {
+      const nodes = doc.days[day.date] ?? [];
+      if (JSON.stringify(nodes) === JSON.stringify(day.saved)) continue;
+      day.saved = nodes;
+      const tr = replaceDocTr(day.view.state, treeToDoc(dayFromJSON(nodes, getCtx())));
+      if (tr) day.view.dispatch(tr.setMeta('remote', true).setMeta('addToHistory', false));
+    }
+    return true;
+  }
+
   /** Index of the day holding the caret (or last focused), top = 0. */
   function activeDayIndex() {
     const i = days.findIndex((d) => d.view === active);
@@ -198,6 +218,7 @@ export function createWeekPage(root, { doc: week, today, onChange, onSelect, scr
     snapshot,
     focusDay,
     activeDayIndex,
+    applyRemote,
     addToTop: () => days[0] && addToDay(days[0], 'top'),
     destroy() {
       for (const d of days) d.view.destroy();

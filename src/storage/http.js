@@ -24,12 +24,14 @@ export class UnauthorizedError extends Error {
  */
 export function createHttpStore({ base = '', fetch = globalThis.fetch.bind(globalThis), onUnauthorized = () => {} } = {}) {
   async function call(method, path, body, { keepalive = false } = {}) {
+    const json = body ? JSON.stringify(body) : undefined;
     const res = await fetch(`${base}${path}`, {
       method,
       credentials: 'same-origin',
       headers: body ? { 'content-type': 'application/json' } : {},
-      body: body ? JSON.stringify(body) : undefined,
-      keepalive,
+      body: json,
+      // Browsers refuse keepalive bodies over 64 KB; a big week relies on the local draft instead.
+      keepalive: keepalive && (json?.length ?? 0) < 60_000,
     });
     if (res.status === 401) {
       onUnauthorized();

@@ -56,14 +56,14 @@ export function createSaver({ store, weekId, version, snapshot, onStatus = () =>
     w.forEach((resolve) => resolve(status));
   };
 
-  async function run() {
+  async function run(opts = {}) {
     if (disposed || inFlight || !dirty || status === 'conflict') return settleWaiters();
     clearTimeout(timer);
     timer = null;
     dirty = false;
     const doc = snapshot();
     set('saving');
-    inFlight = store.putWeek(weekId, doc, version);
+    inFlight = store.putWeek(weekId, doc, version, opts);
     let res;
     try {
       res = await inFlight;
@@ -108,11 +108,12 @@ export function createSaver({ store, weekId, version, snapshot, onStatus = () =>
       schedule(debounceMs);
     },
 
-    flush() {
+    /** Save now. `keepalive` lets the request outlive the page (pagehide). */
+    flush({ keepalive = false } = {}) {
       if (disposed) return Promise.resolve(status);
       const p = new Promise((resolve) => waiters.push(resolve));
       if (status === 'error') attempt = 0; // an explicit flush retries now
-      run();
+      run({ keepalive });
       return p;
     },
 
