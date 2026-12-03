@@ -1,0 +1,136 @@
+// One day's editor: a ProseMirror view with our schema, keys and plugins.
+//
+// `nav` is supplied by the week page and handles anything that crosses
+// between day editors (arrow keys at the edges, goal column tracking).
+
+import { EditorState, Selection, TextSelection } from 'prosemirror-state';
+import { EditorView } from 'prosemirror-view';
+import { keymap } from 'prosemirror-keymap';
+import { baseKeymap } from 'prosemirror-commands';
+import { history, undo, redo } from 'prosemirror-history';
+import { treeToDoc } from './convert.js';
+import { blockSelectPlugin } from './blockselect.js';
+import { idsPlugin, clipboardPlugin } from './plugins.js';
+import { BulletView } from './bulletview.js';
+import * as C from './commands.js';
+
+export function buildKeymap(nav) {
+  // Plain arrows: only intervene at edges. Inside a bullet the browser's own
+  // caret movement is used (it handles wrapped lines and the goal column).
+  const up = (state, dispatch, view) => {
+    if (!state.selection.empty || !C.inFirstTextblock(state) || !view.endOfTextblock('up')) return false;
+    return nav.exit(view, 'up');
+  };
+  const down = (state, dispatch, view) => {
+    if (!state.selection.empty || !C.inLastTextblock(state) || !view.endOfTextblock('down')) return false;
+    return nav.exit(view, 'down');
+  };
+  // ←/→ at a bullet boundary: step into the adjacent bullet ourselves rather
+  // than trusting each browser to skip the checkbox correctly.
+  const left = (state, dispatch, view) => {
+    const { empty, $head } = state.selection;
+    if (!empty || !$head.parent.isTextblock || $head.parentOffset !== 0) return false;
+    const prev = C.adjacentTextblock(state, -1);
+    if (prev) {
+      dispatch(state.tr.setSelection(prev).scrollIntoView());
+      return true;
+    }
+    return nav.exit(view, 'left');
+  };
+  const right = (state, dispatch, view) => {
+    const { empty, $head } = state.selection;
+    if (!empty || !$head.parent.isTextblock || $head.parentOffset !== $head.parent.content.size) return false;
+    const next = C.adjacentTextblock(state, 1);
+    if (next) {
+      dispatch(state.tr.setSelection(next).scrollIntoView());
+      return true;
+    }
+    return nav.exit(view, 'right');
+  };
+
+  return {
+    Enter: C.enter,
+    'Shift-Enter': C.enter,
+    // Word/line deletes act like Backspace/Delete at bullet edges (and fall
+    // through to the browser mid-text).
+    Backspace: C.backspace,
+    'Mod-Backspace': C.backspace,
+    'Alt-Backspace': C.backspace,
+    'Ctrl-h': C.backspace,
+    Delete: C.del,
+    'Mod-Delete': C.del,
+    'Alt-Delete': C.del,
+    'Ctrl-d': C.del,
+
+    Tab: C.indent,
+    'Shift-Tab': C.outdent,
+    'Mod-Shift-ArrowUp': C.moveUp,
+    'Mod-Shift-ArrowDown': C.moveDown,
+    'Mod-Enter': C.toggleTask,
+    'Mod-Shift-Enter': C.toggleDone,
+
+    ArrowUp: up,
+    ArrowDown: down,
+    ArrowLeft: left,
+    ArrowRight: right,
+    'Shift-ArrowUp': C.extendSelection(-1),
+    'Shift-ArrowDown': C.extendSelection(1),
+    'Mod-ArrowUp': C.startOfDay,
+    'Mod-ArrowDown': C.endOfDay,
+
+    'Mod-z': undo,
+    'Mod-Shift-z': redo,
+    'Mod-y': redo,
+  };
+}
+
+export function createDayState(tree, nav) {
+  return EditorState.create({
+    doc: treeToDoc(tree),
+    plugins: [
+      keymap(buildKeymap(nav)),
+      keymap(baseKeymap),
+      history(),
+      idsPlugin,
+      blockSelectPlugin,
+      clipboardPlugin,
+    ],
+  });
+}
+
+/**
+ * @param place     element to mount into
+ * @param tree      the day's bullets (tree.js format)
+ * @param nav       { exit(view, dir), keydown(view, event), pointer() }
+ * @param onChange  (view, tr) after every transaction
+ * @param onFocus   (view) when this editor gains focus
+ */
+export function createDayEditor({ place, tree, nav, onChange, onFocus }) {
+  const view = new EditorView(place, {
+    state: createDayState(tree, nav),
+    nodeViews: {
+      bullet: (node, v, getPos) => new BulletView(node, v, getPos),
+    },
+    dispatchTransaction(tr) {
+      view.updateState(view.state.apply(tr));
+      onChange?.(view, tr);
+    },
+    handleDOMEvents: {
+      keydown: (v, event) => nav.keydown(v, event),
+      mousedown: () => nav.pointer(),
+      touchstart: () => nav.pointer(),
+      focus: (v) => {
+        onFocus?.(v);
+        return false;
+      },
+    },
+  });
+  return view;
+}
+
+/** Put the caret into `view` at a selection, scrolling it into view. */
+export function setSelection(view, sel) {
+  view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
+}
+
+export { Selection, TextSelection };

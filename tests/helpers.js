@@ -5,7 +5,7 @@ export function testCtx(options = {}) {
   let t = 0;
   return {
     newId: () => `x${++n}`,
-    now: () => `2026-12-02T00:00:${String(++t % 60).padStart(2, '0')}.000Z`,
+    now: () => new Date(Date.UTC(2026, 11, 2) + ++t * 1000).toISOString(),
     options,
   };
 }

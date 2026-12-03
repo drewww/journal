@@ -1,0 +1,106 @@
+// Small plugins: unique ids, whole-bullet clipboard.
+
+import { Plugin } from 'prosemirror-state';
+import { schema } from './schema.js';
+import { isBlockSelection, blockRoots } from './blockselect.js';
+import { docToTree, cursorInfo } from './convert.js';
+import { locate, insertBullets } from './tree.js';
+import { applyTreeResult, deleteBlock, getCtx } from './commands.js';
+import { forestToText, textToForest } from '../week/plaintext.js';
+
+/**
+ * Safety net: after any change, make sure every bullet has an id and no two
+ * share one. Our own ops already assign ids; this catches anything else
+ * (e.g. browser input quirks). The later duplicate gets a new id.
+ */
+export const idsPlugin = new Plugin({
+  appendTransaction(trs, _old, state) {
+    if (!trs.some((t) => t.docChanged)) return null;
+    const seen = new Set();
+    let tr = null;
+    const ctx = getCtx();
+    state.doc.descendants((node, pos) => {
+      if (node.type !== schema.nodes.bullet) return true;
+      const { id } = node.attrs;
+      if (!id || seen.has(id)) {
+        const fresh = ctx.newId();
+        seen.add(fresh);
+        tr ??= state.tr;
+        tr.setNodeMarkup(pos, null, {
+          ...node.attrs,
+          id: fresh,
+          created: id ? ctx.now() : (node.attrs.created ?? ctx.now()),
+        });
+      } else {
+        seen.add(id);
+      }
+      return true;
+    });
+    return tr;
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Clipboard. Whole-bullet selections copy as bullets (with subtrees and
+// kinds). We remember the last copy in memory so pasting into another day
+// restores the exact bullets; text from other apps is parsed from plain text.
+
+let lastCopy = null; // { text, forest } — shared by all day editors
+
+function copyBlock(view, event) {
+  const tree = docToTree(view.state.doc);
+  const forest = blockRoots(view.state).map((r) => locate(tree, r.id).node);
+  const text = forestToText(forest);
+  lastCopy = { text, forest: structuredClone(forest) };
+  event.clipboardData.setData('text/plain', text);
+  event.preventDefault();
+}
+
+function paste(view, event) {
+  const raw = event.clipboardData?.getData('text/plain') ?? '';
+  const text = raw.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+  if (!text) return true;
+  const { state } = view;
+  const block = isBlockSelection(state.selection);
+  const ctx = getCtx();
+
+  let forest = null;
+  if (lastCopy && lastCopy.text === text) forest = structuredClone(lastCopy.forest);
+  else if (text.includes('\n') || block) forest = textToForest(text, ctx);
+
+  if (!forest) {
+    view.dispatch(state.tr.insertText(text).scrollIntoView());
+    return true;
+  }
+  const tree = docToTree(state.doc);
+  const where = block
+    ? { replaceIds: blockRoots(state).map((r) => r.id) }
+    : { afterId: cursorInfo(state).id };
+  applyTreeResult(state, view.dispatch, insertBullets(tree, where, forest, ctx));
+  return true;
+}
+
+export const clipboardPlugin = new Plugin({
+  props: {
+    handleDOMEvents: {
+      copy(view, event) {
+        if (!isBlockSelection(view.state.selection)) return false;
+        copyBlock(view, event);
+        return true;
+      },
+      cut(view, event) {
+        if (!isBlockSelection(view.state.selection)) return false;
+        copyBlock(view, event);
+        deleteBlock(view.state, view.dispatch);
+        return true;
+      },
+      // No drag-and-drop of text: it can't do anything useful in an outline.
+      dragstart(_view, event) {
+        event.preventDefault();
+        return true;
+      },
+    },
+    handlePaste: paste,
+    handleDrop: () => true,
+  },
+});
