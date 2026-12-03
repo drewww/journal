@@ -103,6 +103,10 @@ On the iPhone, for **each** variant:
 - **Brute force:** 5 failed attempts per IP per 15 min, 30 per hour overall. The flip side is that someone hammering the login could lock you out for up to an hour.
 - **Set the password:** run `npm run set-password` in your own terminal (hidden prompt; only the hash goes to Cloudflare). For local dev, `npm run set-password -- --local` writes `cf/.dev.vars`.
 - **Verified locally:** sign in, save, a second device sees it, sign out everywhere, the first device is signed out, sign back in. No redirects anywhere.
+- **Verified live (2026-12-03):**
+  - Password set via `npm run set-password`; Access turned off (the address serves the app; the API answers 401 without a session).
+  - Laptop Chrome sign-in works, and 1Password saved and autofilled it.
+  - iPhone sign-in works; saves sync both ways.
 
 **Access session length (before the change):** 7 days (seen on laptop via *sessionExpires*).
 
