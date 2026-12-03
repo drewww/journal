@@ -5,6 +5,8 @@ Scope for the first build. Background and decisions are in design.md (Decision D
 
 **The question it answers:** can a ProseMirror-based, per-day bullet editor feel smooth enough to live in every day, on a laptop and on an iPhone, *before* we invest in storage, sync, hosting, or week navigation?
 
+**Result (2026-12-02): GO, approved, tagged `m0-approved`.** It feels good and works across platforms; no major barriers, and it wasn't too complex to build. Some styling to revisit later.
+
 **Outcome:** go/no-go on ProseMirror, answers to three behavior conventions, and (if it's a go) an editor module that carries forward into the real app. The scaffolding around it (seed data, debug panel) is throwaway.
 
 

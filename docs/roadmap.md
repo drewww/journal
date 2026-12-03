@@ -31,7 +31,7 @@ M1 Hosting/auth spike ────┘                                ▲
 
 | | Milestone | Ends with | Size |
 |---|---|---|---|
-| M0 | Editor prototype | Go/no-go on ProseMirror; editor module kept | L |
+| M0 | Editor prototype | ✅ **Done (2026-12-02, tag `m0-approved`):** ProseMirror is a go | L |
 | M1 | Hosting & auth spike | Decision A (Cloudflare vs Dropbox) and the storage medium (B3) | S |
 | M2 | Week page, local-only | Usable journal on one device (browser storage) | M |
 | M3 | Server + sync | Usable on all desktops, synced | M |
