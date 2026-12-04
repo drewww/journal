@@ -26,7 +26,7 @@ const STATUS_TEXT = {
 /**
  * @param drafts  local copies of unsaved edits (sync/drafts.js); memory by default
  */
-export function createApp({ store, els, now = () => new Date(), onPage = () => {}, onSelect, scrollInsetTop, drafts = createMemoryDrafts() }) {
+export function createApp({ store, els, now = () => new Date(), onPage = () => {}, onSelect, scrollInsets, drafts = createMemoryDrafts() }) {
   let today = todayPT(now());
   let weekId = null;
   let page = null;
@@ -103,7 +103,7 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
     const t0 = performance.now();
     const id = weekId;
     page = createWeekPage(els.root, {
-      doc, today, onSelect, scrollInsetTop,
+      doc, today, onSelect, scrollInsets,
       onChange: () => {
         saver.changed();
         scheduleDraft();

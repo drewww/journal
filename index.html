@@ -6,12 +6,6 @@
     <title>Journal</title>
   </head>
   <body>
-    <header class="topbar">
-      <span class="title">Journal <span id="dev-badge" class="badge" title="npm run dev: sample data in memory, nothing is saved" hidden>dev</span></span>
-      <span id="status" class="status" data-status="loading" aria-live="polite">Loading…</span>
-      <button id="shortcuts-toggle" type="button" class="icon-button" title="Keyboard shortcuts (⌘/)" aria-label="Keyboard shortcuts">?</button>
-      <button id="debug-toggle" type="button" title="Debug panel" hidden>{ }</button>
-    </header>
     <main class="page">
       <nav class="weeknav" aria-label="Weeks">
         <button id="prev-week" type="button" title="Previous week (⌘[)" aria-label="Previous week">‹</button>
@@ -21,19 +15,25 @@
       </nav>
       <div id="conflict" class="conflict" role="alert" hidden></div>
       <div id="week"></div>
-      <footer class="footer">
-        <span>
-          Export everything:
-          <button id="export-json" type="button" class="link">JSON</button> ·
-          <button id="export-md" type="button" class="link">Markdown</button>
-        </span>
-        <button id="shortcuts-link" type="button" class="link">Keyboard shortcuts</button>
-        <span id="account" hidden>
-          <button id="sign-out" type="button" class="link">Sign out</button> ·
-          <button id="sign-out-all" type="button" class="link">Sign out everywhere</button>
-        </span>
-      </footer>
     </main>
+    <!-- Pinned to the bottom of the window (above the keyboard on phones). -->
+    <div class="dock">
+      <span id="dev-badge" class="badge" title="npm run dev: sample data in memory, nothing is saved" hidden>dev</span>
+      <span id="status" class="status" data-status="loading" aria-live="polite">Loading…</span>
+      <button id="shortcuts-toggle" type="button" class="icon-button" title="Keyboard shortcuts (⌘/)" aria-label="Keyboard shortcuts">?</button>
+      <button id="menu-toggle" type="button" class="icon-button" popovertarget="menu" title="Menu" aria-label="Menu">☰</button>
+    </div>
+    <div id="menu" class="menu" popover role="menu" aria-label="Menu">
+      <button id="export-json" type="button" role="menuitem">Export everything (JSON)</button>
+      <button id="export-md" type="button" role="menuitem">Export everything (Markdown)</button>
+      <button id="shortcuts-link" type="button" role="menuitem">Keyboard shortcuts</button>
+      <button id="debug-toggle" type="button" role="menuitem" hidden>Debug panel</button>
+      <div id="account" hidden>
+        <hr />
+        <button id="sign-out" type="button" role="menuitem">Sign out</button>
+        <button id="sign-out-all" type="button" role="menuitem">Sign out everywhere</button>
+      </div>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

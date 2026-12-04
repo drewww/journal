@@ -87,6 +87,38 @@ test.describe('opening and navigating', () => {
   });
 });
 
+const openMenu = async (page, browserName) => {
+  await click(page.locator('#menu-toggle'), browserName);
+  await expect(page.locator('#menu')).toBeVisible();
+};
+
+test.describe('layout', () => {
+  test.beforeEach(({ page }) => seed(page));
+
+  test('no top bar: the page starts with the week, status and menu sit in the dock at the bottom', async ({ page }) => {
+    const nav = await page.locator('.weeknav').boundingBox();
+    expect(nav.y).toBeLessThan(40);
+    const dock = await page.locator('.dock').boundingBox();
+    expect(dock.y + dock.height).toBeGreaterThan(800 - 30);
+    for (const id of ['#status', '#shortcuts-toggle', '#menu-toggle']) {
+      await expect(page.locator(`.dock ${id}`)).toBeVisible();
+    }
+    await expect(page.locator('#status')).toHaveText('Saved');
+  });
+
+  test('the menu holds export and shortcuts; Escape closes it', async ({ page, browserName }) => {
+    const menu = page.locator('#menu');
+    await expect(menu).toBeHidden();
+    await openMenu(page, browserName);
+    for (const name of ['Export everything (JSON)', 'Export everything (Markdown)', 'Keyboard shortcuts']) {
+      await expect(menu.getByRole('menuitem', { name })).toBeVisible();
+    }
+    await expect(menu.getByRole('menuitem', { name: 'Sign out' })).toBeHidden(); // in-memory store: no account
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+  });
+});
+
 test.describe('shortcut list', () => {
   test.beforeEach(({ page }) => seed(page));
 
@@ -101,14 +133,16 @@ test.describe('shortcut list', () => {
     await expect(dialog).toBeHidden();
   });
 
-  test('the ? button and the footer link open it too', async ({ page, browserName }) => {
+  test('the ? button and the menu item open it too', async ({ page, browserName }) => {
     const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
     await click(page.locator('#shortcuts-toggle'), browserName);
     await expect(dialog).toBeVisible();
     await click(dialog.getByRole('button', { name: 'Close' }), browserName);
     await expect(dialog).toBeHidden();
+    await openMenu(page, browserName);
     await click(page.locator('#shortcuts-link'), browserName);
     await expect(dialog).toBeVisible();
+    await expect(page.locator('#menu')).toBeHidden(); // choosing an item closes the menu
   });
 });
 
@@ -153,13 +187,13 @@ test.describe('typing always lands somewhere visible', () => {
     const c = window.journal.cursor();
     return { focused: c.focused, date: window.journal.dates()[c.day], offset: c.offset };
   });
-  /** Is the caret in view: below the sticky top bar and above the window's bottom? */
+  /** Is the caret in view: below the window's top and above the dock? */
   // (ProseMirror's coordinates: the DOM selection's rect is all zeros in an empty bullet.)
   const caretVisible = (page) => page.evaluate(() => {
     const view = window.journal.page.activeView();
     const r = view.coordsAtPos(view.state.selection.head);
-    const bar = document.querySelector('.topbar').getBoundingClientRect().bottom;
-    return r.top >= bar && r.bottom <= innerHeight;
+    const dock = document.querySelector('.dock').getBoundingClientRect().top;
+    return r.top >= 0 && r.bottom <= dock;
   });
 
   test('after every way of switching weeks, the cursor is at the top day, in view', async ({ page, browserName }) => {
@@ -196,39 +230,40 @@ test.describe('typing always lands somewhere visible', () => {
     expect(await caretVisible(page)).toBe(true);
   });
 
-  /** px from the top bar's bottom edge to an element's top (negative = hidden under the bar). */
-  const belowBar = (page, selector, i) => page.evaluate(([sel, n]) =>
-    document.querySelectorAll(sel)[n].getBoundingClientRect().top
-      - document.querySelector('.topbar').getBoundingClientRect().bottom, [selector, i]);
+  /** px from an element's bottom edge to the dock's top (negative = hidden under the dock). */
+  const aboveDock = (page, selector, i) => page.evaluate(([sel, n]) =>
+    document.querySelector('.dock').getBoundingClientRect().top
+      - document.querySelectorAll(sel)[n].getBoundingClientRect().bottom, [selector, i]);
 
-  test('arrowing up into a line hidden under the header scrolls it out from under the header', async ({ page }) => {
+  test('arrowing down into a line hidden under the dock scrolls it out from under the dock', async ({ page }) => {
     await page.setViewportSize({ width: 1000, height: 320 }); // short window, so the page scrolls
-    await place(page, 2, 'second of Monday', 3);
-    // Scroll so the line above the caret sits mostly under the sticky header.
+    await place(page, 2, 'first of Monday', 3);
+    // Scroll so the line below the caret sits under the dock.
     await page.evaluate(() => {
-      const target = [...document.querySelectorAll('.day')][2].querySelector('li.bullet p');
-      const bar = document.querySelector('.topbar').getBoundingClientRect().bottom;
-      window.scrollBy(0, target.getBoundingClientRect().top - bar + 18);
+      const target = [...document.querySelectorAll('.day')][2].querySelectorAll('li.bullet p')[1];
+      const dock = document.querySelector('.dock').getBoundingClientRect().top;
+      window.scrollBy(0, target.getBoundingClientRect().top - dock - 4);
     });
-    expect(await belowBar(page, '.day:nth-of-type(3) li.bullet p', 0)).toBeLessThan(0); // setup worked
-    await page.keyboard.press('ArrowUp');
-    await expect.poll(() => page.evaluate(() => window.journal.cursor().text)).toBe('first of Monday');
+    expect(await aboveDock(page, '.day:nth-of-type(3) li.bullet p', 1)).toBeLessThan(0); // setup worked
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => page.evaluate(() => window.journal.cursor().text)).toBe('second of Monday');
     expect(await caretVisible(page)).toBe(true);
   });
 
-  test('jumping to a day shows its header fully below the top bar', async ({ page }) => {
+  test('jumping to a day shows its header fully, at the top of the window', async ({ page }) => {
     await page.setViewportSize({ width: 1000, height: 320 });
     await place(page, 0, 'short', 0);
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    expect(await belowBar(page, '.day-header', 1)).toBeLessThan(0); // setup: header scrolled away above
+    const headerTop = () => page.evaluate(() => document.querySelectorAll('.day-header')[1].getBoundingClientRect().top);
+    expect(await headerTop()).toBeLessThan(0); // setup: header scrolled away above
     await page.keyboard.press('ControlOrMeta+Alt+ArrowDown');
-    expect(await belowBar(page, '.day-header', 1)).toBeGreaterThanOrEqual(0);
+    expect(await headerTop()).toBeGreaterThanOrEqual(0);
     expect(await caretVisible(page)).toBe(true);
   });
 
   test('a button keeping focus does not swallow typing', async ({ page, browserName }) => {
     await place(page, 0, 'short', 5);
-    await page.locator('#shortcuts-link').focus(); // e.g. after clicking it
+    await page.locator('#shortcuts-toggle').focus(); // e.g. after clicking it
     await page.keyboard.type('?');
     expect((await outline(page, 0))[1]).toBe('[ ] short?');
   });
@@ -363,6 +398,7 @@ test.describe('export', () => {
     await place(page, 0, 'short', 5);
     await page.keyboard.type(' (fresh)');
     const download = page.waitForEvent('download');
+    await openMenu(page, browserName);
     await click(page.locator('#export-json'), browserName);
     const file = await download;
     expect(file.suggestedFilename()).toBe('journal-export-2026-12-02.json');
@@ -374,6 +410,7 @@ test.describe('export', () => {
 
   test('Markdown is readable', async ({ page, browserName }) => {
     const download = page.waitForEvent('download');
+    await openMenu(page, browserName);
     await click(page.locator('#export-md'), browserName);
     const md = await (await (await download).createReadStream()).toArray().then((c) => Buffer.concat(c).toString());
     expect(md).toContain('# 2026-W49 · Nov 30 – Dec 6, 2026');

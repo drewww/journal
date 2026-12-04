@@ -104,12 +104,12 @@ export function createDayState(tree, nav) {
  * @param nav       { exit(view, dir), keydown(view, event), pointer() }
  * @param onChange  (view, tr) after every transaction
  * @param onFocus   (view) when this editor gains focus
- * @param scrollInsetTop  () => px covered at the top of the window (sticky header)
+ * @param scrollInsets  () => { top, bottom }: px covered at the window's edges (the dock)
  */
-export function createDayEditor({ place, tree, nav, onChange, onFocus, scrollInsetTop = () => 5 }) {
+export function createDayEditor({ place, tree, nav, onChange, onFocus, scrollInsets = () => ({ top: 5, bottom: 24 }) }) {
   // ProseMirror reads these props each time it scrolls the cursor into view;
-  // getters keep them in step with the header's current height.
-  const margin = () => ({ top: scrollInsetTop(), bottom: 24, left: 5, right: 5 });
+  // getters keep them in step with the dock's current height.
+  const margin = () => ({ ...scrollInsets(), left: 5, right: 5 });
   const view = new EditorView(place, {
     get scrollMargin() { return margin(); },
     get scrollThreshold() { return margin(); },

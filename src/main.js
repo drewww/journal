@@ -19,7 +19,7 @@ import { sampleWeeks, perfWeeks } from './dev/sample.js';
 import { todayPT } from './week/dates.js';
 import { installTestHooks } from './dev/hooks.js';
 import { createShortcutsDialog } from './ui/shortcuts.js';
-import { trackTopbar } from './ui/insets.js';
+import { trackDock } from './ui/insets.js';
 import { createHttpStore, getSession, signOut } from './storage/http.js';
 import { createSignIn } from './ui/signin.js';
 import { createDrafts, createMemoryDrafts } from './sync/drafts.js';
@@ -43,7 +43,7 @@ const els = {
 
 let app = null;
 let debug = null;
-const scrollInsetTop = trackTopbar(document.querySelector('.topbar'));
+const scrollInsets = trackDock(document.querySelector('.dock'));
 
 const signin = useServer ? createSignIn() : null;
 
@@ -70,7 +70,7 @@ function boot(seed) {
     store: makeStore(seed),
     drafts,
     els,
-    scrollInsetTop,
+    scrollInsets,
     onSelect: (info) => debug?.showSelection(info),
     onPage: (page) => debug?.showJSON(page.snapshot()),
   });
@@ -91,6 +91,16 @@ if (debugMode) {
   if (params.has('debug')) debug.toggle();
   installTestHooks(() => app);
 }
+
+// The menu (☰) closes once an item is chosen, on a click outside, and on
+// Escape (handled here too: Safari doesn't always close popovers on Escape).
+const menu = $('menu');
+menu.addEventListener('click', (e) => {
+  if (e.target.closest('button')) menu.hidePopover();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && menu.matches(':popover-open')) menu.hidePopover();
+});
 
 const shortcuts = createShortcutsDialog();
 $('shortcuts-toggle').addEventListener('click', shortcuts.toggle);
@@ -116,9 +126,9 @@ if (useServer) {
 
 await boot(window.__JOURNAL_SEED__ ?? (useServer ? undefined : sampleWeeks(todayPT())));
 
-// Touch toolbar in the top bar on touch devices (or ?toolbar to force it).
+// Touch toolbar at the start of the dock on touch devices (or ?toolbar to force it).
 if (matchMedia('(pointer: coarse)').matches || params.has('toolbar')) {
   document.body.classList.add('has-toolbar');
   const toolbar = createToolbar({ getView: () => app.page?.activeView(), addToday: () => app.addToToday() });
-  document.querySelector('.topbar').insertBefore(toolbar, $('status'));
+  document.querySelector('.dock').prepend(toolbar);
 }

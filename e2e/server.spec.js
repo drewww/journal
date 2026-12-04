@@ -86,7 +86,8 @@ test('signed out elsewhere mid-edit: sign back in and the edit is saved', async 
   const a = await device(browser);
   const b = await device(browser);
   a.page.on('dialog', (d) => d.accept()); // "Sign out on every device…?"
-  await a.page.getByRole('button', { name: 'Sign out everywhere' }).click();
+  await a.page.locator('#menu-toggle').click();
+  await a.page.getByRole('menuitem', { name: 'Sign out everywhere' }).click();
   await expect(a.page.locator('.signin')).toBeVisible(); // A reloads to the sign-in screen
   await typeToday(b.page, 'written while signed out');
   await expect(b.page.locator('.signin')).toBeVisible({ timeout: 5000 });

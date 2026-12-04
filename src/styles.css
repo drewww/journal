@@ -12,9 +12,10 @@
 * { box-sizing: border-box; }
 
 html {
-  /* Scrolling stops below the sticky top bar (height measured in ui/insets.js). */
-  scroll-padding-top: var(--scroll-inset-top, 64px);
-  scroll-padding-bottom: 24px;
+  /* Scrolling stops short of the window's edges and above the dock (its
+     height measured in ui/insets.js). */
+  scroll-padding-top: calc(12px + env(safe-area-inset-top));
+  scroll-padding-bottom: var(--scroll-inset-bottom, 64px);
   /* No double-tap zoom: two quick taps on nearby checkboxes must stay two
      separate taps (iOS otherwise treats them as one gesture). */
   touch-action: manipulation;
@@ -28,21 +29,6 @@ html, body {
   -webkit-text-size-adjust: 100%;
 }
 
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-  padding: max(10px, env(safe-area-inset-top)) 20px 10px;
-  background: var(--paper);
-  border-bottom: 1px solid var(--faint);
-}
-.has-toolbar .topbar { padding: max(4px, env(safe-area-inset-top)) 6px 4px; }
-.has-toolbar .title { display: none; }
-.title { font-weight: 600; margin-right: auto; }
 .badge {
   font-size: 11px; font-weight: 600; color: #8a5a00;
   background: #fbefd5; border-radius: 4px; padding: 1px 6px; margin-left: 6px;
@@ -77,7 +63,68 @@ html, body {
 .signin-error { margin: 0; color: #b3261e; font-size: 14px; }
 .signin-error:empty { display: none; }
 
-/* Save status, top right. */
+/* --- dock: pinned to the bottom of the window ---------------------------
+   Desktop: a small cluster at the bottom right (status, ?, menu).
+   Touch: a full-width bar with the toolbar, riding above the on-screen
+   keyboard (--keyboard-inset, from visualViewport in ui/insets.js). */
+.dock {
+  position: fixed;
+  right: 12px;
+  bottom: calc(12px + var(--keyboard-inset, 0px));
+  z-index: 5;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 6px 4px 12px;
+  border: 1px solid var(--faint);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.has-toolbar .dock {
+  left: 0; right: 0;
+  bottom: var(--keyboard-inset, 0px);
+  gap: 2px;
+  padding: 2px max(6px, env(safe-area-inset-right)) max(2px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  border: none;
+  border-top: 1px solid var(--faint);
+  border-radius: 0;
+  background: var(--paper);
+}
+/* The keyboard covers the home indicator, so no bottom safe area above it. */
+.has-toolbar.keyboard-up .dock { padding-bottom: 2px; }
+
+/* The menu (☰): a popover above the dock's bottom-right corner. */
+.menu {
+  position: fixed;
+  inset: auto 12px var(--scroll-inset-bottom, 64px) auto; /* just above the dock */
+  margin: 0;
+  min-width: 240px;
+  padding: 6px;
+  border: 1px solid var(--faint);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .15);
+}
+.menu button {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit; font-size: 15px;
+  text-align: left;
+  color: var(--ink);
+  background: none;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.menu button:hover, .menu button:focus-visible { background: var(--select); outline: none; }
+.menu button[hidden], .menu [hidden] { display: none; }
+.menu hr { margin: 6px 4px; border: none; border-top: 1px solid var(--faint); }
+
+/* Save status: text on desktop, a dot on touch. */
 .status {
   font-size: 13px;
   color: var(--muted);
@@ -105,15 +152,13 @@ html, body {
 .status.nudge { transform: scale(1.15); }
 .has-toolbar .status { font-size: 0; } /* dot only on phones */
 .has-toolbar .status::before { margin: 0 6px; width: 9px; height: 9px; }
-.topbar button {
-  font: 13px ui-monospace, monospace; color: var(--muted);
-  background: none; border: 1px solid var(--faint); border-radius: 6px; padding: 3px 8px; cursor: pointer;
-}
+.has-toolbar .dock .icon-button { width: 36px; height: 36px; border: none; font-size: 18px; }
 
 .page {
   max-width: 760px;
   margin: 0 auto;
-  padding: 8px 20px 40vh;
+  /* No top bar: content starts at the top (below the notch when installed). */
+  padding: max(8px, env(safe-area-inset-top)) 20px 40vh;
 }
 
 /* Week navigation */
@@ -160,15 +205,6 @@ html, body {
   cursor: pointer;
 }
 
-.footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 48px;
-  font-size: 13px;
-  color: var(--muted);
-}
 .has-toolbar #shortcuts-link, .has-toolbar #shortcuts-toggle { display: none; } /* no keyboard on phones */
 
 .icon-button {
@@ -352,7 +388,7 @@ li.bullet {
 .ProseMirror.block-mode { caret-color: transparent; }
 .block-selected { background: var(--select); }
 
-/* --- touch toolbar (lives in the top bar) ------------------------------- */
+/* --- touch toolbar (at the start of the dock) ---------------------------- */
 
 .toolbar {
   flex: 1;

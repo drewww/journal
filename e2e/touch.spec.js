@@ -1,5 +1,5 @@
-// Touch-device checks (emulated phone in Chromium): checkbox taps, the top
-// toolbar, and starting a new bullet without precise caret placement.
+// Touch-device checks (emulated phone in Chromium): checkbox taps, the
+// toolbar in the dock, and starting a new bullet without precise caret placement.
 import { test, expect } from '@playwright/test';
 import { seed, cursor, outline, place, WEEK } from './fixture.js';
 
@@ -39,11 +39,27 @@ test('tapping a checkbox with no editor focused does not focus one (keyboard sta
   expect(await page.evaluate(() => document.activeElement?.classList.contains('ProseMirror'))).toBe(false);
 });
 
-test('the toolbar sits in the top bar', async ({ page }) => {
-  const bar = page.locator('.topbar .toolbar');
+test('the toolbar sits in the dock at the bottom, with the status and menu; no ? on touch', async ({ page }) => {
+  const bar = page.locator('.dock .toolbar');
   await expect(bar).toBeVisible();
   const box = await bar.boundingBox();
-  expect(box.y).toBeLessThan(60);
+  const vh = page.viewportSize().height;
+  expect(box.y + box.height).toBeGreaterThan(vh - 60);
+  await expect(page.locator('.dock #status')).toBeVisible();
+  await expect(page.locator('.dock #menu-toggle')).toBeVisible();
+  await expect(page.locator('#shortcuts-toggle')).toBeHidden();
+  expect((await page.locator('.weeknav').boundingBox()).y).toBeLessThan(40); // content starts at the top
+});
+
+test('the dock rides above the on-screen keyboard', async ({ page }) => {
+  // Emulate iOS with the keyboard up: the visual viewport shrinks, the layout viewport doesn't.
+  const vh = page.viewportSize().height;
+  await page.evaluate(() => {
+    Object.defineProperty(window.visualViewport, 'height', { get: () => innerHeight - 300, configurable: true });
+    window.visualViewport.dispatchEvent(new Event('resize'));
+  });
+  const box = await page.locator('.dock').boundingBox();
+  expect(Math.round(box.y + box.height)).toBe(vh - 300);
 });
 
 test('"+" starts a new task at the top of today, focused', async ({ page }) => {
