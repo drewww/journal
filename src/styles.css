@@ -379,8 +379,10 @@ li.bullet {
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
-/* Bigger tap target on touch screens. */
+/* Bigger tap targets on touch screens (thumbs: ~44px). */
 @media (pointer: coarse) {
+  .weeknav button { min-width: 44px; height: 40px; font-size: 20px; }
+  .weeknav .this-week { font-size: 15px; }
   .bullet[data-kind="open"] > .marker,
   .bullet[data-kind="done"] > .marker { width: 34px; left: -5px; }
 }
