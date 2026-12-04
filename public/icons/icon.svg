@@ -1,30 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b3d30"/><stop offset="1" stop-color="#062a21"/></linearGradient>
-    <linearGradient id="cv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#18a074"/><stop offset="1" stop-color="#0f7556"/></linearGradient>
-    <linearGradient id="pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e3dccb"/><stop offset="1" stop-color="#c9c0ac"/></linearGradient>
-    <linearGradient id="sp" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0a5643"/><stop offset=".55" stop-color="#0f7556"/><stop offset="1" stop-color="#18a074"/></linearGradient>
-    <clipPath id="cc"><rect x="88" y="41.00000000000003" width="322" height="413.99999999999994" rx="20"/></clipPath>
-    <filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="12" stdDeviation="13" flood-color="#000" flood-opacity=".3"/></filter>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1fb07c"/><stop offset="1" stop-color="#056c4c"/></linearGradient>
+    <linearGradient id="box" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#cef2df"/></linearGradient>
+    <linearGradient id="ck" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#11986b"/><stop offset="1" stop-color="#067352"/></linearGradient>
+    <filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="6" stdDeviation="14" flood-color="#00261a" flood-opacity=".35"/></filter>
   </defs>
   <rect width="512" height="512" fill="url(#bg)"/>
-  <g filter="url(#sh)">
-    <!-- back cover, wrapping around the pages at the right and bottom -->
-    <rect x="88" y="41.00000000000003" width="335" height="426.99999999999994" rx="22" fill="#0a5643"/>
-    <!-- the pages' edges, in shadow -->
-    <rect x="88" y="41.00000000000003" width="330" height="421.99999999999994" rx="20" fill="url(#pg)"/>
-    <path d="M413 71.00000000000003 V439 M118 458 H394" stroke="#b9b09b" stroke-width="1.5"/>
-    <!-- front cover -->
-    <rect x="88" y="41.00000000000003" width="322" height="413.99999999999994" rx="20" fill="url(#cv)"/>
-    <!-- spine: the cover wraps round the left edge, joining front and back
-         (full height, front top to back bottom; rounder = lighter at the fold) -->
-    <path d="M99 41.00000000000003 H108 Q88 41.00000000000003 88 61.00000000000003 V448 Q88 468 108 468 H99 Z" fill="url(#sp)"/>
-    
-    <rect x="168.25" y="161.75" width="172.5" height="172.5" rx="34.5" fill="#fff"/>
-    <!-- inner shadow, top and left only: everything around the box shifted down-right, blurred, clipped to the box -->
-    <clipPath id="bc"><rect x="168.25" y="161.75" width="172.5" height="172.5" rx="34.5"/></clipPath>
-    <filter id="ib" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.39725"/></filter>
-    <g clip-path="url(#bc)"><path fill-rule="evenodd" fill="#000" fill-opacity=".42" filter="url(#ib)" d="M128.25 121.75 H380.75 V374.25 H128.25 Z M205.855 164.855 H329.355 Q363.855 164.855 363.855 199.355 V322.855 Q363.855 357.355 329.355 357.355 H205.855 Q171.355 357.355 171.355 322.855 V199.355 Q171.355 164.855 205.855 164.855 Z"/></g>
-    <path d="M209.65 251.45 L242.425 284.225 L301.07500000000005 213.5" fill="none" stroke="#0f7556" stroke-width="22.425" stroke-linecap="round" stroke-linejoin="round"/>
-  </g>
+  <rect x="108" y="108" width="296" height="296" rx="71.03999999999999" fill="url(#box)" filter="url(#sh)"/>
+  <path d="M182 261.92 L235.28 315.2 L332.96000000000004 199.76" fill="none" stroke="url(#ck)" stroke-width="35.519999999999996" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

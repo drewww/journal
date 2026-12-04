@@ -9,7 +9,7 @@
 // A new version never swaps under a running page: it's picked up on the next
 // load, and the page offers "Update" when it notices one (src/ui/update.js).
 
-const CACHE = 'journal-shell-v1';
+const CACHE = 'journal-shell-v2';
 const SHELL = '/';
 const NETWORK_WAIT_MS = 3000;
 
