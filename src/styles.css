@@ -150,6 +150,14 @@ html, body {
 .status[data-status="conflict"]::before,
 .status[data-status="load-error"]::before { background: #b3261e; }
 .status.nudge { transform: scale(1.15); }
+.update {
+  font: 600 13px/1 -apple-system, system-ui, sans-serif;
+  padding: 6px 10px;
+  border: none; border-radius: 12px;
+  background: var(--accent); color: #fff;
+  cursor: pointer;
+}
+.update[hidden] { display: none; }
 .has-toolbar .status { font-size: 0; } /* dot only on phones */
 .has-toolbar .status::before { margin: 0 6px; width: 9px; height: 9px; }
 .has-toolbar .dock .icon-button { width: 36px; height: 36px; border: none; font-size: 18px; }

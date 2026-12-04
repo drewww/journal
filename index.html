@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Journal</title>
+    <!-- Installable app (M4): manifest for Android/desktop, the apple-* tags for iOS "Add to Home Screen". -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="theme-color" content="#fbfaf7" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Journal" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   </head>
   <body>
     <main class="page">
@@ -20,6 +29,7 @@
     <div class="dock">
       <span id="dev-badge" class="badge" title="npm run dev: sample data in memory, nothing is saved" hidden>dev</span>
       <span id="status" class="status" data-status="loading" aria-live="polite">Loading…</span>
+      <button id="update" type="button" class="update" title="A new version of Journal is available" hidden>Update</button>
       <button id="shortcuts-toggle" type="button" class="icon-button" title="Keyboard shortcuts (⌘/)" aria-label="Keyboard shortcuts">?</button>
       <button id="menu-toggle" type="button" class="icon-button" popovertarget="menu" title="Menu" aria-label="Menu">☰</button>
     </div>

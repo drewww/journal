@@ -283,9 +283,12 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
     saver?.flush({ keepalive: true });
   };
   const comingBack = async () => {
+    // The week never loaded (e.g. opened offline): try again.
+    if (weekId && els.status.dataset.status === 'load-error') return void open(weekId);
     await checkRollover();
     await refresh();
   };
+  listen(window, 'online', comingBack);
   listen(window, 'blur', () => saver?.flush());
   listen(window, 'pagehide', goingAway);
   listen(document, 'visibilitychange', () => {

@@ -23,6 +23,7 @@ import { trackDock } from './ui/insets.js';
 import { createHttpStore, getSession, signOut } from './storage/http.js';
 import { createSignIn } from './ui/signin.js';
 import { createDrafts, createMemoryDrafts } from './sync/drafts.js';
+import { watchForUpdates } from './ui/update.js';
 
 const params = new URLSearchParams(location.search);
 const debugMode = params.has('debug') || !!window.__JOURNAL_TEST__;
@@ -107,7 +108,10 @@ $('shortcuts-toggle').addEventListener('click', shortcuts.toggle);
 $('shortcuts-link').addEventListener('click', shortcuts.toggle);
 
 if (useServer) {
-  if (!(await getSession())) await signin.show();
+  // Offline at startup: skip the sign-in check; the week fails to load and
+  // retries when we're back (and a 401 then brings up the sign-in screen).
+  const session = await getSession().catch(() => 'offline');
+  if (!session) await signin.show();
   $('account').hidden = false;
   $('sign-out').addEventListener('click', async () => {
     await app?.saver?.flush();
@@ -125,6 +129,13 @@ if (useServer) {
 }
 
 await boot(window.__JOURNAL_SEED__ ?? (useServer ? undefined : sampleWeeks(todayPT())));
+
+// The built app: keep its files on the device (public/sw.js), and offer
+// "Update" when a newer version is deployed.
+if (import.meta.env.PROD && !window.__JOURNAL_SEED__) {
+  navigator.serviceWorker?.register('/sw.js').catch((err) => console.warn('[journal] service worker', err));
+  watchForUpdates({ button: $('update'), beforeReload: () => app?.saver?.flush() });
+}
 
 // Touch toolbar at the start of the dock on touch devices (or ?toolbar to force it).
 if (matchMedia('(pointer: coarse)').matches || params.has('toolbar')) {

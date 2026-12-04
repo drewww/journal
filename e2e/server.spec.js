@@ -206,3 +206,78 @@ test('a refresh never overwrites unsaved edits; saving them shows the conflict',
   await b.page.evaluate(() => window.journal.app.saver.flush());
   await expect(b.page.locator('#conflict')).toBeVisible({ timeout: 5000 });
 });
+
+// --- installed app (M4) -------------------------------------------------------
+
+test('installable: manifest, icons and iOS tags are served', async ({ page, request }) => {
+  await page.goto('/');
+  expect(await page.locator('link[rel=manifest]').getAttribute('href')).toBe('/manifest.webmanifest');
+  expect(await page.locator('meta[name=apple-mobile-web-app-title]').getAttribute('content')).toBe('Journal');
+  const manifest = await (await request.get('/manifest.webmanifest')).json();
+  expect(manifest).toMatchObject({ name: 'Journal', display: 'standalone', start_url: '/' });
+  const icons = [...manifest.icons.map((i) => i.src), await page.locator('link[rel=apple-touch-icon]').getAttribute('href')];
+  for (const src of icons) {
+    const res = await request.get(src);
+    expect(res.ok(), src).toBe(true);
+    expect(res.headers()['content-type']).toContain('image/png');
+  }
+});
+
+test('opens with no connection (from the device copy), then loads the week once back online', async ({ browser }) => {
+  const a = await device(browser);
+  await typeToday(a.page, 'before the tunnel');
+  await saved(a.page);
+  await a.page.evaluate(() => navigator.serviceWorker.ready);
+  await a.page.reload(); // now controlled by the service worker, which has the app's files
+  await a.page.waitForFunction(() => navigator.serviceWorker.controller && window.journal?.page);
+
+  const online = await offline(a.context);
+  await a.page.reload();
+  await expect(a.page.locator('.weeknav')).toBeVisible(); // the app opened
+  await expect(a.page.locator('#status')).toHaveAttribute('data-status', 'load-error');
+  await online();
+  await comeBack(a.page);
+  await saved(a.page);
+  expect(await outline(a.page)).toEqual(['[ ] before the tunnel']);
+});
+
+test('the service worker never answers for /api (data always comes from the server)', async ({ browser }) => {
+  const a = await device(browser);
+  await a.page.evaluate(() => navigator.serviceWorker.ready);
+  await a.page.reload();
+  await a.page.waitForFunction(() => navigator.serviceWorker.controller && window.journal?.page);
+  const cached = await a.page.evaluate(async () => {
+    const urls = [];
+    for (const key of await caches.keys()) {
+      for (const req of await (await caches.open(key)).keys()) urls.push(new URL(req.url).pathname);
+    }
+    return urls;
+  });
+  expect(cached).toContain('/');
+  expect(cached.some((u) => u.startsWith('/assets/'))).toBe(true);
+  expect(cached.filter((u) => u.startsWith('/api'))).toEqual([]);
+});
+
+test('a newly deployed version shows "Update", which saves and then reloads', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1000, height: 800 }, serviceWorkers: 'block' });
+  // The page as fetched by the update check: same app, different main script.
+  await context.route('**/', async (route) => {
+    if (route.request().resourceType() !== 'fetch') return route.continue();
+    const html = await (await route.fetch()).text();
+    return route.fulfill({ body: html.replace(/\/assets\/index-[^"]+\.js/, '/assets/index-NEWVERSION.js'), contentType: 'text/html' });
+  });
+  const page = await context.newPage();
+  await page.clock.setFixedTime(new Date(NOW));
+  await page.addInitScript(() => { window.__JOURNAL_TEST__ = true; });
+  await page.goto('/');
+  await page.getByPlaceholder('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForFunction(() => window.journal?.page);
+
+  const update = page.getByRole('button', { name: 'Update' });
+  await expect(update).toBeVisible();
+  await typeToday(page, 'typed just before updating');
+  await update.click(); // without waiting for the autosave
+  await page.waitForFunction(() => window.journal?.page && document.readyState === 'complete');
+  expect(await outline(page)).toEqual(['[ ] typed just before updating']);
+});
