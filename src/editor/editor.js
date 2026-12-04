@@ -3,6 +3,7 @@
 // `nav` is supplied by the week page and handles anything that crosses
 // between day editors (arrow keys at the edges, goal column tracking).
 
+import { celebrate } from './celebrate.js';
 import { EditorState, Selection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';
@@ -119,6 +120,8 @@ export function createDayEditor({ place, tree, nav, onChange, onFocus, scrollIns
     },
     dispatchTransaction(tr) {
       view.updateState(view.state.apply(tr));
+      const checked = tr.getMeta('checked');
+      if (checked) celebrate(view, checked);
       onChange?.(view, tr);
     },
     handleDOMEvents: {

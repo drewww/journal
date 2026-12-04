@@ -108,12 +108,15 @@ export const setKinds = (toggle, ids = null) => (state, dispatch) => {
   if (!targets.length) return false;
   const now = getCtx().now();
   const tr = state.tr;
+  const checked = []; // ids just marked done: the editor celebrates these (celebrate.js)
   state.doc.descendants((node, pos) => {
     if (node.type !== schema.nodes.bullet || !targets.includes(node.attrs.id)) return true;
     const next = T.withKind(node.attrs, toggle(node.attrs.kind), now);
     if (next !== node.attrs) tr.setNodeMarkup(pos, null, { ...next });
+    if (next.kind === 'done' && node.attrs.kind !== 'done') checked.push(node.attrs.id);
     return true;
   });
+  if (checked.length) tr.setMeta('checked', checked);
   if (tr.docChanged && dispatch) dispatch(tr);
   return true;
 };

@@ -237,3 +237,75 @@ test('T13 performance: 300-bullet week mounts quickly and typing stays fast', as
   console.log(`mount ${ms} ms for ${count} bullets; ${perKey.toFixed(2)} ms per keystroke`);
   expect(perKey).toBeLessThan(8);
 });
+
+test.describe('check-off effects', () => {
+  const EFFECTS = ['pop', 'ripple', 'strike', 'glow', 'sparks', 'haptic'];
+  const marker = (page, i = 0) => page.locator('.day').first().locator('li.bullet > .marker').nth(i);
+  const fx = (page, i = 0) => marker(page, i).getAttribute('data-fx');
+  /** Check off the first task of today and return the effect it got; then uncheck it (no effect). */
+  const checkOff = async (page, browserName) => {
+    await click(marker(page), browserName);
+    const name = await fx(page);
+    await page.evaluate(() => document.querySelectorAll('.marker[data-fx]').forEach((m) => delete m.dataset.fx));
+    await click(marker(page), browserName); // uncheck
+    expect(await fx(page)).toBe(null);
+    return name;
+  };
+
+  test('each check-off uses the next effect; unchecking does nothing', async ({ page, browserName }) => {
+    const seen = [];
+    for (let i = 0; i < EFFECTS.length + 1; i++) seen.push(await checkOff(page, browserName));
+    expect(seen).toEqual([...EFFECTS, 'pop']);
+  });
+
+  test('⌘⇧Enter celebrates too; undo and redo do not', async ({ page }) => {
+    await place(page, 0, 'short', 2);
+    await page.keyboard.press('ControlOrMeta+Shift+Enter');
+    expect(await fx(page, 1)).toBe('pop');
+    expect((await outline(page, 0))[1]).toBe('[x] short');
+    await page.evaluate(() => document.querySelectorAll('.marker[data-fx]').forEach((m) => delete m.dataset.fx));
+    await page.keyboard.press('ControlOrMeta+z');
+    await page.keyboard.press('ControlOrMeta+Shift+z'); // redo: done again
+    expect((await outline(page, 0))[1]).toBe('[x] short');
+    expect(await fx(page, 1)).toBe(null);
+  });
+
+  test('a check-off arriving from another device does not celebrate', async ({ page }) => {
+    await page.evaluate(() => {
+      const doc = structuredClone(window.journal.page.snapshot());
+      doc.days['2026-12-02'][0].kind = 'done';
+      doc.days['2026-12-02'][0].completed = '2026-12-02T17:00:00.000Z';
+      window.journal.page.applyRemote(doc);
+    });
+    expect((await outline(page, 0))[0]).toMatch(/^\[x\]/);
+    expect(await page.locator('.marker[data-fx], .fx').count()).toBe(0);
+  });
+
+  test('reduce motion: no visual effect', async ({ page, browserName }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await click(marker(page), browserName);
+    expect((await outline(page, 0))[0]).toMatch(/^\[x\]/);
+    expect(await page.locator('.marker[data-fx], .fx:not(.fx-haptic)').count()).toBe(0);
+  });
+
+  test('strike sweep draws over the text, then leaves the real line-through', async ({ page, browserName }) => {
+    for (let i = 0; i < 2; i++) await checkOff(page, browserName); // pop, ripple
+    await click(marker(page), browserName); // strike
+    const li = page.locator('.day').first().locator('li.bullet').first();
+    await expect(li).toHaveClass(/fx-striking/);
+    expect(await li.locator('.fx-strike').count()).toBeGreaterThan(0);
+    await expect(li).not.toHaveClass(/fx-striking/);
+    await expect(li.locator('.fx')).toHaveCount(0);
+  });
+
+  test('effects never move the caret or take focus (including the haptic)', async ({ page }) => {
+    await place(page, 0, 'short', 3);
+    for (let i = 0; i < EFFECTS.length; i++) {
+      await page.keyboard.press('ControlOrMeta+Shift+Enter'); // check: pop, ripple, … haptic
+      await page.keyboard.press('ControlOrMeta+Shift+Enter'); // uncheck
+    }
+    const c = await cursor(page);
+    expect([c.focused, c.text, c.offset]).toEqual([true, 'short', 3]);
+    expect((await outline(page, 0))[1]).toBe('[ ] short');
+  });
+});
