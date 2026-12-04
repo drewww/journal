@@ -104,6 +104,7 @@ test.describe('layout', () => {
       await expect(page.locator(`.dock ${id}`)).toBeVisible();
     }
     await expect(page.locator('#status')).toHaveText('Saved');
+    expect(nav.height).toBeLessThanOrEqual(24); // a small week header
   });
 
   test('the menu holds export and shortcuts; Escape closes it', async ({ page, browserName }) => {

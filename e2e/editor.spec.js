@@ -300,6 +300,19 @@ test.describe('check-off effect', () => {
     expect(await page.locator('.fx, .fx-pop, .fx-striking').count()).toBe(0);
   });
 
+  test('a little gap between the box and the text', async ({ page }) => {
+    const gap = await page.evaluate(() => {
+      const li = document.querySelector('li.bullet[data-kind="open"]');
+      const box = getComputedStyle(li.querySelector('.marker'), '::before');
+      const m = li.querySelector('.marker').getBoundingClientRect();
+      const boxRight = m.left + m.width / 2 + parseFloat(box.width) / 2;
+      const range = document.createRange();
+      range.selectNodeContents(li.querySelector('p'));
+      return range.getClientRects()[0].left - boxRight;
+    });
+    expect(gap).toBeGreaterThanOrEqual(8);
+  });
+
   test('the effect never moves the caret or takes focus', async ({ page }) => {
     await place(page, 0, 'short', 3);
     await page.keyboard.press('ControlOrMeta+Shift+Enter');

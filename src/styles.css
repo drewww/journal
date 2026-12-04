@@ -6,6 +6,7 @@
   --accent: #3b6fd8;
   --select: rgba(59, 111, 216, 0.14);
   --indent: 24px;
+  --marker-gap: 4px;
   --line: 1.5;
 }
 
@@ -176,22 +177,24 @@ html, body {
 .weeknav {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 16px 0 0;
+  gap: 4px;
+  margin: 8px 0 0;
 }
 .weeknav button {
   font: inherit;
-  color: var(--ink);
+  font-size: 14px;
+  color: var(--muted);
   background: none;
   border: 1px solid var(--faint);
   border-radius: 6px;
-  min-width: 32px;
-  height: 30px;
+  min-width: 24px;
+  height: 22px;
+  padding: 0;
   cursor: pointer;
 }
 .weeknav button:disabled { opacity: .35; cursor: default; }
-.weeknav .this-week { padding: 0 10px; font-size: 14px; margin-left: auto; color: var(--accent); }
-.week-label { font-weight: 600; font-size: 15px; padding: 0 4px; }
+.weeknav .this-week { padding: 0 8px; font-size: 12px; margin-left: auto; color: var(--accent); }
+.week-label { font-weight: 600; font-size: 13px; padding: 0 4px; color: var(--muted); }
 
 .conflict {
   display: flex;
@@ -328,8 +331,8 @@ button.link {
 
 ul.bullets { list-style: none; margin: 0; padding: 0; }
 /* Children sit inside .body, which is already indented past the marker, so
-   each level costs exactly one --indent: a child's marker lines up under its
-   parent's text. */
+   each level costs exactly one --indent (+ --marker-gap): a child's marker
+   lines up under its parent's text. */
 .bullet ul.bullets { padding-left: 0; }
 @media (max-width: 600px) {
   :root { --indent: 22px; }
@@ -338,7 +341,8 @@ ul.bullets { list-style: none; margin: 0; padding: 0; }
 
 li.bullet {
   position: relative;
-  padding-left: var(--indent);
+  /* The marker sits in the first --indent; --marker-gap keeps the text off it. */
+  padding-left: calc(var(--indent) + var(--marker-gap));
   border-radius: 4px;
 }
 
@@ -384,8 +388,8 @@ li.bullet {
 }
 /* Bigger tap targets on touch screens (thumbs: ~44px). */
 @media (pointer: coarse) {
-  .weeknav button { min-width: 44px; height: 40px; font-size: 20px; }
-  .weeknav .this-week { font-size: 15px; }
+  .weeknav button { min-width: 36px; height: 30px; font-size: 17px; }
+  .weeknav .this-week { font-size: 13px; }
   .bullet[data-kind="open"] > .marker,
   .bullet[data-kind="done"] > .marker { width: 34px; left: -5px; }
 }
@@ -480,13 +484,9 @@ li.bullet {
   left: 50%; top: 50%;
   width: 16px; height: 16px;
   margin: -8px 0 0 -8px;
-  border: 2px solid #2f9e63;
+  border: 2px solid var(--muted);
   border-radius: 50%;
-  animation: fx-ring 380ms ease-out forwards;
-}
-@keyframes fx-ring {
-  from { transform: scale(.6); opacity: .9; }
-  to { transform: scale(2.8); opacity: 0; }
+  opacity: 0; /* animated from celebrate.js (Web Animations: starts reliably) */
 }
 
 /* Strike sweep: lines drawn left to right over the text; the real

@@ -143,3 +143,34 @@ test('checking off on a phone: pop, strike sweep, and a ripple', async ({ page }
   expect(await marker.locator('.fx-strike').count()).toBeGreaterThan(0);
   await expect(page.locator('.fx, .fx-pop')).toHaveCount(0); // cleaned up
 });
+
+test('checking off on a phone gives a haptic tick (Android: vibrate)', async ({ page }) => {
+  await page.evaluate(() => {
+    window.__buzz = [];
+    navigator.vibrate = (ms) => { window.__buzz.push(ms); return true; };
+  });
+  const box = page.locator('.day').nth(2).locator('li.bullet .marker').first();
+  await box.tap();
+  expect(await page.evaluate(() => window.__buzz.length)).toBe(1);
+  await box.tap(); // unchecking: no tick
+  expect(await page.evaluate(() => window.__buzz.length)).toBe(1);
+});
+
+test('iPhone haptic: clicks a hidden switch, leaves nothing behind, keeps the caret', async ({ page }) => {
+  await page.evaluate(() => {
+    delete Navigator.prototype.vibrate; // as on iOS Safari
+    window.__switches = 0;
+    const click = HTMLElement.prototype.click;
+    HTMLElement.prototype.click = function () {
+      if (this.tagName === 'LABEL' && this.querySelector('input[switch]')) window.__switches++;
+      return click.call(this);
+    };
+  });
+  await place(page, 2, 'second of Monday', 4);
+  const before = await cursor(page);
+  await page.locator('.day').nth(2).locator('li.bullet .marker').first().tap();
+  expect(await page.evaluate(() => window.__switches)).toBe(1);
+  expect(await page.locator('input[switch]').count()).toBe(0);
+  const after = await cursor(page);
+  expect([after.focused, after.id, after.offset]).toEqual([true, before.id, before.offset]);
+});
