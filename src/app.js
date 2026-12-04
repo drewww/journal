@@ -4,6 +4,7 @@
 //   store   storage backend (storage/interface.js)
 //   els     DOM elements (see index.html)
 //   now     () => Date; injectable so tests can move the clock
+//   pollMs  how often to check the server for changes while the app is visible
 
 import { createWeekPage } from './week/page.js';
 import { createSaver } from './sync/saver.js';
@@ -26,7 +27,7 @@ const STATUS_TEXT = {
 /**
  * @param drafts  local copies of unsaved edits (sync/drafts.js); memory by default
  */
-export function createApp({ store, els, now = () => new Date(), onPage = () => {}, onSelect, scrollInsets, drafts = createMemoryDrafts() }) {
+export function createApp({ store, els, now = () => new Date(), onPage = () => {}, onSelect, scrollInsets, drafts = createMemoryDrafts(), pollMs = 30_000 }) {
   let today = todayPT(now());
   let weekId = null;
   let page = null;
@@ -296,6 +297,20 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
     else comingBack();
   });
   listen(window, 'focus', comingBack);
+
+  // Poll while the app is on screen, so a device left open (a phone on the
+  // desk) picks up edits made elsewhere without a focus change, and never
+  // drifts far out of date. refresh() is a no-op with unsaved edits.
+  // Paused while hidden: no background requests, and visibility already
+  // refreshes on the way back.
+  let pollTimer = null;
+  const syncPolling = () => {
+    clearInterval(pollTimer);
+    pollTimer = document.visibilityState === 'visible' ? setInterval(refresh, pollMs) : null;
+  };
+  syncPolling();
+  listen(document, 'visibilitychange', syncPolling);
+  cleanups.push(() => clearInterval(pollTimer));
 
   // Safety net: if focus has ended up outside the editors (on a button, the
   // page margin, the week label…) and you start typing, send the keystroke to

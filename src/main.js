@@ -72,6 +72,7 @@ function boot(seed) {
     drafts,
     els,
     scrollInsets,
+    pollMs: window.__JOURNAL_POLL_MS__, // tests shorten it
     onSelect: (info) => debug?.showSelection(info),
     onPage: (page) => debug?.showJSON(page.snapshot()),
   });

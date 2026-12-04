@@ -14,12 +14,15 @@ test.beforeEach(async ({ request }) => {
 });
 
 /** A "device": a browser context at the fixed test time, signed in. */
-async function device(browser, { signIn = true } = {}) {
+async function device(browser, { signIn = true, pollMs } = {}) {
   const context = await browser.newContext({ viewport: { width: 1000, height: 800 } });
   const page = await context.newPage();
   await page.clock.setFixedTime(new Date(NOW));
   // Test hooks (window.journal) without opening the debug panel over the page.
-  await page.addInitScript(() => { window.__JOURNAL_TEST__ = true; });
+  await page.addInitScript((ms) => {
+    window.__JOURNAL_TEST__ = true;
+    if (ms) window.__JOURNAL_POLL_MS__ = ms;
+  }, pollMs);
   await page.goto('/');
   if (signIn) {
     await page.getByPlaceholder('Password').fill(PASSWORD);
@@ -172,6 +175,15 @@ test('coming back to the app picks up changes from another device', async ({ bro
   await typeInDay(b.page, 2, 'monday, from the phone');
   await saved(b.page);
   await expect(b.page.locator('#conflict')).toBeHidden();
+});
+
+test('an open, visible app picks up changes from another device on its own', async ({ browser }) => {
+  const b = await device(browser, { pollMs: 500 });
+  const a = await device(browser);
+  await typeInDay(a.page, 0, 'from the laptop');
+  await saved(a.page);
+  // no focus or visibility change on B: the poll brings it in
+  await expect.poll(() => outline(b.page), { timeout: 5000 }).toEqual(['[ ] from the laptop']);
 });
 
 test("a refresh doesn't move your cursor", async ({ browser }) => {
