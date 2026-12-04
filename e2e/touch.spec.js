@@ -134,3 +134,12 @@ test('"+" while viewing an older week jumps to this week and adds there', async 
   await page.keyboard.type('from the past');
   expect((await outline(page, 0))[0]).toBe('[ ] from the past');
 });
+
+test('checking off on a phone: pop, strike sweep, and a ripple', async ({ page }) => {
+  await page.locator('.day').nth(2).locator('li.bullet .marker').first().tap();
+  const marker = page.locator('.day').nth(2).locator('li.bullet > .marker').first();
+  await expect(marker).toHaveClass(/fx-pop/);
+  expect(await marker.locator('.fx-ring').count()).toBe(1);
+  expect(await marker.locator('.fx-strike').count()).toBeGreaterThan(0);
+  await expect(page.locator('.fx, .fx-pop')).toHaveCount(0); // cleaned up
+});

@@ -461,12 +461,12 @@ li.bullet {
 
 .has-toolbar .page { padding-top: 8px; } /* the bar above already clears the notch */
 
-/* --- check-off effects (editor/celebrate.js) --------------------------------
+/* --- check-off effect (editor/celebrate.js) ---------------------------------
    All effect elements live inside the marker, positioned relative to it. */
 
 .marker .fx { position: absolute; pointer-events: none; }
 
-/* 2. Pop: squash, spring up, settle. */
+/* Pop: squash, spring up, settle. */
 .marker.fx-pop::before { animation: fx-pop 280ms cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes fx-pop {
   0% { transform: scale(1); }
@@ -475,7 +475,7 @@ li.bullet {
   100% { transform: scale(1); }
 }
 
-/* 4. Ripple: a ring spreading out from the box. */
+/* Ripple (touch screens): a ring spreading out from the box. */
 .fx-ring {
   left: 50%; top: 50%;
   width: 16px; height: 16px;
@@ -489,7 +489,7 @@ li.bullet {
   to { transform: scale(2.8); opacity: 0; }
 }
 
-/* 5. Strike sweep: lines drawn left to right over the text; the real
+/* Strike sweep: lines drawn left to right over the text; the real
    line-through is hidden until they're done. */
 .bullet.fx-striking > .body > p { text-decoration-color: transparent; }
 .fx-strike {
@@ -502,50 +502,3 @@ li.bullet {
 }
 @keyframes fx-strike { to { transform: scaleX(1); } }
 
-/* 7. Row glow: a soft green flash behind the row, fading out. (The bullet
-   becomes its own stacking context meanwhile, so z-index -1 stays above the
-   page's background but below the text.) */
-.bullet.fx-glowing { isolation: isolate; }
-.fx-glow {
-  z-index: -1;
-  border-radius: 6px;
-  background: rgba(47, 158, 99, .28);
-  animation: fx-glow 450ms ease-out forwards;
-}
-@keyframes fx-glow {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-
-/* 8. Sparks: dots bursting out of the box. */
-.fx-spark {
-  left: 50%; top: 50%;
-  width: 5px; height: 5px;
-  margin: -2.5px 0 0 -2.5px;
-  border-radius: 50%;
-  animation: fx-spark 420ms cubic-bezier(.2, .7, .3, 1) forwards;
-}
-@keyframes fx-spark {
-  from { transform: translate(0, 0) scale(1.2); opacity: 1; }
-  to { transform: translate(var(--dx), var(--dy)) scale(.4); opacity: 0; }
-}
-
-/* Which effect that was (while we're trying them out). */
-.fx-label {
-  left: 100%; bottom: 100%;
-  margin-left: -6px;
-  padding: 0 4px;
-  font: 600 10px/14px -apple-system, system-ui, sans-serif;
-  white-space: nowrap;
-  color: #fff;
-  background: rgba(30, 28, 24, .6);
-  border-radius: 4px;
-  animation: fx-label 1100ms ease-in forwards;
-}
-@keyframes fx-label {
-  0%, 70% { opacity: 1; }
-  100% { opacity: 0; }
-}
-
-/* 9. The hidden switch whose toggle gives iOS's haptic tick. */
-.fx-haptic { position: fixed; left: -100px; top: 0; opacity: 0; pointer-events: none; }
