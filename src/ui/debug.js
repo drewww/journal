@@ -36,7 +36,7 @@ export function createDebugPanel({ onReset, onPerf, getJSON }) {
       `inner      ${innerWidth}×${innerHeight}  scrollY ${Math.round(scrollY)}`,
       vv ? `visual     ${Math.round(vv.width)}×${Math.round(vv.height)}  offsetTop ${Math.round(vv.offsetTop)}  scale ${vv.scale.toFixed(2)}` : 'visual     (none)',
       `doc        ${document.documentElement.scrollHeight}px tall`,
-      `dock       y=${Math.round(document.querySelector('.dock').getBoundingClientRect().top)}  keyboard ${getComputedStyle(document.documentElement).getPropertyValue('--keyboard-inset')}`,
+      `dock       y=${Math.round(document.querySelector('.dock').getBoundingClientRect().top)}`,
       `touch      ${matchMedia('(pointer: coarse)').matches}  standalone ${matchMedia('(display-mode: standalone)').matches}`,
       `ua         ${navigator.userAgent}`,
     ].join('\n');

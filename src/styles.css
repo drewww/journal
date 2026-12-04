@@ -14,7 +14,7 @@
 html {
   /* Scrolling stops short of the window's edges and above the dock (its
      height measured in ui/insets.js). */
-  scroll-padding-top: calc(12px + env(safe-area-inset-top));
+  scroll-padding-top: var(--scroll-inset-top, calc(12px + env(safe-area-inset-top)));
   scroll-padding-bottom: var(--scroll-inset-bottom, 64px);
   /* No double-tap zoom: two quick taps on nearby checkboxes must stay two
      separate taps (iOS otherwise treats them as one gesture). */
@@ -63,14 +63,14 @@ html, body {
 .signin-error { margin: 0; color: #b3261e; font-size: 14px; }
 .signin-error:empty { display: none; }
 
-/* --- dock: pinned to the bottom of the window ---------------------------
-   Desktop: a small cluster at the bottom right (status, ?, menu).
-   Touch: a full-width bar with the toolbar, riding above the on-screen
-   keyboard (--keyboard-inset, from visualViewport in ui/insets.js). */
+/* --- dock ---------------------------------------------------------------
+   Desktop: a small cluster pinned to the bottom right (status, ?, menu).
+   Touch: a full-width bar stuck to the top with the toolbar, status and menu
+   (main.js moves it before the page). */
 .dock {
   position: fixed;
   right: 12px;
-  bottom: calc(12px + var(--keyboard-inset, 0px));
+  bottom: 12px;
   z-index: 5;
   display: flex;
   gap: 8px;
@@ -83,17 +83,17 @@ html, body {
   backdrop-filter: blur(6px);
 }
 .has-toolbar .dock {
-  left: 0; right: 0;
-  bottom: var(--keyboard-inset, 0px);
+  position: sticky;
+  top: 0;
   gap: 2px;
-  padding: 2px max(6px, env(safe-area-inset-right)) max(2px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) 4px max(6px, env(safe-area-inset-left));
   border: none;
-  border-top: 1px solid var(--faint);
+  border-bottom: 1px solid var(--faint);
   border-radius: 0;
   background: var(--paper);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
-/* The keyboard covers the home indicator, so no bottom safe area above it. */
-.has-toolbar.keyboard-up .dock { padding-bottom: 2px; }
 
 /* The menu (☰): a popover above the dock's bottom-right corner. */
 .menu {
@@ -108,6 +108,9 @@ html, body {
   color: var(--ink);
   box-shadow: 0 12px 40px rgba(0, 0, 0, .15);
 }
+.has-toolbar .menu { inset: var(--scroll-inset-top, 56px) 8px auto auto; } /* just below the bar */
+/* Phones: no keyboard shortcuts, and exporting is a desktop job. */
+.has-toolbar #export-json, .has-toolbar #export-md { display: none; }
 .menu button {
   display: block;
   width: 100%;
@@ -165,7 +168,7 @@ html, body {
 .page {
   max-width: 760px;
   margin: 0 auto;
-  /* No top bar: content starts at the top (below the notch when installed). */
+  /* Desktop: no top bar, content starts at the top (below the notch when installed). */
   padding: max(8px, env(safe-area-inset-top)) 20px 40vh;
 }
 
@@ -398,7 +401,7 @@ li.bullet {
 .ProseMirror.block-mode { caret-color: transparent; }
 .block-selected { background: var(--select); }
 
-/* --- touch toolbar (at the start of the dock) ---------------------------- */
+/* --- touch toolbar (at the start of the bar at the top) ------------------ */
 
 .toolbar {
   flex: 1;
@@ -455,3 +458,5 @@ li.bullet {
   background: #f6f5f2; border-radius: 6px; padding: 8px;
   white-space: pre-wrap; word-break: break-all;
 }
+
+.has-toolbar .page { padding-top: 8px; } /* the bar above already clears the notch */

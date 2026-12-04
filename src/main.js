@@ -137,9 +137,13 @@ if (import.meta.env.PROD && !window.__JOURNAL_SEED__) {
   watchForUpdates({ button: $('update'), beforeReload: () => app?.saver?.flush() });
 }
 
-// Touch toolbar at the start of the dock on touch devices (or ?toolbar to force it).
+// Touch devices (or ?toolbar to force it): the dock becomes a bar stuck to
+// the top of the page, with the toolbar at its start.
 if (matchMedia('(pointer: coarse)').matches || params.has('toolbar')) {
   document.body.classList.add('has-toolbar');
+  const dock = document.querySelector('.dock');
   const toolbar = createToolbar({ getView: () => app.page?.activeView(), addToday: () => app.addToToday() });
-  document.querySelector('.dock').prepend(toolbar);
+  dock.prepend(toolbar);
+  document.body.prepend(dock);
+  scrollInsets.update();
 }

@@ -1,5 +1,5 @@
 // Touch-device checks (emulated phone in Chromium): checkbox taps, the
-// toolbar in the dock, and starting a new bullet without precise caret placement.
+// toolbar in the bar at the top, and starting a new bullet without precise caret placement.
 import { test, expect } from '@playwright/test';
 import { seed, cursor, outline, place, WEEK } from './fixture.js';
 
@@ -39,27 +39,39 @@ test('tapping a checkbox with no editor focused does not focus one (keyboard sta
   expect(await page.evaluate(() => document.activeElement?.classList.contains('ProseMirror'))).toBe(false);
 });
 
-test('the toolbar sits in the dock at the bottom, with the status and menu; no ? on touch', async ({ page }) => {
-  const bar = page.locator('.dock .toolbar');
-  await expect(bar).toBeVisible();
-  const box = await bar.boundingBox();
-  const vh = page.viewportSize().height;
-  expect(box.y + box.height).toBeGreaterThan(vh - 60);
-  await expect(page.locator('.dock #status')).toBeVisible();
-  await expect(page.locator('.dock #menu-toggle')).toBeVisible();
+test('the bar sits at the top: toolbar, status and menu; no ? on touch', async ({ page }) => {
+  const bar = page.locator('.dock');
+  await expect(bar.locator('.toolbar')).toBeVisible();
+  expect((await bar.boundingBox()).y).toBeLessThan(10);
+  await expect(bar.locator('#status')).toBeVisible();
+  await expect(bar.locator('#menu-toggle')).toBeVisible();
   await expect(page.locator('#shortcuts-toggle')).toBeHidden();
-  expect((await page.locator('.weeknav').boundingBox()).y).toBeLessThan(40); // content starts at the top
+  // The week starts below the bar, and the bar stays put when scrolling.
+  expect((await page.locator('.weeknav').boundingBox()).y).toBeGreaterThan((await bar.boundingBox()).height);
+  await page.evaluate(() => window.scrollTo(0, 300));
+  expect((await bar.boundingBox()).y).toBeLessThan(10);
 });
 
-test('the dock rides above the on-screen keyboard', async ({ page }) => {
-  // Emulate iOS with the keyboard up: the visual viewport shrinks, the layout viewport doesn't.
-  const vh = page.viewportSize().height;
-  await page.evaluate(() => {
-    Object.defineProperty(window.visualViewport, 'height', { get: () => innerHeight - 300, configurable: true });
-    window.visualViewport.dispatchEvent(new Event('resize'));
+test('the menu drops below the bar; no export on phones', async ({ page }) => {
+  await page.locator('#menu-toggle').tap();
+  const menu = page.locator('#menu');
+  await expect(menu).toBeVisible();
+  const barBottom = await page.evaluate(() => document.querySelector('.dock').getBoundingClientRect().bottom);
+  expect((await menu.boundingBox()).y).toBeGreaterThanOrEqual(barBottom);
+  await expect(menu.getByRole('menuitem', { name: /Export/ }).first()).toBeHidden();
+  await expect(menu.getByRole('menuitem', { name: 'Debug panel' })).toBeVisible(); // test mode
+});
+
+test('scrolling to the cursor stops below the bar', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 400 });
+  await page.locator('.day').nth(2).locator('li.bullet p').first().scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.evaluate(() => window.journal.place(2, 'first of Monday', 0));
+  const gap = await page.evaluate(() => {
+    const view = window.journal.page.activeView();
+    return view.coordsAtPos(view.state.selection.head).top - document.querySelector('.dock').getBoundingClientRect().bottom;
   });
-  const box = await page.locator('.dock').boundingBox();
-  expect(Math.round(box.y + box.height)).toBe(vh - 300);
+  expect(gap).toBeGreaterThanOrEqual(0);
 });
 
 test('"+" starts a new task at the top of today, focused', async ({ page }) => {

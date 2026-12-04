@@ -1,5 +1,4 @@
-// Touch toolbar, shown in the dock (bottom of the window, above the keyboard)
-// on touch devices.
+// Touch toolbar, shown at the start of the bar at the top on touch devices.
 // Buttons never take focus, so an open keyboard stays open.
 
 import { undo } from 'prosemirror-history';
