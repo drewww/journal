@@ -5,7 +5,10 @@
   "name": "notepad",
   "main": "src/index.js",
   "compatibility_date": "2026-11-01",
-  "workers_dev": true,
+  // Served only at the custom domain (DNS for eatthepath.com is on Cloudflare;
+  // see docs/deploy.md). The deploy creates the DNS record and certificate.
+  "routes": [{ "pattern": "journal.eatthepath.com", "custom_domain": true }],
+  "workers_dev": false,
   "preview_urls": false,
   "assets": {
     "directory": "../dist",
