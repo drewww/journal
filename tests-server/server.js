@@ -1,4 +1,4 @@
-// Start a local copy of the Notepad Worker (`wrangler dev`) for tests:
+// Start a local copy of the Journal Worker (`wrangler dev`) for tests:
 // throwaway database, a known test password, and the test-only reset route.
 
 import { spawn, execFileSync } from 'node:child_process';
@@ -20,9 +20,9 @@ export async function startServer({ port, build = false }) {
     mkdirSync(dist, { recursive: true });
     writeFileSync(join(dist, 'index.html'), '<!doctype html><title>placeholder</title>');
   }
-  const persist = mkdtempSync(join(tmpdir(), 'notepad-test-'));
+  const persist = mkdtempSync(join(tmpdir(), 'journal-test-'));
   const env = { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' };
-  execFileSync(wrangler, ['d1', 'migrations', 'apply', 'notepad', '--local', '--persist-to', persist], { cwd: serverDir, env, stdio: 'ignore' });
+  execFileSync(wrangler, ['d1', 'migrations', 'apply', 'journal', '--local', '--persist-to', persist], { cwd: serverDir, env, stdio: 'ignore' });
 
   const hash = await hashPassword(TEST_PASSWORD);
   const child = spawn(wrangler, [

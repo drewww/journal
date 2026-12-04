@@ -1,4 +1,4 @@
-// window.notepad: hooks for the console and the browser tests (e2e/).
+// window.journal: hooks for the console and the browser tests (e2e/).
 // Only installed with ?debug or under test.
 
 import { TextSelection } from 'prosemirror-state';
@@ -8,7 +8,7 @@ import { flatten } from '../editor/tree.js';
 
 export function installTestHooks(getApp) {
   const page = () => getApp()?.page;
-  window.notepad = {
+  window.journal = {
     get app() { return getApp(); },
     get page() { return page(); },
     get store() { return getApp()?.store; },

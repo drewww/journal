@@ -1,4 +1,4 @@
--- Notepad schema v1.
+-- Journal schema v1.
 
 -- One row per ISO week. `doc` is the week JSON (src/week/format.js);
 -- `version` implements optimistic concurrency (design.md C2).

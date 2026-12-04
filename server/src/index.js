@@ -1,4 +1,4 @@
-// The Notepad Worker. Static files (the built app) are served from ../dist
+// The Journal Worker. Static files (the built app) are served from ../dist
 // by the assets binding; only /api/* reaches this code.
 //
 //   POST /api/login, GET /api/session, POST /api/logout, POST /api/logout-all

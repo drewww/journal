@@ -1,12 +1,12 @@
 {
-  "name": "notepad-server",
+  "name": "journal-server",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "WRANGLER_SEND_METRICS=false wrangler dev --port 8787",
-    "migrate:local": "WRANGLER_SEND_METRICS=false wrangler d1 migrations apply notepad --local",
-    "migrate:remote": "WRANGLER_SEND_METRICS=false wrangler d1 migrations apply notepad --remote",
-    "deploy": "WRANGLER_SEND_METRICS=false wrangler d1 migrations apply notepad --remote && WRANGLER_SEND_METRICS=false wrangler deploy",
+    "migrate:local": "WRANGLER_SEND_METRICS=false wrangler d1 migrations apply journal --local",
+    "migrate:remote": "WRANGLER_SEND_METRICS=false wrangler d1 migrations apply journal --remote",
+    "deploy": "WRANGLER_SEND_METRICS=false wrangler d1 migrations apply journal --remote && WRANGLER_SEND_METRICS=false wrangler deploy",
     "set-password": "node tools/set-password.mjs"
   },
   "devDependencies": {

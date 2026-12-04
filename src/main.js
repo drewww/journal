@@ -1,14 +1,14 @@
 // Entry point.
 //
 // Where the data lives:
-//   - the deployed app, and `npm run dev:server`: the Notepad Worker (/api),
+//   - the deployed app, and `npm run dev:server`: the Journal Worker (/api),
 //     behind the sign-in screen
 //   - `npm run dev`: an in-memory store with sample data. Nothing persists;
 //     a "dev" badge says so
-//   - tests: an in-memory store seeded via window.__NOTEPAD_SEED__
+//   - tests: an in-memory store seeded via window.__JOURNAL_SEED__
 //
-// ?debug shows the debug panel; tests set window.__NOTEPAD_TEST__. Both expose
-// window.notepad (hooks for the console and the browser tests).
+// ?debug shows the debug panel; tests set window.__JOURNAL_TEST__. Both expose
+// window.journal (hooks for the console and the browser tests).
 
 import './ui/errors.js';
 import './styles.css';
@@ -25,8 +25,8 @@ import { createSignIn } from './ui/signin.js';
 import { createDrafts, createMemoryDrafts } from './sync/drafts.js';
 
 const params = new URLSearchParams(location.search);
-const debugMode = params.has('debug') || !!window.__NOTEPAD_TEST__;
-const useServer = !window.__NOTEPAD_SEED__ && (import.meta.env.PROD || import.meta.env.VITE_BACKEND === 'server');
+const debugMode = params.has('debug') || !!window.__JOURNAL_TEST__;
+const useServer = !window.__JOURNAL_SEED__ && (import.meta.env.PROD || import.meta.env.VITE_BACKEND === 'server');
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -110,11 +110,11 @@ if (useServer) {
     await signOut({ everywhere: true });
     location.reload();
   });
-} else if (!window.__NOTEPAD_SEED__) {
+} else if (!window.__JOURNAL_SEED__) {
   $('dev-badge').hidden = false; // `npm run dev`: sample data, nothing saved
 }
 
-await boot(window.__NOTEPAD_SEED__ ?? (useServer ? undefined : sampleWeeks(todayPT())));
+await boot(window.__JOURNAL_SEED__ ?? (useServer ? undefined : sampleWeeks(todayPT())));
 
 // Touch toolbar in the top bar on touch devices (or ?toolbar to force it).
 if (matchMedia('(pointer: coarse)').matches || params.has('toolbar')) {

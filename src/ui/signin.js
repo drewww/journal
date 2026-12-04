@@ -10,9 +10,9 @@ export function createSignIn() {
   el.hidden = true;
   el.innerHTML = `
     <form class="signin-card" autocomplete="on">
-      <h1>Notepad</h1>
+      <h1>Journal</h1>
       <p class="signin-why"></p>
-      <input type="text" name="username" autocomplete="username" value="notepad" hidden />
+      <input type="text" name="username" autocomplete="username" value="journal" hidden />
       <input name="password" type="password" autocomplete="current-password" placeholder="Password" required />
       <button type="submit">Sign in</button>
       <p class="signin-error" role="alert"></p>

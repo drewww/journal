@@ -227,9 +227,9 @@ test('T13 performance: 300-bullet week mounts quickly and typing stays fast', as
   expect(count).toBeGreaterThan(250);
   expect(ms).toBeLessThan(500);
 
-  await page.evaluate(() => window.notepad.place(3, 'Meeting 5', 5));
+  await page.evaluate(() => window.journal.place(3, 'Meeting 5', 5));
   const perKey = await page.evaluate(async () => {
-    const view = window.notepad.page.activeView();
+    const view = window.journal.page.activeView();
     const t0 = performance.now();
     for (let i = 0; i < 100; i++) view.dispatch(view.state.tr.insertText('x'));
     return (performance.now() - t0) / 100;

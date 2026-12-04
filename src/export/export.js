@@ -1,7 +1,7 @@
 // Export everything (and import it back): the v1 safety net.
 //
 //   exportAll(store) → { json, markdown }
-//     json:     { format: 'notepad-export', exportVersion: 1, exportedAt, weeks: [{ id, version, doc }] }
+//     json:     { format: 'journal-export', exportVersion: 1, exportedAt, weeks: [{ id, version, doc }] }
 //     markdown: every week, newest first, readable on its own
 //   importAll(store, json) → number of weeks written (into weeks not yet saved)
 
@@ -9,7 +9,7 @@ import { sortedDates, unescapeText } from '../week/serialize.js';
 import { formatDayHeader, formatWeekRange } from '../week/dates.js';
 import { assertValidWeek } from '../week/format.js';
 
-export const EXPORT_FORMAT = 'notepad-export';
+export const EXPORT_FORMAT = 'journal-export';
 
 export async function exportAll(store, now = new Date().toISOString()) {
   const list = await store.listWeeks();
@@ -24,7 +24,7 @@ export async function exportAll(store, now = new Date().toISOString()) {
 
 export async function importAll(store, json) {
   const data = typeof json === 'string' ? JSON.parse(json) : json;
-  if (data?.format !== EXPORT_FORMAT) throw new Error('Not a notepad export file.');
+  if (data?.format !== EXPORT_FORMAT) throw new Error('Not a journal export file.');
   // Check everything before writing anything, so an import is all-or-nothing
   // (barring another device saving one of these weeks in the meantime).
   for (const { id, doc } of data.weeks) assertValidWeek(doc, id);

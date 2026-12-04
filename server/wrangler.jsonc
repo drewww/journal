@@ -1,14 +1,16 @@
-// The Notepad Worker: serves the built app (../dist) and the /api.
+// The Journal Worker: serves the built app (../dist) and the /api.
 //   local:   npm run dev      (local D1 in .wrangler/, password from .dev.vars)
 //   deploy:  npm run deploy   (from the repo root: builds the app first)
 {
-  "name": "notepad",
+  "name": "journal",
   "main": "src/index.js",
   "compatibility_date": "2026-11-01",
-  // Served only at the custom domain (DNS for eatthepath.com is on Cloudflare;
-  // see docs/deploy.md). The deploy creates the DNS record and certificate.
-  "routes": [{ "pattern": "journal.eatthepath.com", "custom_domain": true }],
-  "workers_dev": false,
+  // Target: served only at the custom domain (once eatthepath.com's DNS is on
+  // Cloudflare; see docs/deploy.md). The deploy creates the DNS record and certificate.
+  // Until then, workers.dev only:
+  // "routes": [{ "pattern": "journal.eatthepath.com", "custom_domain": true }],
+  // "workers_dev": false,
+  "workers_dev": true,
   "preview_urls": false,
   "assets": {
     "directory": "../dist",
@@ -18,9 +20,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "notepad",
-      // Replaced with the real id on first deploy (wrangler d1 create notepad).
-      "database_id": "local-only",
+      "database_name": "journal",
+      "database_id": "672fff47-42c1-4805-a558-8f2831afcff2",
       "migrations_dir": "migrations"
     }
   ],

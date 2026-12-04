@@ -114,7 +114,7 @@ Tailscale/Pi (A2) isn't spiked. The storage interface keeps it available later.
 - **Export everything:** one JSON file (all weeks) plus one markdown file. A round-trip test checks that export → import reproduces the same data.
 - **Prototype cleanup:**
   - Fixtures and localStorage saving go.
-  - The debug panel and `window.notepad` test hooks appear only with `?debug` or in tests.
+  - The debug panel and `window.journal` test hooks appear only with `?debug` or in tests.
   - The two convention toggles are settled on their current defaults and removed.
 
 **Dev mode until M3:** the app runs on the in-memory backend, seeded with sample data. Nothing persists across reloads, by design.

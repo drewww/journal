@@ -39,17 +39,17 @@ export const NOW = '2026-12-02T18:00:00Z';
 export async function seed(page, { weeks = { '2026-W49': WEEK }, now = NOW, url = '/' } = {}) {
   await page.clock.setFixedTime(new Date(now));
   await page.addInitScript((w) => {
-    window.__NOTEPAD_TEST__ = true;
-    window.__NOTEPAD_SEED__ = w;
+    window.__JOURNAL_TEST__ = true;
+    window.__JOURNAL_SEED__ = w;
   }, weeks);
   await page.goto(url);
-  await page.waitForFunction(() => window.notepad?.page);
+  await page.waitForFunction(() => window.journal?.page);
 }
 
 // Native caret moves reach ProseMirror via the async selectionchange event,
 // so let a couple of frames pass before reading.
 export const settle = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-export const cursor = async (page) => { await settle(page); return page.evaluate(() => window.notepad.cursor()); };
+export const cursor = async (page) => { await settle(page); return page.evaluate(() => window.journal.cursor()); };
 // Headless WebKit on this macOS version delivers mouse clicks at the wrong
 // coordinates (even on a blank page), so there we dispatch the events on the
 // element instead. Chromium uses real mouse clicks.
@@ -59,7 +59,7 @@ export async function click(locator, browserName) {
     await locator.dispatchEvent(type, { bubbles: true, cancelable: true });
   }
 }
-export const outline = (page, day) => page.evaluate((d) => window.notepad.outline(d), day);
+export const outline = (page, day) => page.evaluate((d) => window.journal.outline(d), day);
 export const place = (page, day, prefix, offset) =>
-  page.evaluate(([d, p, o]) => window.notepad.place(d, p, o), [day, prefix, offset]);
+  page.evaluate(([d, p, o]) => window.journal.place(d, p, o), [day, prefix, offset]);
 

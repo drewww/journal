@@ -7,7 +7,7 @@
 //
 // IndexedDB in browsers; createMemoryDrafts() for tests and environments without it.
 
-const DB = 'notepad';
+const DB = 'journal';
 const DRAFTS = 'drafts';
 const CONFLICTS = 'conflicts';
 const MAX_CONFLICTS = 50;

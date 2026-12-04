@@ -3,10 +3,10 @@
 import { test, expect } from '@playwright/test';
 import { seed, place, outline, click, b, WEEK } from './fixture.js';
 
-const dates = (page) => page.evaluate(() => window.notepad.dates());
+const dates = (page) => page.evaluate(() => window.journal.dates());
 const status = (page) => page.locator('#status');
 const storedText = (page, week, date, i = 0) => page.evaluate(async ([w, d, n]) =>
-  (await window.notepad.store.getWeek(w)).doc?.days[d]?.[n]?.text, [week, date, i]);
+  (await window.journal.store.getWeek(w)).doc?.days[d]?.[n]?.text, [week, date, i]);
 
 const LAST_WEEK = { schemaVersion: 1, week: '2026-W48', days: { '2026-11-25': [b('[ ] something from last week')] } };
 
@@ -40,7 +40,7 @@ test.describe('opening and navigating', () => {
     await page.goForward();
     await expect(page.locator('#week-label')).toHaveText('Nov 23 – 29, 2026');
     await page.reload();
-    await page.waitForFunction(() => window.notepad?.page);
+    await page.waitForFunction(() => window.journal?.page);
     await expect(page.locator('#week-label')).toHaveText('Nov 23 – 29, 2026');
   });
 
@@ -56,7 +56,7 @@ test.describe('opening and navigating', () => {
   test('a future or malformed week in the URL opens this week', async ({ page }) => {
     for (const hash of ['#2026-W52', '#nonsense']) {
       await page.goto(`/${hash}`);
-      await page.waitForFunction(() => window.notepad?.page);
+      await page.waitForFunction(() => window.journal?.page);
       await expect(page.locator('#week-label')).toHaveText('Nov 30 – Dec 6, 2026');
     }
   });
@@ -115,8 +115,8 @@ test.describe('shortcut list', () => {
 test.describe('moving between days', () => {
   test.beforeEach(({ page }) => seed(page, { weeks: { '2026-W49': WEEK, '2026-W48': LAST_WEEK } }));
   const where = (page) => page.evaluate(() => {
-    const c = window.notepad.cursor();
-    return [window.notepad.dates()[c.day], c.offset];
+    const c = window.journal.cursor();
+    return [window.journal.dates()[c.day], c.offset];
   });
 
   test('⌘⌥↓ goes down a day (older), into last week at the bottom', async ({ page }) => {
@@ -132,8 +132,8 @@ test.describe('moving between days', () => {
 
   test('⌘⌥↑ goes up a day (newer), into the next week at the top, and stops at today', async ({ page }) => {
     await page.goto('/#2026-W48');
-    await page.waitForFunction(() => window.notepad?.page);
-    await page.evaluate(() => window.notepad.page.focusDay(0));
+    await page.waitForFunction(() => window.journal?.page);
+    await page.evaluate(() => window.journal.page.focusDay(0));
     await page.keyboard.press('ControlOrMeta+Alt+ArrowUp');
     await expect(page.locator('#week-label')).toHaveText('Nov 30 – Dec 6, 2026');
     expect(await where(page)).toEqual(['2026-11-30', 0]); // bottom (oldest) day of this week
@@ -150,13 +150,13 @@ test.describe('typing always lands somewhere visible', () => {
   test.beforeEach(({ page }) => seed(page, { weeks: { '2026-W49': WEEK, '2026-W48': LAST_WEEK } }));
 
   const focused = (page) => page.evaluate(() => {
-    const c = window.notepad.cursor();
-    return { focused: c.focused, date: window.notepad.dates()[c.day], offset: c.offset };
+    const c = window.journal.cursor();
+    return { focused: c.focused, date: window.journal.dates()[c.day], offset: c.offset };
   });
   /** Is the caret in view: below the sticky top bar and above the window's bottom? */
   // (ProseMirror's coordinates: the DOM selection's rect is all zeros in an empty bullet.)
   const caretVisible = (page) => page.evaluate(() => {
-    const view = window.notepad.page.activeView();
+    const view = window.journal.page.activeView();
     const r = view.coordsAtPos(view.state.selection.head);
     const bar = document.querySelector('.topbar').getBoundingClientRect().bottom;
     return r.top >= bar && r.bottom <= innerHeight;
@@ -212,7 +212,7 @@ test.describe('typing always lands somewhere visible', () => {
     });
     expect(await belowBar(page, '.day:nth-of-type(3) li.bullet p', 0)).toBeLessThan(0); // setup worked
     await page.keyboard.press('ArrowUp');
-    await expect.poll(() => page.evaluate(() => window.notepad.cursor().text)).toBe('first of Monday');
+    await expect.poll(() => page.evaluate(() => window.journal.cursor().text)).toBe('first of Monday');
     expect(await caretVisible(page)).toBe(true);
   });
 
@@ -235,7 +235,7 @@ test.describe('typing always lands somewhere visible', () => {
 
   test('after "Load theirs" the cursor is back in the page', async ({ page, browserName }) => {
     await page.evaluate(async () => {
-      const s = window.notepad.store;
+      const s = window.journal.store;
       const { doc, version } = await s.getWeek('2026-W49');
       doc.days['2026-12-02'][1].text = 'phone';
       await s.putWeek('2026-W49', doc, version);
@@ -261,7 +261,7 @@ test.describe('saving', () => {
   });
 
   test('a network failure shows, retries, and keeps the edit', async ({ page }) => {
-    await page.evaluate(() => window.notepad.store.failNext(1));
+    await page.evaluate(() => window.journal.store.failNext(1));
     await place(page, 0, 'short', 5);
     await page.keyboard.type('?');
     await expect(status(page)).toHaveAttribute('data-status', 'error', { timeout: 4000 });
@@ -271,7 +271,7 @@ test.describe('saving', () => {
   });
 
   test("won't navigate away from edits that can't be saved", async ({ page }) => {
-    await page.evaluate(() => window.notepad.store.failNext(100));
+    await page.evaluate(() => window.journal.store.failNext(100));
     await place(page, 0, 'short', 5);
     await page.keyboard.type('!!');
     await page.keyboard.press('ControlOrMeta+BracketLeft');
@@ -288,7 +288,7 @@ test.describe('conflicts', () => {
   /** Another device saves this week, then we edit and save. */
   async function conflict(page) {
     await page.evaluate(async () => {
-      const s = window.notepad.store;
+      const s = window.journal.store;
       const { doc, version } = await s.getWeek('2026-W49');
       doc.days['2026-12-02'][1].text = 'edited on the phone';
       await s.putWeek('2026-W49', doc, version);
@@ -365,9 +365,9 @@ test.describe('export', () => {
     const download = page.waitForEvent('download');
     await click(page.locator('#export-json'), browserName);
     const file = await download;
-    expect(file.suggestedFilename()).toBe('notepad-export-2026-12-02.json');
+    expect(file.suggestedFilename()).toBe('journal-export-2026-12-02.json');
     const data = JSON.parse(await (await file.createReadStream()).toArray().then((c) => Buffer.concat(c).toString()));
-    expect(data.format).toBe('notepad-export');
+    expect(data.format).toBe('journal-export');
     expect(data.weeks.map((w) => w.id)).toEqual(['2026-W49', '2026-W48']);
     expect(data.weeks[0].doc.days['2026-12-02'][1].text).toBe('short (fresh)');
   });

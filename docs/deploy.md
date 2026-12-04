@@ -1,7 +1,7 @@
 # Deploying to journal.eatthepath.com
 
-The app runs as a Cloudflare Worker named `notepad`, with a D1 database named
-`notepad`. It is served only at **https://journal.eatthepath.com**. The
+The app runs as a Cloudflare Worker named `journal`, with a D1 database named
+`journal`. It is served only at **https://journal.eatthepath.com**. The
 `workers.dev` address is turned off.
 
 ## Why DNS has to move
@@ -69,7 +69,7 @@ still work.
 
 Tell Claude the domain is active. Claude will:
 
-1. Run `wrangler d1 create notepad` and put the database id in
+1. Run `wrangler d1 create journal` and put the database id in
    `server/wrangler.jsonc`.
 2. Run `npm run deploy`. This builds the app, applies database migrations, and
    deploys the Worker. Because of the `routes` entry with `custom_domain: true`,
@@ -84,7 +84,7 @@ This is a new Worker, so it needs its own password secret. It can be the same
 password as the test app.
 
 ```sh
-cd ~/Documents/notepad
+cd ~/Documents/journal
 npm --prefix server run set-password
 ```
 

@@ -15,7 +15,7 @@
 // Sessions: the cookie holds a random 256-bit token; D1 stores only its
 // SHA-256, so a copy of the database can't be used to sign in.
 
-const COOKIE = 'np_session';
+const COOKIE = 'journal_session';
 const SESSION_DAYS = 365;
 const RENEW_AFTER_MS = 24 * 3600 * 1000; // touch last_seen / renew cookie at most daily
 

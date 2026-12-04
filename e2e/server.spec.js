@@ -18,19 +18,19 @@ async function device(browser, { signIn = true } = {}) {
   const context = await browser.newContext({ viewport: { width: 1000, height: 800 } });
   const page = await context.newPage();
   await page.clock.setFixedTime(new Date(NOW));
-  // Test hooks (window.notepad) without opening the debug panel over the page.
-  await page.addInitScript(() => { window.__NOTEPAD_TEST__ = true; });
+  // Test hooks (window.journal) without opening the debug panel over the page.
+  await page.addInitScript(() => { window.__JOURNAL_TEST__ = true; });
   await page.goto('/');
   if (signIn) {
     await page.getByPlaceholder('Password').fill(PASSWORD);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await page.waitForFunction(() => window.notepad?.page);
+    await page.waitForFunction(() => window.journal?.page);
     await expect(page.locator('#status')).toHaveAttribute('data-status', 'saved');
   }
   return { context, page };
 }
 
-const outline = (page, day = 0) => page.evaluate((d) => window.notepad.outline(d), day);
+const outline = (page, day = 0) => page.evaluate((d) => window.journal.outline(d), day);
 /** New task at the top of today; waits until the edit is registered (pending save). */
 const typeToday = async (page, text) => {
   await page.locator('.day-header').first().click();
@@ -41,13 +41,13 @@ const saved = (page) => expect(page.locator('#status')).toHaveAttribute('data-st
 
 test('signing in: wrong password is refused, right one opens the app', async ({ browser }) => {
   const { page } = await device(browser, { signIn: false });
-  await expect(page.getByRole('heading', { name: 'Notepad' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Journal' })).toBeVisible();
   await page.getByPlaceholder('Password').fill('nope');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('alert')).toHaveText('Wrong password.');
   await page.getByPlaceholder('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.waitForFunction(() => window.notepad?.page);
+  await page.waitForFunction(() => window.journal?.page);
   await expect(page.locator('.signin')).toBeHidden();
   await expect(page.locator('#week-label')).toHaveText('Nov 30 – Dec 6, 2026');
 });
@@ -57,7 +57,7 @@ test('edits are saved to the server and survive a reload', async ({ browser }) =
   await typeToday(page, 'buy milk');
   await saved(page);
   await page.reload();
-  await page.waitForFunction(() => window.notepad?.page); // still signed in: no form
+  await page.waitForFunction(() => window.journal?.page); // still signed in: no form
   expect(await outline(page)).toEqual(['[ ] buy milk']);
 });
 
@@ -119,9 +119,9 @@ async function offline(context) {
 async function reopen(context) {
   const page = await context.newPage();
   await page.clock.setFixedTime(new Date(NOW));
-  await page.addInitScript(() => { window.__NOTEPAD_TEST__ = true; });
+  await page.addInitScript(() => { window.__JOURNAL_TEST__ = true; });
   await page.goto('/');
-  await page.waitForFunction(() => window.notepad?.page);
+  await page.waitForFunction(() => window.journal?.page);
   return page;
 }
 
@@ -156,7 +156,7 @@ test('a draft whose week changed elsewhere becomes a conflict, and "Keep mine" l
   await expect(again.locator('#conflict')).toBeVisible({ timeout: 5000 });
   await again.getByRole('button', { name: 'Keep mine' }).click();
   await saved(again);
-  const log = await again.evaluate(() => window.notepad.app.drafts.conflicts());
+  const log = await again.evaluate(() => window.journal.app.drafts.conflicts());
   expect(log.at(-1).doc.days['2026-12-02'][0].text).toBe('meanwhile on the laptop');
 });
 
@@ -178,17 +178,17 @@ test("a refresh doesn't move your cursor", async ({ browser }) => {
   await typeInDay(a.page, 0, 'wednesday line');
   await saved(a.page);
   const b = await device(browser);
-  await b.page.evaluate(() => window.notepad.place(0, 'wednesday line', 4));
-  const before = await b.page.evaluate(() => window.notepad.cursor());
+  await b.page.evaluate(() => window.journal.place(0, 'wednesday line', 4));
+  const before = await b.page.evaluate(() => window.journal.cursor());
 
   await a.page.reload();
-  await a.page.waitForFunction(() => window.notepad?.page);
+  await a.page.waitForFunction(() => window.journal?.page);
   await typeInDay(a.page, 2, 'monday, from the laptop'); // a different day
   await saved(a.page);
 
   await comeBack(b.page);
   await expect.poll(() => outline(b.page, 2)).toEqual(['[ ] monday, from the laptop']);
-  const after = await b.page.evaluate(() => window.notepad.cursor());
+  const after = await b.page.evaluate(() => window.journal.cursor());
   expect([after.day, after.id, after.offset, after.focused]).toEqual([before.day, before.id, before.offset, true]);
 });
 
@@ -202,6 +202,6 @@ test('a refresh never overwrites unsaved edits; saving them shows the conflict',
   await comeBack(b.page);
   expect(await outline(b.page)).toEqual(['[ ] unsaved on B']);
   await online();
-  await b.page.evaluate(() => window.notepad.app.saver.flush());
+  await b.page.evaluate(() => window.journal.app.saver.flush());
   await expect(b.page.locator('#conflict')).toBeVisible({ timeout: 5000 });
 });

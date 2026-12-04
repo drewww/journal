@@ -118,7 +118,7 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
       },
     });
     showStatus('saved');
-    console.log(`[notepad] mounted ${page.days.length} days in ${(performance.now() - t0).toFixed(1)} ms`);
+    console.log(`[journal] mounted ${page.days.length} days in ${(performance.now() - t0).toFixed(1)} ms`);
     onPage(page);
   }
 
@@ -223,7 +223,7 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
     els.weekLabel.textContent = formatWeekRange(weekId);
     els.next.disabled = isCurrent();
     els.thisWeek.hidden = isCurrent();
-    document.title = isCurrent() ? 'Notepad' : `Notepad · ${formatWeekRange(weekId)}`;
+    document.title = isCurrent() ? 'Journal' : `Journal · ${formatWeekRange(weekId)}`;
   }
 
   listen(window, 'popstate', () => {
@@ -350,7 +350,7 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
     const [data, type, ext] = kind === 'json' ? [json, 'application/json', 'json'] : [markdown, 'text/markdown', 'md'];
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([data], { type }));
-    a.download = `notepad-export-${stamp}.${ext}`;
+    a.download = `journal-export-${stamp}.${ext}`;
     document.body.append(a);
     a.click();
     a.remove();

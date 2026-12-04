@@ -54,7 +54,7 @@ describe('export / import', () => {
     for (const id of ['2026-W48', '2026-W49']) {
       expect((await copy.getWeek(id)).doc).toEqual((await original.getWeek(id)).doc);
     }
-    expect(JSON.parse(json)).toMatchObject({ format: 'notepad-export', exportVersion: 1, exportedAt: 'NOW' });
+    expect(JSON.parse(json)).toMatchObject({ format: 'journal-export', exportVersion: 1, exportedAt: 'NOW' });
   });
 
   it('refuses to import over existing weeks, and refuses invalid files up front', async () => {
@@ -67,7 +67,7 @@ describe('export / import', () => {
     broken.weeks.find((w) => w.id === '2026-W49').doc.days['2026-12-02'][0].kind = 'nope';
     await expect(importAll(empty, broken)).rejects.toThrow('Invalid week');
     expect(await empty.listWeeks()).toEqual([]); // nothing half-imported
-    await expect(importAll(empty, '{"hello":1}')).rejects.toThrow('Not a notepad export');
+    await expect(importAll(empty, '{"hello":1}')).rejects.toThrow('Not a journal export');
   });
 
   it('writes nothing if any target week already exists', async () => {
