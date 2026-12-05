@@ -47,24 +47,21 @@ const THIS_WEEK = {
     ],
     '2026-12-02': [
       b('[x] Share vision doc with eng LT'),
-      b('[x] Connect ', [
+      b('[ ] consider how to resolve auth / services scope disagreement', [
         b('Wants more ownership of the API work'),
-        b('[x] Find a starter project for next quarter'),
+        b('Been on migrations for months'),
       ]),
-      b('[ ] Read The Design of Everyday Things, ch. 3'),
-      b('“Affordances are relationships, not properties.”'),
+
     ],
     '2026-12-01': [
-      b('[x] Groceries'),
-      b('[x] Fix the leaking faucet'),
-      b('Idea: a short weekly review, Friday afternoons, ten minutes'),
+      b('[x] Order groceries'),
+      b('[x] School pickup today'),
+      b('Idea: change to async slack standup'),
     ],
     '2026-11-30': [
-      b('[x] Plan the week', [
+      b('[x] Send team note', [
         b('Focus: planning doc, offsite logistics, hiring loop'),
       ]),
-      b('[x] Inbox to zero'),
-      b('[ ] Renew passport'),
     ],
   },
 };
