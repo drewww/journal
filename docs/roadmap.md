@@ -145,7 +145,7 @@ Tailscale/Pi (A2) isn't spiked. The storage interface keeps it available later.
   - Storage: a D1 table `weeks(id TEXT PRIMARY KEY, doc TEXT, version INTEGER, updated_at TEXT)`.
   - Version check: a conditional `UPDATE … WHERE version = ?`.
 - Deploy with Wrangler (Cloudflare's command-line tool) as a Worker with static assets.
-- **Auth, from M1:** in-app password sign-in. Port `spikes/m1-hosting/cf/src/auth.js`: PBKDF2 hash as a Worker secret, `sessions` table keyed by token hash, a 1-year session cookie that page scripts can't read and other sites can't send, rate-limited logins, sign out everywhere. **Not** Cloudflare Access.
+- **Auth, from M1:** in-app password sign-in. Port the spike's `cf/src/auth.js` (in git at tag `m1-done`): PBKDF2 hash as a Worker secret, `sessions` table keyed by token hash, a 1-year session cookie that page scripts can't read and other sites can't send, rate-limited logins, sign out everywhere. **Not** Cloudflare Access.
 - A `storage/http.js` adapter implementing the M2 interface. **It must pass the M2 contract suite** (run against `wrangler dev` with local D1).
 
 **Scope (if Dropbox):** no server. A `storage/dropbox.js` adapter: one file per week (`/weeks/2026-W49.json`); the version is Dropbox's revision id; writes only succeed if the file is still at that revision; a write conflict maps to `conflict`. Login via Dropbox OAuth (PKCE), with tokens in IndexedDB.

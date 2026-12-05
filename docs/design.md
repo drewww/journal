@@ -154,7 +154,7 @@ Ruled out early: **iCloud as a backend.** There's no browser-accessible iCloud D
 > - sessions in D1, stored by token hash; "sign out everywhere" ends them all;
 > - rate-limited logins.
 >
-> Verified on laptop and iPhone, including re-login after a revoke. Passkeys could replace the password later. See `spikes/m1-hosting/README.md`.
+> Verified on laptop and iPhone, including re-login after a revoke. Passkeys could replace the password later. See `spikes/m1-hosting/README.md` at tag `m1-done` (the spike itself was removed afterwards).
 
 
 ## Decision B — Data model & storage format (your Q2, Q12)

@@ -1,5 +1,5 @@
 // Same-origin sign-in for an installed (home-screen) app. Ported from the M1
-// spike (spikes/m1-hosting/cf/src/auth.js); tables in migrations/0001_init.sql.
+// spike (spikes/m1-hosting/cf/src/auth.js, in git at tag m1-done); tables in migrations/0001_init.sql.
 //
 // Why not Cloudflare Access: its login is a chain of cross-site redirects,
 // which iOS home-screen apps handle unreliably (see README findings). Here,
