@@ -2,10 +2,12 @@
 
 A personal weekly journal that works like a paper notebook. Each week is a page, sorted reverse chronologically.
 
-<p>
-  <img src="docs/screenshots/desktop-week.png" alt="This week on a laptop" width="640">
-  <img src="docs/screenshots/phone-week.png" alt="This week on a phone" width="200">
-</p>
+<table>
+  <tr>
+    <td><a href="docs/screenshots/desktop-week.png"><img src="docs/screenshots/desktop-week.png" alt="This week on a laptop" width="434"></a></td>
+    <td><a href="docs/screenshots/phone-week.png"><img src="docs/screenshots/phone-week.png" alt="This week on a phone" width="179"></a></td>
+  </tr>
+</table>
 
 ## Design philosophy
 
@@ -33,10 +35,12 @@ A personal weekly journal that works like a paper notebook. Each week is a page,
 - **Backups.** Export everything from the menu, a nightly commit to a
   private GitHub repo, and Cloudflare's 7-day database rewind.
 
-<p>
-  <img src="docs/screenshots/phone-last-week.png" alt="A past week on a phone" width="200">
-  <img src="docs/screenshots/desktop-shortcuts.png" alt="Keyboard shortcuts" width="480">
-</p>
+<table>
+  <tr>
+    <td><a href="docs/screenshots/phone-last-week.png"><img src="docs/screenshots/phone-last-week.png" alt="A past week on a phone" width="179"></a></td>
+    <td><a href="docs/screenshots/desktop-shortcuts.png"><img src="docs/screenshots/desktop-shortcuts.png" alt="Keyboard shortcuts" width="434"></a></td>
+  </tr>
+</table>
 
 ## How it's built
 
