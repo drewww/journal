@@ -47,7 +47,7 @@ page, and today is always at the top.
   - Warns you if the same week was changed on two devices, rather than silently overwriting.
   - Unsaved edits are kept on the device if the app is closed mid-save.
 - **Installable app (PWA).** Add it to a phone's home screen and it opens
-  quickly, even with no connection. It offers an **Update** button when a new version is deployed.
+  quickly. It offers an **Update** button when a new version is deployed.
 - **Backups.** Export everything from the menu, a nightly commit to a
   private GitHub repo, and Cloudflare's 7-day database rewind.
 
