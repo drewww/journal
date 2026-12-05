@@ -1,7 +1,6 @@
 # Journal
 
-A personal weekly journal that works like a paper notebook. Each week is a
-page, and today is always at the top.
+A personal weekly journal that works like a paper notebook. Each week is a page, sorted reverse chronologically.
 
 <p>
   <img src="docs/screenshots/desktop-week.png" alt="This week on a laptop" width="640">
@@ -10,24 +9,10 @@ page, and today is always at the top.
 
 ## Design philosophy
 
-- **A page, not a database.** Opening the app shows this week, with today
-  at the top and the days below it going back to Monday. There are no
-  projects, tags or filters, just days and what you wrote on them.
-- **Tasks don't follow you.** An unfinished task stays on the day you wrote
-  it, as it would on paper. Nothing carries forward on its own, so old
-  intentions fade unless you choose to bring one along. Bringing one along
-  takes a single keystroke.
-- **Out of the way.** No toolbar on desktop and no setup. The cursor starts at
-  the top of today, saving is automatic, and a small dock in the corner
-  holds the status and menu.
-- **Keyboard first, phone friendly.** Everything has a shortcut on a laptop.
-  On a phone the app installs to the home screen, and a toolbar along the
-  top holds the same commands.
-- **Your data stays yours.** Everything exports as JSON or Markdown, a
-  nightly backup goes to a private GitHub repo, and the stored format is
-  simple and documented.
-- **Small and readable.** Plain JavaScript, with no framework and no build
-  magic beyond Vite. One person should be able to read the whole codebase.
+- **Minimize entry friction.** No naming notes, saving, or formatting. Loads fast, no fluff.
+- **Tasks don't follow you.** This is not a queue with a backlog, it's daily notes. Easy to add, but if the task doesn't remain relevant it falls off naturally. 
+- **Keyboard first, phone friendly.** Everything has a shortcut on a laptop. On a phone the app installs to the home screen, and a toolbar along the top handles common shortcut commands.
+- **Your data stays yours.** Everything exports as JSON or Markdown, a nightly backup goes to a private GitHub repo, and the stored format is simple and documented.
 
 ## What it does
 
