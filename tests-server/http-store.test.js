@@ -66,6 +66,16 @@ describe('server specifics', () => {
     expect(res.headers.get('content-type')).toMatch('text/html');
   });
 
+  it('a signed-in device gets a fresh cookie once a day, so regular use never signs it out', async () => {
+    const f = await signedInFetch(url);
+    const cookieOn = async () => (await f(`${url}/api/weeks/2026-W49`)).headers.get('set-cookie');
+    expect(await cookieOn()).toBeNull(); // just signed in: nothing to renew
+    await f(`${url}/api/test/age-sessions`, { method: 'POST' });
+    const renewed = await cookieOn();
+    expect(renewed).toMatch(/journal_session=[^;]+; Path=\/; HttpOnly; SameSite=Strict; Max-Age=31536000/);
+    expect(await cookieOn()).toBeNull(); // at most once a day
+  });
+
   // Locks out this IP's sign-ins; a session from before the lockout clears it
   // afterwards (the test reset) so other test files can still sign in.
   it('wrong passwords are refused, then rate-limited (5 per 15 min per IP)', async () => {

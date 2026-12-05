@@ -28,7 +28,7 @@ const STATUS_TEXT = {
 /**
  * @param drafts  local copies of unsaved edits (sync/drafts.js); memory by default
  */
-export function createApp({ store, els, now = () => new Date(), onPage = () => {}, onSelect, scrollInsets, drafts = createMemoryDrafts(), pollMs = 30_000 }) {
+export function createApp({ store, els, now = () => new Date(), scrollInsets, drafts = createMemoryDrafts(), pollMs = 30_000 }) {
   let today = todayDate(now());
   let weekId = null;
   let page = null;
@@ -65,11 +65,7 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
         mount(doc ?? emptyWeek(weekId), version);
         focusTop();
       }),
-      button('Keep mine', async () => {
-        // Keep a copy of what we're about to overwrite, on this device.
-        await drafts.logConflict(weekId, { doc, version }).catch(() => {});
-        saver.keepMine(version);
-      }),
+      button('Keep mine', () => saver.keepMine(version)),
     );
   }
 
@@ -105,7 +101,7 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
     const t0 = performance.now();
     const id = weekId;
     page = createWeekPage(els.root, {
-      doc, today, onSelect, scrollInsets,
+      doc, today, scrollInsets,
       onChange: () => {
         saver.changed();
         scheduleDraft();
@@ -121,7 +117,6 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
     });
     showStatus('saved');
     console.log(`[journal] mounted ${page.days.length} days in ${(performance.now() - t0).toFixed(1)} ms`);
-    onPage(page);
   }
 
   const touch = () => matchMedia('(pointer: coarse)').matches;

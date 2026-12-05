@@ -2,7 +2,7 @@
 // Format: pbkdf2-sha256$<iterations>$<salt base64>$<hash base64>
 // 100,000 iterations is the maximum Cloudflare Workers' PBKDF2 allows.
 
-export const ITERATIONS = 100_000;
+const ITERATIONS = 100_000;
 
 const b64 = (bytes) => Buffer.from(bytes).toString('base64');
 

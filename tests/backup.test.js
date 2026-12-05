@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { backupFiles, pushToGitHub, blobSha, runBackup, GitHubError, normalizeRepo, checkGitHubAccess } from '../server/src/backup.js';
 import { createFakeGitHub } from './fake-github.js';
-import { EXPORT_FORMAT, importAll } from '../src/export/export.js';
-import { createMemoryStore } from '../src/storage/memory.js';
+import { EXPORT_FORMAT } from '../src/export/export.js';
+import { restoreSQL } from '../server/tools/restore-sql.mjs';
 
 const T = '2026-12-01T00:00:00.000Z';
 const node = (id, text, kind = 'open', children = []) =>
@@ -33,11 +33,9 @@ describe('backup files', () => {
     expect(backupFiles([row(W49), row(W48)])).toEqual(backupFiles([row(W48), row(W49)]));
   });
 
-  it('the export file restores the whole journal', async () => {
-    const store = createMemoryStore();
+  it('the export file is what the restore tool takes', () => {
     const json = backupFiles([row(W48), row(W49)])[1].content;
-    expect(await importAll(store, json)).toBe(2);
-    expect((await store.getWeek('2026-W49')).doc).toEqual(W49);
+    expect(restoreSQL(json).weeks).toEqual(['2026-W49', '2026-W48']);
   });
 
   it('blob ids match git’s own', async () => {

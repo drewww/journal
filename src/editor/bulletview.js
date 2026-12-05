@@ -11,7 +11,6 @@
 
 import { setKinds } from './commands.js';
 import { toggledDoneKind } from './tree.js';
-import { log } from '../debuglog.js';
 
 // Time of the last touch on any checkbox (shared, so a ghost click on a
 // neighboring checkbox is caught too).
@@ -28,7 +27,6 @@ export class BulletView {
     this.marker.contentEditable = 'false';
     const toggle = (via) => {
       const { id, kind } = this.node.attrs;
-      log('toggle', via, id, kind, '→', toggledDoneKind(kind));
       if (kind === 'note') return;
       setKinds(toggledDoneKind, [id])(view.state, view.dispatch);
     };
@@ -40,10 +38,7 @@ export class BulletView {
     this.marker.addEventListener('mousedown', (e) => e.preventDefault());
     this.marker.addEventListener('click', (e) => {
       e.preventDefault();
-      if (performance.now() - lastTouch < 800) {
-        log('ignored ghost click', this.node.attrs.id);
-        return;
-      }
+      if (performance.now() - lastTouch < 800) return;
       toggle('click');
     });
 

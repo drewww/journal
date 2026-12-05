@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   splitBullet, mergeBackward, mergeForward, indent, outdent, moveUp, moveDown,
-  setKind, toggledTaskKind, toggledDoneKind, deleteBullets, insertBullets, locate, prependBullet,
+  withKind, toggledTaskKind, toggledDoneKind, deleteBullets, insertBullets, locate, prependBullet,
   takeBullets, placeBullets,
 } from '../src/editor/tree.js';
 import { testCtx, outline, show, trim } from './helpers.js';
@@ -34,16 +34,6 @@ describe('splitBullet (Enter)', () => {
       [ ] a
         x1:
         b`);
-  });
-
-  it("with enterOnParent='sibling', inserts after the subtree instead", () => {
-    const t = outline(`
-      [ ] a
-        b`);
-    expectTree(splitBullet(t, { id: 'a', offset: 1 }, testCtx({ enterOnParent: 'sibling' })), `
-      [ ] a
-        b
-      [ ] x1:`);
   });
 
   it('at the start of a non-empty bullet, opens a blank bullet above and keeps the cursor', () => {
@@ -190,19 +180,6 @@ describe('indent / outdent', () => {
         d`);
   });
 
-  it("outdent: 'logical' mode leaves following siblings in place", () => {
-    const t = outline(`
-      a
-        b
-        c
-        d`);
-    expectTree(outdent(t, { id: 'c', offset: 0 }, testCtx({ outdentMode: 'logical' })), `
-      a
-        b
-        d
-      c`);
-  });
-
   it('cannot outdent a root', () => {
     expect(outdent(outline('a'), { id: 'a', offset: 0 }, testCtx())).toBeNull();
   });
@@ -258,16 +235,15 @@ describe('task kinds', () => {
   });
 
   it('sets and clears completed when toggling done', () => {
-    const ctx = testCtx();
-    const r1 = setKind(outline('[ ] a'), { id: 'a', offset: 0 }, ctx, toggledDoneKind);
-    expect(r1.tree[0].kind).toBe('done');
-    expect(r1.tree[0].completed).toBeTruthy();
-    const r2 = setKind(r1.tree, { id: 'a', offset: 0 }, ctx, toggledDoneKind);
-    expect(r2.tree[0]).toMatchObject({ kind: 'open', completed: null });
+    const [a] = outline('[ ] a');
+    const done = withKind(a, toggledDoneKind(a.kind), 'T1');
+    expect(done).toMatchObject({ kind: 'done', completed: 'T1' });
+    expect(withKind(done, toggledDoneKind(done.kind), 'T2')).toMatchObject({ kind: 'open', completed: null });
   });
 
   it('toggling done on a note does nothing', () => {
-    expect(setKind(outline('a'), { id: 'a', offset: 0 }, testCtx(), toggledDoneKind)).toBeNull();
+    const [a] = outline('a');
+    expect(withKind(a, toggledDoneKind(a.kind), 'T1')).toBe(a);
   });
 });
 

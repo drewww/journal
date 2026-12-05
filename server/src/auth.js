@@ -8,7 +8,6 @@
 //   POST /api/login {password}  → checks against PASSWORD_HASH (a PBKDF2 hash
 //                                 stored as a Worker secret), creates a session,
 //                                 sets a long-lived HttpOnly cookie.
-//   GET  /api/session           → { signedIn, created } and renews the cookie.
 //   POST /api/logout            → ends this device's session.
 //   POST /api/logout-all        → ends every session (the "revoke" test).
 //
@@ -39,7 +38,7 @@ function equal(a, b) {
   return diff === 0;
 }
 
-export async function verifyPassword(password, stored) {
+async function verifyPassword(password, stored) {
   const [scheme, iter, saltB64, hashB64] = (stored ?? '').split('$');
   if (scheme !== 'pbkdf2-sha256') return false;
   const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
@@ -130,13 +129,11 @@ export async function currentSession(request, env) {
   return { ...row, token };
 }
 
-export async function session(request, env) {
-  const s = await currentSession(request, env);
-  if (!s) return Response.json({ signedIn: false }, { status: 401, headers: { 'set-cookie': clearCookie(isSecure(request)) } });
-  // Rolling expiry: re-issue the cookie so an app in regular use never times out.
-  const headers = s.renew ? { 'set-cookie': sessionCookie(s.token, isSecure(request)) } : {};
-  return Response.json({ signedIn: true, created: s.created_at, lastSeen: s.last_seen }, { headers });
-}
+/**
+ * Rolling expiry: once a day, a signed-in request gets a fresh cookie, so an
+ * app in regular use is never signed out. Null when it's not due.
+ */
+export const renewedCookie = (request, s) => (s.renew ? sessionCookie(s.token, isSecure(request)) : null);
 
 export async function logout(request, env) {
   const token = readCookie(request);

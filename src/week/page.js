@@ -18,10 +18,9 @@ import { formatDayHeader, daysToShow } from './dates.js';
  * @param doc       the stored week (week/format.js)
  * @param today     today's date (PT), which decides the days shown
  * @param onChange  () after every edit (the saver debounces)
- * @param onSelect  (info) after every transaction (debug panel)
  * @param scrollInsets  () => { top, bottom }: px hidden at the window's edges
  */
-export function createWeekPage(root, { doc: week, today, onChange, onSelect, scrollInsets } = {}) {
+export function createWeekPage(root, { doc: week, today, onChange, scrollInsets } = {}) {
   root.replaceChildren();
   const ctx = getCtx();
   const days = [];
@@ -203,11 +202,9 @@ export function createWeekPage(root, { doc: week, today, onChange, onSelect, scr
       onChange: (view, tr) => {
         if (tr.docChanged && !tr.getMeta(MOVE)) lastMove = null; // any other edit: the move is history
         if (tr.docChanged && !tr.getMeta('remote')) onChange?.();
-        onSelect?.(info());
       },
       onFocus: (view) => {
         active = view;
-        onSelect?.(info());
       },
     });
     days.push(day);
@@ -225,11 +222,6 @@ export function createWeekPage(root, { doc: week, today, onChange, onSelect, scr
       if (day.saved.length) out.days[day.date] = day.saved;
     }
     return out;
-  }
-
-  function info() {
-    const day = days.find((d) => d.view === active);
-    return day ? { date: day.date, view: day.view } : null;
   }
 
   /** New task at the top of a day (reusing a blank one there), focused. */

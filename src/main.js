@@ -7,8 +7,8 @@
 //     a "dev" badge says so
 //   - tests: an in-memory store seeded via window.__JOURNAL_SEED__
 //
-// ?debug shows the debug panel; tests set window.__JOURNAL_TEST__. Both expose
-// window.journal (hooks for the console and the browser tests).
+// Tests set window.__JOURNAL_TEST__, and ?debug does the same by hand: both
+// expose window.journal (hooks for the browser tests and the console).
 
 import { mark, startupTimes, describeStartup } from './perf.js';
 import './ui/errors.js';
@@ -16,7 +16,7 @@ import './styles.css';
 import { createApp } from './app.js';
 import { createMemoryStore } from './storage/memory.js';
 import { createToolbar } from './ui/toolbar.js';
-import { sampleWeeks, perfWeeks } from './dev/sample.js';
+import { sampleWeeks } from './dev/sample.js';
 import { todayDate } from './week/dates.js';
 import { installTestHooks } from './dev/hooks.js';
 import { createShortcutsDialog } from './ui/shortcuts.js';
@@ -47,7 +47,6 @@ const els = {
 };
 
 let app = null;
-let debug = null;
 const scrollInsets = trackDock(document.querySelector('.dock'));
 
 const signin = useServer ? createSignIn() : null;
@@ -83,26 +82,11 @@ function boot(seed) {
     els,
     scrollInsets,
     pollMs: window.__JOURNAL_POLL_MS__, // tests shorten it
-    onSelect: (info) => debug?.showSelection(info),
-    onPage: (page) => debug?.showJSON(page.snapshot()),
   });
   return app.start();
 }
 
-if (debugMode) {
-  const { createDebugPanel } = await import('./ui/debug.js');
-  debug = createDebugPanel({
-    getJSON: () => app?.page?.snapshot(),
-    // Sample data only makes sense on the in-memory store.
-    onReset: useServer ? null : () => boot(sampleWeeks(todayDate())),
-    onPerf: useServer ? null : () => boot(perfWeeks(todayDate())),
-  });
-  document.body.append(debug.el);
-  $('debug-toggle').hidden = false;
-  $('debug-toggle').addEventListener('click', () => debug.toggle());
-  if (params.has('debug')) debug.toggle();
-  installTestHooks(() => app);
-}
+if (debugMode) installTestHooks(() => app);
 
 // The menu (☰) closes once an item is chosen, on a click outside, and on
 // Escape (handled here too: Safari doesn't always close popovers on Escape).

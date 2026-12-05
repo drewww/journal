@@ -12,4 +12,4 @@ export function randomId() {
 export const nowISO = () => new Date().toISOString();
 
 /** The default context passed to tree ops. Tests build their own. */
-export const liveCtx = (options) => ({ newId: randomId, now: nowISO, options });
+export const liveCtx = () => ({ newId: randomId, now: nowISO });

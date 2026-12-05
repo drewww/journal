@@ -59,7 +59,6 @@ test('the menu drops below the bar; no export on phones', async ({ page }) => {
   const barBottom = await page.evaluate(() => document.querySelector('.dock').getBoundingClientRect().bottom);
   expect((await menu.boundingBox()).y).toBeGreaterThanOrEqual(barBottom);
   await expect(menu.getByRole('menuitem', { name: /Export/ }).first()).toBeHidden();
-  await expect(menu.getByRole('menuitem', { name: 'Debug panel' })).toBeVisible(); // test mode
 });
 
 test('scrolling to the cursor stops below the bar', async ({ page }) => {

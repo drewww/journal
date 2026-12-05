@@ -450,41 +450,6 @@ li.bullet {
 .toolbar button:first-child { font-size: 24px; color: var(--accent); }
 .toolbar button:active { background: var(--faint); }
 
-/* --- debug panel -------------------------------------------------------- */
-
-.debug {
-  position: fixed;
-  top: 0; right: 0; bottom: 0;
-  z-index: 20;
-  width: min(420px, 100vw);
-  overflow: auto;
-  padding: 12px;
-  background: #fff;
-  border-left: 1px solid var(--faint);
-  box-shadow: -4px 0 16px rgba(0, 0, 0, .06);
-  font-size: 13px;
-}
-.debug[hidden] { display: none; }
-.debug-row { display: flex; gap: 6px; align-items: center; justify-content: space-between; margin-bottom: 8px; flex-wrap: wrap; }
-.debug fieldset { border: 1px solid var(--faint); border-radius: 6px; margin: 0 0 8px; }
-.debug label { display: block; margin: 4px 0; }
-.debug select { display: block; width: 100%; margin-top: 2px; }
-.error-banner {
-  position: fixed;
-  left: 8px; right: 8px; bottom: 8px;
-  z-index: 50;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: #b3261e;
-  color: #fff;
-  font: 12px/1.4 ui-monospace, monospace;
-}
-.debug pre {
-  font: 11px/1.4 ui-monospace, monospace;
-  background: #f6f5f2; border-radius: 6px; padding: 8px;
-  white-space: pre-wrap; word-break: break-all;
-}
-
 .has-toolbar .page { padding-top: 8px; } /* the bar above already clears the notch */
 
 /* --- check-off effect (editor/celebrate.js) ---------------------------------

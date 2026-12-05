@@ -1,12 +1,11 @@
 // Test helpers: deterministic ids/clock and a compact outline notation.
 
-export function testCtx(options = {}) {
+export function testCtx() {
   let n = 0;
   let t = 0;
   return {
     newId: () => `x${++n}`,
     now: () => new Date(Date.UTC(2026, 11, 2) + ++t * 1000).toISOString(),
-    options,
   };
 }
 

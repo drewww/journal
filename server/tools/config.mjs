@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 export const SERVER = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const ROOT = join(SERVER, '..');
 export const CONFIG_PATH = process.env.JOURNAL_CONFIG ? resolve(process.env.JOURNAL_CONFIG) : join(ROOT, 'journal.config.json');
-export const DEPLOY_CONFIG = join(SERVER, 'wrangler.deploy.json');
+const DEPLOY_CONFIG = join(SERVER, 'wrangler.deploy.json');
 export const DEFAULT_TIME_ZONE = 'America/Los_Angeles';
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
@@ -100,7 +100,7 @@ export function deployWranglerConfig(base, c) {
   return out;
 }
 
-export function writeDeployConfig(config = readConfig()) {
+function writeDeployConfig(config = readConfig()) {
   const base = parseJSONC(readFileSync(join(SERVER, 'wrangler.jsonc'), 'utf8'));
   const out = deployWranglerConfig(base, config);
   writeFileSync(DEPLOY_CONFIG, `${JSON.stringify(out, null, 2)}\n`);

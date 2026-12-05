@@ -8,10 +8,9 @@ import * as T from './tree.js';
 import { docToTree, treeToDoc, cursorInfo, replaceDocTr, selectCursor } from './convert.js';
 import { isBlockSelection, blockRoots } from './blockselect.js';
 import { liveCtx } from './ids.js';
-import { settings } from './settings.js';
 import { schema } from './schema.js';
 
-let ctxFactory = () => liveCtx(settings);
+let ctxFactory = liveCtx;
 export const getCtx = () => ctxFactory();
 /** Tests swap in deterministic ids and time. */
 export function setCtxFactory(fn) {
@@ -30,7 +29,7 @@ export function applyTreeResult(state, dispatch, res) {
 }
 
 /** Wrap a tree op that acts on the bullet under the cursor. */
-export const treeCommand = (op) => (state, dispatch) => {
+const treeCommand = (op) => (state, dispatch) => {
   const cur = cursorInfo(state);
   if (!cur) return false;
   return applyTreeResult(state, dispatch, op(docToTree(state.doc), cur, getCtx()));

@@ -1,10 +1,10 @@
-// Sample data for dev mode (until the server exists, M3) and the perf check.
+// Sample data for dev mode (npm run dev: the in-memory store).
 // Each returns { [weekId]: weekDoc }, ready to seed a memory store.
 
 import { randomId } from '../editor/ids.js';
 import { escapeText } from '../week/serialize.js';
 import { SCHEMA_VERSION } from '../week/format.js';
-import { addDays, weekIdOf, weekDates } from '../week/dates.js';
+import { addDays, weekIdOf } from '../week/dates.js';
 
 /** Indented outline → stored nodes. "[ ] " open, "[x] " done, else note. */
 function nodes(src, created) {
@@ -75,11 +75,4 @@ export function sampleWeeks(today) {
     [twoAgo]: nodes(BUSY, at(twoAgo)),
     [lastWeek]: nodes('[x] Something from last week\n  with a note', at(lastWeek)),
   });
-}
-
-/** ~370 bullets: every day of the current week, for the perf check (T13). */
-export function perfWeeks(today) {
-  const days = {};
-  for (const date of weekDates(weekIdOf(today))) days[date] = nodes(BUSY + BUSY.slice(0, 120), `${date}T16:00:00.000Z`);
-  return byWeek(days);
 }

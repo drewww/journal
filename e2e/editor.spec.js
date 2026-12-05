@@ -2,7 +2,7 @@
 // Run: npm run test:browser   (Chromium + WebKit)
 import { test, expect } from '@playwright/test';
 
-import { LONG, seed, cursor, outline, place, click } from './fixture.js';
+import { LONG, seed, cursor, outline, place, click, b } from './fixture.js';
 
 test.beforeEach(({ page }) => seed(page));
 
@@ -211,17 +211,20 @@ test.describe('T9/T10 whole-bullet clipboard', () => {
   });
 });
 
-test('T13 performance: 300-bullet week mounts quickly and typing stays fast', async ({ page, browserName }) => {
-  page.on('dialog', (d) => d.accept());
-  await page.evaluate(() => document.querySelector('#debug-toggle').click());
+test('T13 performance: 300-bullet week mounts quickly and typing stays fast', async ({ page }) => {
+  // Three busy days of 50 tasks, each with a note: 300 bullets.
+  const busy = (day) => Array.from({ length: 50 }, (_, i) =>
+    b(`[ ] Meeting ${i} on ${day}: follow up with the team about the plan`, [b(`notes for meeting ${i}`)]));
+  const week = { schemaVersion: 1, week: '2026-W49', days: {} };
+  for (const day of ['2026-12-02', '2026-12-01', '2026-11-30']) week.days[day] = busy(day);
   const mounted = page.waitForEvent('console', (m) => m.text().includes('mounted'));
-  await click(page.getByRole('button', { name: 'Load 300-bullet week' }), browserName);
+  await seed(page, { weeks: { '2026-W49': week } });
   const ms = parseFloat((await mounted).text().match(/in ([\d.]+) ms/)[1]);
   const count = await page.locator('li.bullet').count();
-  expect(count).toBeGreaterThan(250);
+  expect(count).toBe(300);
   expect(ms).toBeLessThan(500);
 
-  await page.evaluate(() => window.journal.place(3, 'Meeting 5', 5));
+  await page.evaluate(() => window.journal.place(1, 'Meeting 5', 5));
   const perKey = await page.evaluate(async () => {
     const view = window.journal.page.activeView();
     const t0 = performance.now();

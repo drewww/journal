@@ -10,22 +10,11 @@
 //
 // Each op takes (tree, cursor, ctx) and returns { tree, cursor } or null when
 // it doesn't apply. `cursor` is { id, offset } — a bullet and a text offset.
-// `ctx` is { now, newId, options } so tests can control time and ids.
+// `ctx` is { now, newId } so tests can control time and ids.
 
 export const defaultKind = (depth) => (depth === 0 ? 'open' : 'note');
 
-export const DEFAULT_OPTIONS = {
-  // Enter at the end of a bullet that has children:
-  //   'firstChild' → new bullet becomes its first child (outliner convention)
-  //   'sibling'    → new bullet goes after the whole subtree
-  enterOnParent: 'firstChild',
-  // Shift-Tab:
-  //   'siblingsBecomeChildren' → following siblings move under the outdented bullet
-  //   'logical'                → following siblings stay where they are
-  outdentMode: 'siblingsBecomeChildren',
-};
-
-export function newBullet(ctx, depth, text = '') {
+function newBullet(ctx, depth, text = '') {
   return {
     id: ctx.newId(),
     kind: defaultKind(depth),
@@ -38,7 +27,6 @@ export function newBullet(ctx, depth, text = '') {
 
 const clone = (tree) => structuredClone(tree);
 const isBlank = (b) => b.text === '' && b.children.length === 0;
-const opt = (ctx, key) => ctx.options?.[key] ?? DEFAULT_OPTIONS[key];
 
 /** Find a bullet: { node, list, index, parent, depth } or null. */
 export function locate(tree, id) {
@@ -88,8 +76,10 @@ export function splitBullet(tree, cursor, ctx) {
   const after = b.text.slice(cursor.offset);
   b.text = b.text.slice(0, cursor.offset);
 
+  // A bullet with children: the new one becomes its first child (the outliner
+  // convention); otherwise it's the next sibling.
   let created;
-  if (b.children.length > 0 && opt(ctx, 'enterOnParent') === 'firstChild') {
+  if (b.children.length > 0) {
     created = newBullet(ctx, loc.depth + 1, after);
     b.children.unshift(created);
   } else {
@@ -182,13 +172,11 @@ export function outdent(tree, cursor, ctx) {
   const wasBlank = isBlank(b);
   const parentLoc = locate(tree, loc.parent.id);
 
+  // Following siblings become the outdented bullet's children (so nothing
+  // jumps above it).
   const following = loc.list.splice(loc.index + 1);
   loc.list.splice(loc.index, 1);
-  if (opt(ctx, 'outdentMode') === 'siblingsBecomeChildren') {
-    b.children.push(...following);
-  } else {
-    loc.list.push(...following);
-  }
+  b.children.push(...following);
   parentLoc.list.splice(parentLoc.index + 1, 0, b);
   if (wasBlank) b.kind = defaultKind(parentLoc.depth);
   return { tree, cursor };
@@ -245,16 +233,6 @@ export const toggledDoneKind = (kind) => (kind === 'open' ? 'done' : kind === 'd
 export function withKind(bullet, kind, now) {
   if (kind === bullet.kind) return bullet;
   return { ...bullet, kind, completed: kind === 'done' ? now : null };
-}
-
-export function setKind(tree, cursor, ctx, toggle) {
-  tree = clone(tree);
-  const loc = locate(tree, cursor.id);
-  if (!loc) return null;
-  const next = withKind(loc.node, toggle(loc.node.kind), ctx.now());
-  if (next === loc.node) return null;
-  loc.list[loc.index] = next;
-  return { tree, cursor };
 }
 
 // ---------------------------------------------------------------------------

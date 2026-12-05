@@ -41,7 +41,7 @@ export async function startServer({ port, build = false, vars = {} }) {
   const url = `http://localhost:${port}`;
   for (let i = 0; i < 150; i++) {
     try {
-      const res = await fetch(`${url}/api/session`);
+      const res = await fetch(`${url}/api/weeks`); // 401 = up
       if (res.status === 401) break;
     } catch { /* not up yet */ }
     if (child.exitCode !== null) throw new Error(`wrangler dev exited:\n${output}`);

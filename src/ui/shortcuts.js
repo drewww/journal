@@ -2,7 +2,7 @@
 // documentation; keep it in step with editor/editor.js (buildKeymap) and
 // app.js (week/day navigation). "Mod" is ⌘ on a Mac and Ctrl elsewhere.
 
-export const SHORTCUTS = [
+const SHORTCUTS = [
   ['Writing', [
     ['Enter', 'New bullet (splits the bullet at the cursor)'],
     ['Tab', 'Indent'],

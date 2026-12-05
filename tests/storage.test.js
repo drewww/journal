@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { storageContract, sampleWeek } from './storage-contract.js';
 import { createMemoryStore } from '../src/storage/memory.js';
-import { exportAll, importAll, weeksToMarkdown } from '../src/export/export.js';
+import { exportAll, weeksToMarkdown } from '../src/export/export.js';
 import { validateWeek } from '../src/week/format.js';
 
 storageContract('memory', () => createMemoryStore());
@@ -37,7 +37,7 @@ describe('validateWeek', () => {
   });
 });
 
-describe('export / import', () => {
+describe('export', () => {
   async function filledStore() {
     const s = createMemoryStore();
     await s.putWeek('2026-W48', { schemaVersion: 1, week: '2026-W48', days: { '2026-11-25': [] } }, 0);
@@ -46,36 +46,13 @@ describe('export / import', () => {
     return s;
   }
 
-  it('round-trips: export → import into an empty store → identical weeks', async () => {
+  it('exports every saved week, newest first, with its version', async () => {
     const original = await filledStore();
     const { json } = await exportAll(original, 'NOW');
-    const copy = createMemoryStore();
-    expect(await importAll(copy, json)).toBe(2);
-    for (const id of ['2026-W48', '2026-W49']) {
-      expect((await copy.getWeek(id)).doc).toEqual((await original.getWeek(id)).doc);
-    }
-    expect(JSON.parse(json)).toMatchObject({ format: 'journal-export', exportVersion: 1, exportedAt: 'NOW' });
-  });
-
-  it('refuses to import over existing weeks, and refuses invalid files up front', async () => {
-    const s = await filledStore();
-    const { json } = await exportAll(s);
-    await expect(importAll(s, json)).rejects.toThrow('already exists');
-
-    const empty = createMemoryStore();
-    const broken = JSON.parse(json);
-    broken.weeks.find((w) => w.id === '2026-W49').doc.days['2026-12-02'][0].kind = 'nope';
-    await expect(importAll(empty, broken)).rejects.toThrow('Invalid week');
-    expect(await empty.listWeeks()).toEqual([]); // nothing half-imported
-    await expect(importAll(empty, '{"hello":1}')).rejects.toThrow('Not a journal export');
-  });
-
-  it('writes nothing if any target week already exists', async () => {
-    const { json } = await exportAll(await filledStore());
-    const partial = createMemoryStore();
-    await partial.putWeek('2026-W48', { schemaVersion: 1, week: '2026-W48', days: {} }, 0); // the *second* week in the file
-    await expect(importAll(partial, json)).rejects.toThrow('2026-W48 already exists');
-    expect((await partial.getWeek('2026-W49')).version).toBe(0);
+    const data = JSON.parse(json);
+    expect(data).toMatchObject({ format: 'journal-export', exportVersion: 1, exportedAt: 'NOW' });
+    expect(data.weeks.map((w) => [w.id, w.version])).toEqual([['2026-W49', 2], ['2026-W48', 1]]);
+    for (const { id, doc } of data.weeks) expect(doc).toEqual((await original.getWeek(id)).doc);
   });
 
   it('renders readable markdown, newest first, skipping empty days', () => {

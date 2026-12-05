@@ -18,7 +18,7 @@ async function device(browser, { signIn = true, pollMs } = {}) {
   const context = await browser.newContext({ viewport: { width: 1000, height: 800 } });
   const page = await context.newPage();
   await page.clock.setFixedTime(new Date(NOW));
-  // Test hooks (window.journal) without opening the debug panel over the page.
+  // Test hooks (window.journal).
   await page.addInitScript((ms) => {
     window.__JOURNAL_TEST__ = true;
     if (ms) window.__JOURNAL_POLL_MS__ = ms;
@@ -143,7 +143,7 @@ test('app killed before saving: the draft is restored and saved on reopening', a
   expect(await outline(other.page)).toEqual(['[ ] written on the subway']);
 });
 
-test('a draft whose week changed elsewhere becomes a conflict, and "Keep mine" logs theirs', async ({ browser }) => {
+test('a draft whose week changed elsewhere becomes a conflict, and "Keep mine" saves it', async ({ browser }) => {
   const a = await device(browser);
   const online = await offline(a.context);
   await typeInDay(a.page, 0, 'offline on the phone');
@@ -160,8 +160,8 @@ test('a draft whose week changed elsewhere becomes a conflict, and "Keep mine" l
   await expect(again.locator('#conflict')).toBeVisible({ timeout: 5000 });
   await again.getByRole('button', { name: 'Keep mine' }).click();
   await saved(again);
-  const log = await again.evaluate(() => window.journal.app.drafts.conflicts());
-  expect(log.at(-1).doc.days['2026-12-02'][0].text).toBe('meanwhile on the laptop');
+  const c = await device(browser);
+  expect(await outline(c.page)).toEqual(['[ ] offline on the phone']); // theirs was overwritten
 });
 
 test('coming back to the app picks up changes from another device', async ({ browser }) => {
