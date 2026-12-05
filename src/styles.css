@@ -1,10 +1,14 @@
 :root {
-  --ink: #222;
-  --muted: #8a8780;
-  --faint: #d9d5cc;
-  --paper: #fbfaf7;
-  --accent: #3b6fd8;
-  --select: rgba(59, 111, 216, 0.14);
+  /* The icon's greens (tools/icon.mjs), with neutrals tinted to match. */
+  --green: #11986b;       /* the icon's check */
+  --green-deep: #067352;  /* text and buttons: readable on paper, white on it too */
+  --green-bright: #1fb07c;
+  --ink: #1c2622;
+  --muted: #7d8a83;
+  --faint: #d6e0da;
+  --paper: #f8faf8;
+  --accent: var(--green-deep);
+  --select: rgba(17, 152, 107, 0.16);
   --indent: 24px;
   --marker-gap: 4px;
   --line: 1.5;
@@ -165,7 +169,7 @@ html, body {
   background: var(--faint);
   vertical-align: 1px;
 }
-.status[data-status="saved"]::before { background: #6aa86f; }
+.status[data-status="saved"]::before { background: var(--green-bright); }
 .status[data-status="saving"]::before,
 .status[data-status="dirty"]::before { background: #d9a441; }
 .status[data-status="error"],
@@ -396,15 +400,15 @@ li.bullet {
   border-radius: 3px;
 }
 .bullet[data-kind="done"] > .marker::before {
-  background: var(--muted);
-  border-color: var(--muted);
+  background: var(--green);
+  border-color: var(--green);
 }
 .bullet[data-kind="done"] > .marker::after {
   content: "";
   position: absolute;
   width: 4px; height: 8px;
   margin-top: -2px;
-  border: solid var(--paper);
+  border: solid #fff;
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
