@@ -11,8 +11,24 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { CONFIG_PATH, SERVER, isTimeZone, validateConfig } from '../server/tools/config.mjs';
 
-const rl = createInterface({ input: process.stdin, output: process.stdout });
-const ask = async (q, def) => (await rl.question(def ? `${q} [${def}]: ` : `${q}: `)).trim() || def || '';
+// Typed answers at a prompt, or (for scripts) one answer per line piped in.
+const piped = !process.stdin.isTTY;
+const lines = piped ? (await new Promise((resolve) => {
+  let text = '';
+  process.stdin.on('data', (d) => { text += d; }).on('end', () => resolve(text.split('\n')));
+})) : null;
+const rl = piped ? null : createInterface({ input: process.stdin, output: process.stdout });
+async function ask(q, def) {
+  const prompt = def ? `${q} [${def}]: ` : `${q}: `;
+  let answer;
+  if (piped) {
+    answer = lines.shift() ?? '';
+    console.log(`${prompt}${answer}`);
+  } else {
+    answer = await rl.question(prompt);
+  }
+  return answer.trim() || def || '';
+}
 const previous = existsSync(CONFIG_PATH) ? JSON.parse(readFileSync(CONFIG_PATH, 'utf8')) : {};
 let accountId = previous.accountId ?? process.env.CLOUDFLARE_ACCOUNT_ID ?? null;
 
@@ -20,7 +36,8 @@ function wranglerRaw(args, { capture = true } = {}) {
   return spawnSync('npx', ['wrangler', ...args], {
     cwd: SERVER,
     encoding: 'utf8',
-    stdio: ['inherit', capture ? 'pipe' : 'inherit', capture ? 'pipe' : 'inherit'],
+    // Only an interactive step (login) gets the terminal's input.
+    stdio: [capture ? 'ignore' : 'inherit', capture ? 'pipe' : 'inherit', capture ? 'pipe' : 'inherit'],
     env: { ...process.env, WRANGLER_SEND_METRICS: 'false', ...(accountId ? { CLOUDFLARE_ACCOUNT_ID: accountId } : {}) },
   });
 }
@@ -76,7 +93,7 @@ if (databaseId) {
   }
   databaseId = findDatabase().db?.uuid;
 }
-rl.close();
+rl?.close();
 
 const config = { workerName, databaseName, databaseId, domain, timeZone, ...(accountId ? { accountId } : {}) };
 const problems = validateConfig(config);
