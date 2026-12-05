@@ -1,6 +1,7 @@
 // Export everything (and import it back): the v1 safety net.
 //
 //   exportAll(store) → { json, markdown }
+//   exportJSON(weeks, exportedAt), weeksToMarkdown(docs): the two formats on their own
 //     json:     { format: 'journal-export', exportVersion: 1, exportedAt, weeks: [{ id, version, doc }] }
 //     markdown: every week, newest first, readable on its own
 //   importAll(store, json) → number of weeks written (into weeks not yet saved)
@@ -18,8 +19,12 @@ export async function exportAll(store, now = new Date().toISOString()) {
     const { doc, version } = await store.getWeek(id);
     if (doc) weeks.push({ id, version, doc });
   }
-  const json = JSON.stringify({ format: EXPORT_FORMAT, exportVersion: 1, exportedAt: now, weeks }, null, 2);
-  return { json, markdown: weeksToMarkdown(weeks.map((w) => w.doc)) };
+  return { json: exportJSON(weeks, now), markdown: weeksToMarkdown(weeks.map((w) => w.doc)) };
+}
+
+/** The export file for [{ id, version, doc }], newest week first (also written by the nightly backup). */
+export function exportJSON(weeks, exportedAt) {
+  return JSON.stringify({ format: EXPORT_FORMAT, exportVersion: 1, exportedAt, weeks }, null, 2);
 }
 
 export async function importAll(store, json) {

@@ -24,6 +24,7 @@ import { createHttpStore, getSession, signOut } from './storage/http.js';
 import { createSignIn } from './ui/signin.js';
 import { createDrafts, createMemoryDrafts } from './sync/drafts.js';
 import { watchForUpdates } from './ui/update.js';
+import { setUpBackupMenu } from './ui/backup.js';
 
 const params = new URLSearchParams(location.search);
 const debugMode = params.has('debug') || !!window.__JOURNAL_TEST__;
@@ -115,6 +116,7 @@ if (useServer) {
   const session = await getSession().catch(() => 'offline');
   if (!session) await signin.show();
   $('account').hidden = false;
+  setUpBackupMenu({ button: $('backup-now'), line: $('backup-status'), menu, notify: (m, ms) => app?.notify(m, ms) });
   $('sign-out').addEventListener('click', async () => {
     await app?.saver?.flush();
     await signOut();

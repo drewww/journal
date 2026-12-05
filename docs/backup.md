@@ -1,0 +1,77 @@
+# Backups
+
+Two layers:
+
+1. **D1 Time Travel (automatic, on Cloudflare).** Rewinds the whole database
+   to any minute in the last 7 days (30 on a paid plan). Use it for "I deleted
+   something" or "a bug mangled a week". It's always on; there's nothing to set up.
+2. **A nightly copy in a private GitHub repo (off Cloudflare).** Every night
+   at about 2 am Pacific (3 am in summer), the Worker commits the whole journal
+   to the repo, but only if something changed:
+   - `journal-export.json`: everything, in the Export format. This is what you restore from.
+   - `weeks/2026-W49.md` etc.: each week as Markdown, readable on GitHub.
+
+   Files are only ever added or updated, never deleted, and git keeps every
+   earlier version. The app's ☰ menu shows when the last backup ran, flags a
+   failure in red, and has **Back up to GitHub now**.
+
+Code: `server/src/backup.js` (cron trigger in `server/wrangler.jsonc`).
+
+## Setting up the GitHub backup (once, about 5 minutes)
+
+**1. Deploy** the version with backups (it adds the cron trigger and a small table):
+
+    npm run deploy
+
+**2. Make the repo.** Go to <https://github.com/new>.
+   - Repository name: `journal-backup` (any name works)
+   - **Private**
+   - Ticking "Add a README" is optional; the backup copes with an empty repo.
+   - Create repository.
+
+**3. Make a token that can only write to that repo.** Go to
+<https://github.com/settings/personal-access-tokens/new> (Settings → Developer
+settings → Personal access tokens → Fine-grained tokens → Generate new token).
+   - Token name: `journal backup`
+   - Expiration: the longest offered. GitHub emails you before it expires,
+     and the menu will show "Backup failed … token wrong or expired" if it does.
+   - Repository access: **Only select repositories** → `journal-backup`
+   - Permissions → Repository permissions → **Contents: Read and write**
+     (Metadata: Read-only gets added automatically). Nothing else.
+   - Generate token, and copy it.
+
+**4. Give both settings to the Worker**, in your own Terminal (they're stored as
+encrypted Worker secrets, never in the code):
+
+    cd ~/Documents/notepad
+    npm --prefix server run backup:token     # paste the token
+    npm --prefix server run backup:repo      # type: your-github-username/journal-backup
+
+**5. Check it.** In the app: ☰ → **Back up to GitHub now**. It should say
+"Backed up (N files updated)", and the repo should have the files. From then
+on it runs nightly.
+
+**Renewing the token:** make a new one the same way, then run `backup:token` again.
+
+## Restoring
+
+**A recent mistake (last 7 days):** use Time Travel. In Terminal:
+
+    cd ~/Documents/notepad/server
+    npx wrangler d1 time-travel info journal --timestamp=2026-12-05T09:00:00-08:00   # check the point
+    npx wrangler d1 time-travel restore journal --timestamp=2026-12-05T09:00:00-08:00
+
+This rewinds everything, including edits made after that time.
+
+**From the GitHub backup:** download `journal-export.json` from the repo (or
+any earlier version of it from the file's History), then:
+
+    cd ~/Documents/notepad
+    npm --prefix server run restore -- ~/Downloads/journal-export.json --remote
+
+This adds only the weeks the database doesn't have. To overwrite weeks that
+are there too:
+
+    npm --prefix server run restore -- ~/Downloads/journal-export.json --remote --replace
+
+Weeks not in the file are left alone. Reload the app on each device afterwards.

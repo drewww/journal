@@ -3,10 +3,14 @@
 //
 //   POST /api/login, GET /api/session, POST /api/logout, POST /api/logout-all
 //   GET /api/weeks, GET|PUT /api/weeks/:id        (signed-in only)
+//   GET /api/backup (status), POST /api/backup (back up now)   (signed-in only)
+//
+// Plus the nightly backup to GitHub (cron trigger in wrangler.jsonc; backup.js).
 //   POST /api/test/reset                          (only if ALLOW_TEST_RESET=1, for tests)
 
 import { login, session, logout, logoutAll, currentSession } from './auth.js';
 import { listWeeks, getWeek, putWeek } from './weeks.js';
+import { runBackup, backupStatus } from './backup.js';
 
 const json = (body, status = 200) => Response.json(body, { status });
 
@@ -34,8 +38,11 @@ export default {
       if (week && request.method === 'GET') return await getWeek(env, decodeURIComponent(week[1]));
       if (week && request.method === 'PUT') return await putWeek(env, decodeURIComponent(week[1]), request);
 
+      if (route === 'GET /api/backup') return json(await backupStatus(env));
+      if (route === 'POST /api/backup') return json(await runBackup(env));
+
       if (route === 'POST /api/test/reset' && env.ALLOW_TEST_RESET === '1') {
-        await env.DB.batch([env.DB.prepare('DELETE FROM weeks'), env.DB.prepare('DELETE FROM login_failures')]);
+        await env.DB.batch(['weeks', 'login_failures', 'backup_status'].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
         return json({ ok: true });
       }
       return json({ error: 'not found' }, 404);
@@ -43,6 +50,10 @@ export default {
       console.error(route, err);
       return json({ error: 'server error' }, 500);
     }
+  },
+
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(runBackup(env));
   },
 };
 

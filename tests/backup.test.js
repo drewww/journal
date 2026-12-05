@@ -1,0 +1,142 @@
+import { describe, it, expect } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { backupFiles, pushToGitHub, blobSha, runBackup, GitHubError } from '../server/src/backup.js';
+import { createFakeGitHub } from './fake-github.js';
+import { EXPORT_FORMAT, importAll } from '../src/export/export.js';
+import { createMemoryStore } from '../src/storage/memory.js';
+
+const T = '2026-12-01T00:00:00.000Z';
+const node = (id, text, kind = 'open', children = []) =>
+  ({ id, kind, text, created: T, updated: T, completed: kind === 'done' ? T : null, children });
+const week = (id, days) => ({ schemaVersion: 1, week: id, days });
+const row = (doc, version = 1, updated_at = T) => ({ id: doc.week, doc: JSON.stringify(doc), version, updated_at });
+
+const W48 = week('2026-W48', { '2026-11-25': [node('a', 'last week', 'done')] });
+const W49 = week('2026-W49', { '2026-12-02': [node('b', 'café &amp; &lt;tea&gt;', 'open', [node('c', 'a note', 'note')])] });
+
+describe('backup files', () => {
+  it('a README, the export file, and one Markdown file per week', () => {
+    const files = backupFiles([row(W48), row(W49, 3, '2026-12-02T09:00:00.000Z')]);
+    expect(files.map((f) => f.path)).toEqual(['README.md', 'journal-export.json', 'weeks/2026-W49.md', 'weeks/2026-W48.md']);
+    const md = files.find((f) => f.path === 'weeks/2026-W49.md').content;
+    expect(md).toContain('- [ ] café & <tea>\n  - a note');
+    const json = JSON.parse(files[1].content);
+    expect(json).toMatchObject({ format: EXPORT_FORMAT, exportVersion: 1, exportedAt: '2026-12-02T09:00:00.000Z' });
+    expect(json.weeks.map((w) => [w.id, w.version])).toEqual([['2026-W49', 3], ['2026-W48', 1]]);
+    expect(json.weeks[0].doc).toEqual(W49);
+  });
+
+  it('the same data always gives the same files (so a quiet night makes no commit)', () => {
+    expect(backupFiles([row(W49), row(W48)])).toEqual(backupFiles([row(W48), row(W49)]));
+  });
+
+  it('the export file restores the whole journal', async () => {
+    const store = createMemoryStore();
+    const json = backupFiles([row(W48), row(W49)])[1].content;
+    expect(await importAll(store, json)).toBe(2);
+    expect((await store.getWeek('2026-W49')).doc).toEqual(W49);
+  });
+
+  it('blob ids match git’s own', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'blob-'));
+    const content = 'café & <tea>\n';
+    writeFileSync(join(dir, 'f'), content);
+    expect(await blobSha(content)).toBe(execFileSync('git', ['hash-object', join(dir, 'f')]).toString().trim());
+  });
+});
+
+describe('pushing to GitHub', () => {
+  const push = (gh, files, extra = {}) =>
+    pushToGitHub({ files, repo: 'me/journal-backup', token: 'test-token', message: 'Backup', fetch: gh.fetch, ...extra });
+
+  it('commits everything once, then nothing until something changes, then only what changed', async () => {
+    const gh = createFakeGitHub();
+    const first = await push(gh, backupFiles([row(W48), row(W49)]));
+    expect(first.changed).toEqual(['README.md', 'journal-export.json', 'weeks/2026-W49.md', 'weeks/2026-W48.md']);
+    expect((await gh.files())['weeks/2026-W49.md']).toContain('café & <tea>');
+
+    expect(await push(gh, backupFiles([row(W48), row(W49)]))).toEqual({ commit: null, changed: [] });
+    expect((await gh.log())).toHaveLength(2); // GitHub's initial commit + ours
+
+    const edited = structuredClone(W49);
+    edited.days['2026-12-02'][0].text = 'tea';
+    const third = await push(gh, backupFiles([row(W48), row(edited, 2, '2026-12-03T00:00:00.000Z')]));
+    expect(third.changed).toEqual(['journal-export.json', 'weeks/2026-W49.md']);
+    expect((await gh.log())).toHaveLength(3);
+  });
+
+  it('never deletes: a week missing from the database stays in the backup', async () => {
+    const gh = createFakeGitHub();
+    await push(gh, backupFiles([row(W48), row(W49)]));
+    await push(gh, backupFiles([row(W49)]));
+    expect((await gh.files())['weeks/2026-W48.md']).toContain('last week');
+  });
+
+  it('starts an empty repo', async () => {
+    const gh = createFakeGitHub({ empty: true });
+    const res = await push(gh, backupFiles([row(W49)]));
+    expect(res.commit).toBeTruthy();
+    expect(Object.keys((await gh.files())).sort()).toEqual(['README.md', 'journal-export.json', 'weeks/2026-W49.md']);
+  });
+
+  it('reports GitHub errors with a hint', async () => {
+    const gh = createFakeGitHub();
+    await expect(push(gh, [], { token: 'wrong' })).rejects.toThrow(/GitHub 401: Bad credentials \(token wrong or expired\)/);
+    await expect(push(gh, [], { repo: 'me/other' })).rejects.toThrow(/GitHub 404.*check BACKUP_REPO/);
+    await expect(push(gh, [], { repo: 'me/other' })).rejects.toBeInstanceOf(GitHubError);
+  });
+
+  it('never overwrites a branch that moved meanwhile', async () => {
+    const gh = createFakeGitHub();
+    const racing = { ...gh, fetch: async (url, init = {}) => {
+      if (init.method === 'PATCH') await gh.commitFiles({ 'other.txt': 'x' }, 'someone else');
+      return gh.fetch(url, init);
+    } };
+    await expect(push(racing, backupFiles([row(W49)]))).rejects.toThrow(/422/);
+    expect((await gh.files())['other.txt']).toBe('x');
+  });
+});
+
+/** Just enough D1 for runBackup: the weeks query and the status upsert. */
+function fakeDB(rows) {
+  const db = { status: null };
+  db.prepare = (sql) => ({
+    bind: (...args) => ({ run: async () => { db.status = { sql, args }; } }),
+    all: async () => ({ results: rows }),
+  });
+  return db;
+}
+
+describe('runBackup', () => {
+  const env = (gh, extra = {}) => ({ DB: fakeDB([row(W49)]), GITHUB_TOKEN: 'test-token', BACKUP_REPO: 'me/journal-backup', ...extra });
+  const now = () => new Date('2026-12-05T10:00:00Z');
+
+  it('backs up and records success', async () => {
+    const gh = createFakeGitHub();
+    const e = env(gh);
+    const res = await runBackup(e, { fetch: gh.fetch, now });
+    expect(res).toMatchObject({ ok: true, configured: true, detail: '3 files updated', at: '2026-12-05T10:00:00.000Z' });
+    expect((await gh.log())[0]).toBe('Backup 2026-12-05: 1 weeks');
+    expect(e.DB.status.args).toEqual(['2026-12-05T10:00:00.000Z', 1, '3 files updated']);
+    expect((await runBackup(e, { fetch: gh.fetch, now })).detail).toBe('No changes');
+  });
+
+  it('records a failure instead of throwing', async () => {
+    const gh = createFakeGitHub();
+    const e = env(gh, { GITHUB_TOKEN: 'expired' });
+    const res = await runBackup(e, { fetch: gh.fetch, now });
+    expect(res).toMatchObject({ ok: false, configured: true });
+    expect(e.DB.status.args[1]).toBe(0);
+    expect(e.DB.status.args[2]).toMatch(/Bad credentials/);
+  });
+
+  it('does nothing but say so when not set up', async () => {
+    const gh = createFakeGitHub();
+    const res = await runBackup(env(gh, { GITHUB_TOKEN: undefined }), { fetch: gh.fetch, now });
+    expect(res).toMatchObject({ ok: false, configured: false });
+    expect(gh.calls).toEqual([]);
+  });
+});

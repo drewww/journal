@@ -287,12 +287,12 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
   // "Bring to today" (⌘⇧. or the toolbar)
 
   let noticeTimer = null;
-  function notify(message) {
+  function notify(message, ms = 2500) {
     if (!els.notice) return;
     els.notice.textContent = message;
     els.notice.hidden = false;
     clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => { els.notice.hidden = true; }, 2500);
+    noticeTimer = setTimeout(() => { els.notice.hidden = true; }, ms);
   }
 
   let moving = false;
@@ -474,6 +474,7 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
     refresh,
     drafts,
     bringToToday,
+    notify,
     /** "+": a new task at the top of today, switching to this week if needed. */
     async addToToday() {
       if (!isCurrent()) await navigate(currentWeek());

@@ -13,7 +13,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const serverDir = join(root, 'server');
 const wrangler = join(serverDir, 'node_modules/.bin/wrangler');
 
-export async function startServer({ port, build = false }) {
+/**
+ * @param vars  extra Worker vars (e.g. the backup settings, pointed at a fake GitHub)
+ */
+export async function startServer({ port, build = false, vars = {} }) {
   const dist = join(root, 'dist');
   if (build) execFileSync('npx', ['vite', 'build'], { cwd: root, stdio: 'ignore' });
   if (!existsSync(join(dist, 'index.html'))) {
@@ -28,6 +31,8 @@ export async function startServer({ port, build = false }) {
   const child = spawn(wrangler, [
     'dev', '--port', String(port), '--persist-to', persist, '--log-level', 'warn',
     '--var', `PASSWORD_HASH:${hash}`, '--var', 'ALLOW_TEST_RESET:1',
+    ...Object.entries(vars).flatMap(([k, v]) => ['--var', `${k}:${v}`]),
+    '--test-scheduled', // GET /__scheduled runs the cron handler
   ], { cwd: serverDir, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';
   child.stdout.on('data', (d) => { output += d; });

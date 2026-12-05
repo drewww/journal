@@ -66,12 +66,15 @@ describe('server specifics', () => {
     expect(res.headers.get('content-type')).toMatch('text/html');
   });
 
-  // Runs last: it locks out this IP's sign-ins for the rest of the run.
+  // Locks out this IP's sign-ins; a session from before the lockout clears it
+  // afterwards (the test reset) so other test files can still sign in.
   it('wrong passwords are refused, then rate-limited (5 per 15 min per IP)', async () => {
+    const before = await signedInFetch(url);
     const tryLogin = (password) => fetch(`${url}/api/login`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password }),
     });
     for (let i = 0; i < 5; i++) expect((await tryLogin('wrong')).status).toBe(401);
     expect((await tryLogin(TEST_PASSWORD)).status).toBe(429); // even the right one, while locked
+    await reset(before);
   });
 });

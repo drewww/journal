@@ -113,3 +113,7 @@ This applies any new migrations, then deploys. Sessions and data are kept.
   in Cloudflare DNS. Add it there. Changes take effect within minutes.
 - **Undo everything:** set Hover's nameservers back to `ns1.hover.com` and
   `ns2.hover.com`.
+
+## Backups
+
+See [backup.md](backup.md): a nightly copy in a private GitHub repo (one-time setup), plus how to restore.

@@ -7,7 +7,10 @@
     "migrate:local": "WRANGLER_SEND_METRICS=false wrangler d1 migrations apply journal --local",
     "migrate:remote": "WRANGLER_SEND_METRICS=false wrangler d1 migrations apply journal --remote",
     "deploy": "WRANGLER_SEND_METRICS=false wrangler d1 migrations apply journal --remote && WRANGLER_SEND_METRICS=false wrangler deploy",
-    "set-password": "node tools/set-password.mjs"
+    "set-password": "node tools/set-password.mjs",
+    "restore": "node tools/restore.mjs",
+    "backup:token": "WRANGLER_SEND_METRICS=false wrangler secret put GITHUB_TOKEN",
+    "backup:repo": "WRANGLER_SEND_METRICS=false wrangler secret put BACKUP_REPO"
   },
   "devDependencies": {
     "wrangler": "^4.171.0"

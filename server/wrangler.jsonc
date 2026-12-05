@@ -23,5 +23,8 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Nightly backup to GitHub (server/src/backup.js, docs/backup.md):
+  // 10:00 UTC = 2 am Pacific in winter, 3 am in summer.
+  "triggers": { "crons": ["0 10 * * *"] },
   "observability": { "enabled": true }
 }

@@ -17,7 +17,7 @@ Order of work from the prototype to a small v1 you use every day. Decisions refe
 - Installable on iPhone home screen with a touch toolbar.
 - "Export everything" button (JSON + markdown). This is the v1 safety net, since scheduled snapshots aren't v1.
 
-**Not in v1 (backlog, roughly in order of likely want):** scheduled backups/snapshots, search, collapse/expand, bold/italic/links, offline editing, per-node merge (C3), custom domain, Pi/self-host adapter.
+**Not in v1 (backlog, roughly in order of likely want):** ~~scheduled backups~~ (done: nightly to GitHub, docs/backup.md), search, collapse/expand, bold/italic/links, offline editing, per-node merge (C3), custom domain, Pi/self-host adapter.
 
 
 ## Milestones at a glance

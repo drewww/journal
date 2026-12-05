@@ -293,3 +293,17 @@ test('a newly deployed version shows "Update", which saves and then reloads', as
   await page.waitForFunction(() => window.journal?.page && document.readyState === 'complete');
   expect(await outline(page)).toEqual(['[ ] typed just before updating']);
 });
+
+test('the menu shows the backup status, and "Back up now" backs up', async ({ browser }) => {
+  const { page } = await device(browser);
+  await typeToday(page, 'worth keeping');
+  await saved(page);
+  await page.locator('#menu-toggle').click();
+  await expect(page.locator('#backup-status')).toHaveText('Not backed up yet');
+  await page.getByRole('menuitem', { name: 'Back up to GitHub now' }).click();
+  await expect(page.locator('#menu')).toBeHidden();
+  await expect(page.locator('#notice')).toHaveText(/^Backed up \((\d+ files? updated)\)$/);
+  await page.locator('#menu-toggle').click();
+  await expect(page.locator('#backup-status')).toHaveText('Backed up just now');
+  await expect(page.locator('#backup-status')).not.toHaveClass(/warn/);
+});
