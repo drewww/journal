@@ -39,7 +39,7 @@ const THIS_WEEK = {
       ]),
       b('[x] Review the onboarding design proposal'),
       b('[ ] Book flights for the offsite'),
-      b('Meet with Cinthia', [
+      b('Meet with Ella', [
         b('Share feedback from finance about forecasting updates'),
         b('brainstorm potential projects'),
       ]),
