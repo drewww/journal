@@ -1,7 +1,8 @@
 // One day's editor: a ProseMirror view with our schema, keys and plugins.
 //
 // `nav` is supplied by the week page and handles anything that crosses
-// between day editors (arrow keys at the edges, goal column tracking).
+// between day editors (arrow keys at the edges, goal column tracking, moving
+// a bullet past the edge of its day).
 
 import { celebrate } from './celebrate.js';
 import { EditorState, Selection, TextSelection } from 'prosemirror-state';
@@ -65,8 +66,9 @@ export function buildKeymap(nav) {
 
     Tab: C.indent,
     'Shift-Tab': C.outdent,
-    'Mod-Shift-ArrowUp': C.moveUp,
-    'Mod-Shift-ArrowDown': C.moveDown,
+    // At the edge of the day, the bullet moves on into the next day.
+    'Mod-Shift-ArrowUp': (state, dispatch, view) => C.moveUp(state, dispatch, view) || nav.move?.(view, 'up') || true,
+    'Mod-Shift-ArrowDown': (state, dispatch, view) => C.moveDown(state, dispatch, view) || nav.move?.(view, 'down') || true,
     'Mod-Enter': C.toggleTask,
     'Mod-Shift-Enter': C.toggleDone,
 
@@ -102,7 +104,7 @@ export function createDayState(tree, nav) {
 /**
  * @param place     element to mount into
  * @param tree      the day's bullets (tree.js format)
- * @param nav       { exit(view, dir), keydown(view, event), pointer() }
+ * @param nav       { exit(view, dir), keydown(view, event), pointer(), move(view, dir) }
  * @param onChange  (view, tr) after every transaction
  * @param onFocus   (view) when this editor gains focus
  * @param scrollInsets  () => { top, bottom }: px covered at the window's edges (the dock)

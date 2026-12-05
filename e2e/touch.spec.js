@@ -174,3 +174,20 @@ test('iPhone haptic: clicks a hidden switch, leaves nothing behind, keeps the ca
   const after = await cursor(page);
   expect([after.focused, after.id, after.offset]).toEqual([true, before.id, before.offset]);
 });
+
+test('toolbar: ↑ carries a bullet into the day above, ⤒ brings one to today, ↶ undoes', async ({ page }) => {
+  await place(page, 2, 'first of Monday');
+  await page.getByRole('button', { name: 'Move up' }).tap();
+  expect(await outline(page, 1)).toEqual(['[ ] first of Monday']);
+  await page.getByRole('button', { name: 'Undo' }).tap();
+  expect(await outline(page, 1)).toEqual(['[ ] ']);
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
+
+  await place(page, 2, 'second of Monday');
+  await page.getByRole('button', { name: 'Bring to today' }).tap();
+  expect((await outline(page, 0))[0]).toBe('second of Monday');
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday']);
+  await expect(page.locator('#notice')).toHaveText('Moved to today');
+  await expect(page.locator('#notice')).toBeInViewport();
+  expect((await cursor(page)).focused).toBe(true);
+});

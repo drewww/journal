@@ -1,29 +1,32 @@
 // Touch toolbar, shown at the start of the bar at the top on touch devices.
 // Buttons never take focus, so an open keyboard stays open.
 
-import { undo } from 'prosemirror-history';
 import * as C from '../editor/commands.js';
 
 /**
  * @param getView   () => the day editor the commands act on
+ * @param getPage   () => the week page (moves between days, undo)
  * @param addToday  () => start a new task at the top of today
+ * @param bringToToday  () => move the bullet to the top of today
  */
-export function createToolbar({ getView, addToday }) {
+export function createToolbar({ getView, getPage, addToday, bringToToday }) {
   const onView = (cmd) => () => {
     const view = getView();
     if (!view) return;
     cmd(view.state, view.dispatch, view);
     view.focus();
   };
+  const onPage = (fn) => onView((state, dispatch, view) => getPage() && fn(getPage(), view));
   const actions = [
     ['+', 'New task at the top of today', addToday],
     ['⇤', 'Outdent', onView(C.outdent)],
     ['⇥', 'Indent', onView(C.indent)],
     ['☐', 'Task / note', onView(C.toggleTask)],
     ['✓', 'Done', onView(C.toggleDone)],
-    ['↑', 'Move up', onView(C.moveUp)],
-    ['↓', 'Move down', onView(C.moveDown)],
-    ['↶', 'Undo', onView(undo)],
+    ['↑', 'Move up', onPage((page, view) => page.moveBullet(view, 'up'))],
+    ['↓', 'Move down', onPage((page, view) => page.moveBullet(view, 'down'))],
+    ['⤒', 'Bring to today', bringToToday],
+    ['↶', 'Undo', onPage((page, view) => page.undo(view))],
   ];
 
   const bar = document.createElement('div');

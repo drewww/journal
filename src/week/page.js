@@ -1,10 +1,14 @@
 // The week page: one editor per day, newest at the top, and everything that
-// crosses between day editors (arrow keys at edges, the goal column).
+// crosses between day editors (arrow keys at edges, the goal column, moving
+// bullets from one day to another).
 
 import { Selection, TextSelection } from 'prosemirror-state';
+import { undo as historyUndo, redo as historyRedo } from 'prosemirror-history';
 import { createDayEditor, setSelection } from '../editor/editor.js';
-import { docToTree, treeToDoc, replaceDocTr } from '../editor/convert.js';
-import { getCtx, appendBullet, prependBullet } from '../editor/commands.js';
+import { docToTree, treeToDoc, replaceDocTr, selectCursor, cursorInfo } from '../editor/convert.js';
+import { getCtx, appendBullet, prependBullet, applyTreeResult, moveUp, moveDown } from '../editor/commands.js';
+import { isBlockSelection, blockRoots } from '../editor/blockselect.js';
+import { takeBullets, placeBullets } from '../editor/tree.js';
 import { nowISO } from '../editor/ids.js';
 import { dayFromJSON, dayToJSON, SCHEMA_VERSION } from './serialize.js';
 import { formatDayHeader, daysToShow } from './dates.js';
@@ -30,6 +34,16 @@ export function createWeekPage(root, { doc: week, today, onChange, onSelect, scr
 
   const nav = {
     keydown(view, event) {
+      // ⌘Z / ⌘⇧Z right after a move between days: undo/redo it in both days.
+      if ((event.metaKey || event.ctrlKey) && !event.altKey) {
+        const key = event.key.toLowerCase();
+        const handled = key === 'z' ? (event.shiftKey ? redoMove() : undoMove())
+          : key === 'y' && !event.shiftKey ? redoMove() : false;
+        if (handled) {
+          event.preventDefault();
+          return true;
+        }
+      }
       const vertical = (event.key === 'ArrowUp' || event.key === 'ArrowDown')
         && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey;
       if (vertical) {
@@ -50,7 +64,94 @@ export function createWeekPage(root, { doc: week, today, onChange, onSelect, scr
       enter(days[j].view, dir);
       return true;
     },
+    /** ⌘⇧↑/↓ at the edge of a day: on into the day above (its end) or below (its start). */
+    move(view, dir) {
+      const i = days.findIndex((d) => d.view === view);
+      const j = dir === 'up' ? i - 1 : i + 1;
+      const cur = cursorInfo(view.state);
+      if (j < 0 || j >= days.length || !cur) return false;
+      return moveBetween(days[i], days[j], [cur.id], dir === 'up' ? 'bottom' : 'top', { follow: true });
+    },
   };
+
+  // -------------------------------------------------------------------------
+  // Moving bullets between days. Each day is its own editor with its own
+  // undo history, so a move is two edits kept out of both histories, and the
+  // page undoes/redoes the pair itself. Only the latest move can be undone
+  // that way (any other edit forgets it), which keeps ⌘Z from ever undoing
+  // just one half of a move.
+
+  const MOVE = 'crossDayMove';
+  let lastMove = null; // { from, to, before: [doc, doc], after: [doc, doc], cursor, stay, follow, undone }
+
+  /** The bullets a move acts on: the selected ones, or the one with the caret (not a lone blank). */
+  function selectedIds(view) {
+    const { state } = view;
+    if (isBlockSelection(state.selection)) return blockRoots(state).map((r) => r.id);
+    const cur = cursorInfo(state);
+    if (!cur) return [];
+    const blank = cur.node.textContent === '' && cur.node.childCount === 1;
+    return blank ? [] : [cur.id];
+  }
+
+  function setDoc(view, doc, cursor) {
+    const tr = replaceDocTr(view.state, doc) ?? view.state.tr;
+    if (cursor) selectCursor(tr, cursor);
+    view.dispatch(tr.setMeta(MOVE, true).setMeta('addToHistory', false));
+  }
+
+  /** Put the caret on a bullet and show it. */
+  function focusAt(view, cursor) {
+    goalX = null;
+    view.focus({ preventScroll: true });
+    const tr = selectCursor(view.state.tr, cursor);
+    view.dispatch(tr.scrollIntoView());
+  }
+
+  /**
+   * Move bullets from one day to the top or bottom of another. `follow`: the
+   * caret goes with them; otherwise it stays in the source day, on whatever
+   * took their place.
+   */
+  function moveBetween(from, to, ids, where, { follow }) {
+    const view = from.view;
+    const cur = cursorInfo(view.state);
+    const out = takeBullets(docToTree(view.state.doc), ids, getCtx());
+    if (!out) return false;
+    const into = placeBullets(docToTree(to.view.state.doc), out.taken, where);
+    const before = [from.view.state.doc, to.view.state.doc];
+    // Keep the caret's offset when it travels with its bullet.
+    const moved = cur && ids.includes(cur.id) ? { id: cur.id, offset: cur.offset } : into.cursor;
+    setDoc(from.view, treeToDoc(out.tree), follow ? null : out.cursor);
+    setDoc(to.view, treeToDoc(into.tree));
+    lastMove = {
+      from, to, before, after: [from.view.state.doc, to.view.state.doc],
+      cursor: moved, stay: out.cursor, follow, undone: false,
+    };
+    if (follow) focusAt(to.view, moved);
+    return true;
+  }
+
+  function undoMove() {
+    const m = lastMove;
+    if (!m || m.undone || !m.from.view.state.doc.eq(m.after[0]) || !m.to.view.state.doc.eq(m.after[1])) return false;
+    setDoc(m.from.view, m.before[0]);
+    setDoc(m.to.view, m.before[1]);
+    m.undone = true;
+    focusAt(m.from.view, m.cursor);
+    return true;
+  }
+
+  function redoMove() {
+    const m = lastMove;
+    if (!m || !m.undone || !m.from.view.state.doc.eq(m.before[0]) || !m.to.view.state.doc.eq(m.before[1])) return false;
+    setDoc(m.from.view, m.after[0]);
+    setDoc(m.to.view, m.after[1]);
+    m.undone = false;
+    if (m.follow) focusAt(m.to.view, m.cursor);
+    else focusAt(m.from.view, m.stay);
+    return true;
+  }
 
   function enter(target, dir) {
     target.focus();
@@ -104,6 +205,7 @@ export function createWeekPage(root, { doc: week, today, onChange, onSelect, scr
       nav,
       scrollInsets,
       onChange: (view, tr) => {
+        if (tr.docChanged && !tr.getMeta(MOVE)) lastMove = null; // any other edit: the move is history
         if (tr.docChanged && !tr.getMeta('remote')) onChange?.();
         onSelect?.(info());
       },
@@ -120,8 +222,10 @@ export function createWeekPage(root, { doc: week, today, onChange, onSelect, scr
   function snapshot() {
     const now = nowISO();
     const out = { schemaVersion: SCHEMA_VERSION, week: week.week, days: {} };
+    // Compare against every day, so a bullet moved to another day keeps its `updated`.
+    const saved = days.flatMap((d) => d.saved);
     for (const day of days) {
-      day.saved = dayToJSON(docToTree(day.view.state.doc), day.saved, now);
+      day.saved = dayToJSON(docToTree(day.view.state.doc), saved, now);
       if (day.saved.length) out.days[day.date] = day.saved;
     }
     return out;
@@ -211,9 +315,54 @@ export function createWeekPage(root, { doc: week, today, onChange, onSelect, scr
     day.header.scrollIntoView({ block: 'nearest' });
   }
 
+  /**
+   * ⌘⇧. "Bring to today": the selected bullets (or the one with the caret)
+   * go to the top of today. From another day the caret stays put, so you can
+   * work down a list; within today it's a move to the top, and the caret
+   * follows. Returns 'moved', 'top' (within today), or null (nothing to move,
+   * or today isn't on this page).
+   */
+  function bringToToday(view) {
+    const from = days.find((d) => d.view === view);
+    const to = days.find((d) => d.date === today);
+    const ids = from ? selectedIds(view) : [];
+    if (!to || !ids.length) return null;
+    if (from !== to) return moveBetween(from, to, ids, 'top', { follow: false }) ? 'moved' : null;
+    // Same day: one ordinary (undoable) edit.
+    const cur = cursorInfo(view.state);
+    const out = takeBullets(docToTree(view.state.doc), ids, getCtx());
+    const res = placeBullets(out.tree, out.taken, 'top');
+    if (cur && ids.includes(cur.id)) res.cursor = { id: cur.id, offset: cur.offset };
+    applyTreeResult(view.state, view.dispatch, res);
+    return 'top';
+  }
+
+  /** Take bullets out of whichever days hold them (after they were moved to another week). */
+  function removeBullets(ids) {
+    for (const day of days) {
+      const out = takeBullets(docToTree(day.view.state.doc), ids, getCtx());
+      if (!out) continue;
+      const tr = replaceDocTr(day.view.state, treeToDoc(out.tree));
+      if (!tr) continue;
+      if (day.view === active) selectCursor(tr, out.cursor);
+      day.view.dispatch(tr.setMeta('addToHistory', false));
+    }
+  }
+
   return {
     days,
     weekId: week.week,
+    selectedIds,
+    bringToToday,
+    removeBullets,
+    /** ⌘⇧↑/↓ and the toolbar's arrows: within the day, or on into the next one. */
+    moveBullet(view, dir) {
+      const cmd = dir === 'up' ? moveUp : moveDown;
+      return cmd(view.state, view.dispatch, view) || nav.move(view, dir);
+    },
+    /** Undo / redo, including a move between days (toolbar). */
+    undo: (view) => undoMove() || historyUndo(view.state, view.dispatch),
+    redo: (view) => redoMove() || historyRedo(view.state, view.dispatch),
     activeView: () => active,
     snapshot,
     focusDay,

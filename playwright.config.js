@@ -13,8 +13,8 @@ export default defineConfig({
     { command: 'node tests-server/serve.mjs 8791', url: 'http://localhost:8791', reuseExistingServer: true, timeout: 120000 },
   ],
   projects: [
-    { name: 'chromium', testMatch: /(editor|week)\.spec\.js/, use: { ...devices['Desktop Chrome'], viewport: { width: 1000, height: 800 } } },
-    { name: 'webkit', testMatch: /(editor|week)\.spec\.js/, use: { ...devices['Desktop Safari'], viewport: { width: 1000, height: 800 } } },
+    { name: 'chromium', testMatch: /(editor|week|move)\.spec\.js/, use: { ...devices['Desktop Chrome'], viewport: { width: 1000, height: 800 } } },
+    { name: 'webkit', testMatch: /(editor|week|move)\.spec\.js/, use: { ...devices['Desktop Safari'], viewport: { width: 1000, height: 800 } } },
     // Touch emulation (Chromium; headless WebKit's touch/mouse coordinates are unreliable here).
     { name: 'touch', testMatch: 'touch.spec.js', use: { ...devices['Pixel 7'] } },
     // Against the real Worker + D1 (two "devices" = two browser contexts).

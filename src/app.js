@@ -13,6 +13,7 @@ import { todayPT, weekIdOf, shiftWeek, compareWeeks, isWeekId, formatWeekRange }
 import { exportAll } from './export/export.js';
 import { createMemoryDrafts, sameDoc } from './sync/drafts.js';
 import { validateWeek } from './week/format.js';
+import { findBullets, addToTop, removeBullets } from './week/move.js';
 
 const STATUS_TEXT = {
   loading: 'Loading…',
@@ -239,8 +240,16 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
   //   ⌘[ / ⌘]   previous / next week      ⌘.  this week
   //   ⌘⌥↑ / ⌘⌥↓ day above (newer) / below (older)
   // (⌘⇧[ / ⌘⇧] would be nicer for days, but browsers reserve them for tabs.)
+  //   ⌘⇧.       bring the bullet to the top of today (from any week)
   listen(document, 'keydown', (e) => {
-    if (!(e.metaKey || e.ctrlKey) || e.shiftKey) return;
+    if (!(e.metaKey || e.ctrlKey)) return;
+    if (e.shiftKey && !e.altKey && e.code === 'Period') {
+      e.preventDefault();
+      e.stopPropagation();
+      bringToToday();
+      return;
+    }
+    if (e.shiftKey) return;
     if (e.altKey) {
       const day = { ArrowUp: 1, ArrowDown: -1 }[e.code];
       if (day) {
@@ -272,6 +281,74 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
     if (compareWeeks(target, currentWeek()) > 0) return; // no future weeks
     await navigate(target);
     if (weekId === target) page.focusDay(dir < 0 ? 0 : page.days.length - 1);
+  }
+
+  // -------------------------------------------------------------------------
+  // "Bring to today" (⌘⇧. or the toolbar)
+
+  let noticeTimer = null;
+  function notify(message) {
+    if (!els.notice) return;
+    els.notice.textContent = message;
+    els.notice.hidden = false;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => { els.notice.hidden = true; }, 2500);
+  }
+
+  let moving = false;
+  /**
+   * Within this week the page does it all. From an older week: add the
+   * bullets to this week on the server first, then take them out of the open
+   * week (which saves as usual). If anything fails in between you get a copy
+   * in both weeks, never a lost bullet. The caret stays where it was.
+   */
+  async function bringToToday() {
+    const view = page?.activeView();
+    if (!view || moving) return;
+    if (isCurrent()) {
+      if (page.bringToToday(view) === 'moved') notify('Moved to today');
+      return;
+    }
+    const ids = page.selectedIds(view);
+    if (!ids.length) return;
+    const fromWeek = weekId;
+    const target = currentWeek();
+    const nodes = findBullets(page.snapshot(), ids);
+    moving = true;
+    try {
+      let res = await store.getWeek(target);
+      const draft = await drafts.get(target).catch(() => null);
+      if (draft && !sameDoc(draft.doc, res.doc ?? emptyWeek(target))) {
+        return notify('Not moved: this week has unsaved changes on this device. Open it first.');
+      }
+      for (let tries = 1; ; tries++) {
+        const put = await store.putWeek(target, addToTop(res.doc ?? emptyWeek(target), today, nodes), res.version);
+        if (put.ok) break;
+        if (tries === 3) throw new Error('this week keeps changing');
+        res = put; // someone else saved this week just now: add to theirs
+      }
+    } catch (err) {
+      console.warn('[journal] bring to today', err);
+      return notify(navigator.onLine === false ? 'Not moved: offline' : 'Not moved — try again');
+    } finally {
+      moving = false;
+    }
+    if (weekId === fromWeek && page) page.removeBullets(ids);
+    else await removeFromStoredWeek(fromWeek, ids); // you left the week meanwhile
+    notify(nodes.length > 1 ? `Moved ${nodes.length} to today` : 'Moved to today');
+  }
+
+  async function removeFromStoredWeek(id, ids) {
+    try {
+      let res = await store.getWeek(id);
+      for (let tries = 1; res.doc && tries <= 3; tries++) {
+        const put = await store.putWeek(id, removeBullets(res.doc, ids), res.version);
+        if (put.ok) return;
+        res = put;
+      }
+    } catch (err) {
+      console.warn('[journal] bring to today: the original stays in', id, err);
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -396,6 +473,7 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
     checkRollover,
     refresh,
     drafts,
+    bringToToday,
     /** "+": a new task at the top of today, switching to this week if needed. */
     async addToToday() {
       if (!isCurrent()) await navigate(currentWeek());

@@ -110,6 +110,24 @@ html, body {
   box-shadow: 0 12px 40px rgba(0, 0, 0, .15);
 }
 .has-toolbar .menu { inset: var(--scroll-inset-top, 56px) 8px auto auto; } /* just below the bar */
+/* A short-lived note ("Moved to today"): above the dock, or below the bar on phones. */
+.notice {
+  position: fixed;
+  z-index: 10;
+  right: 12px;
+  bottom: var(--scroll-inset-bottom, 64px);
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 13px;
+  pointer-events: none;
+  animation: notice-in 160ms ease-out;
+}
+.notice[hidden] { display: none; }
+.has-toolbar .notice { right: auto; left: 50%; bottom: auto; top: var(--scroll-inset-top, 56px); translate: -50% 0; }
+@keyframes notice-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .notice { animation: none; } }
 /* Phones: no keyboard shortcuts, and exporting is a desktop job. */
 .has-toolbar #export-json, .has-toolbar #export-md { display: none; }
 .menu button {

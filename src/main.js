@@ -40,6 +40,7 @@ const els = {
   thisWeek: $('this-week'),
   exportJson: $('export-json'),
   exportMd: $('export-md'),
+  notice: $('notice'),
 };
 
 let app = null;
@@ -143,7 +144,12 @@ if (import.meta.env.PROD && !window.__JOURNAL_SEED__) {
 if (matchMedia('(pointer: coarse)').matches || params.has('toolbar')) {
   document.body.classList.add('has-toolbar');
   const dock = document.querySelector('.dock');
-  const toolbar = createToolbar({ getView: () => app.page?.activeView(), addToday: () => app.addToToday() });
+  const toolbar = createToolbar({
+    getView: () => app.page?.activeView(),
+    getPage: () => app.page,
+    addToday: () => app.addToToday(),
+    bringToToday: () => app.bringToToday(),
+  });
   dock.prepend(toolbar);
   document.body.prepend(dock);
   scrollInsets.update();

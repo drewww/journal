@@ -93,8 +93,10 @@ const blockNoop = (cmd) => (state, dispatch, view) =>
 
 export const indent = blockNoop(always(treeCommand(T.indent)));
 export const outdent = blockNoop(always(treeCommand(T.outdent)));
-export const moveUp = blockNoop(always(treeCommand(T.moveUp)));
-export const moveDown = blockNoop(always(treeCommand(T.moveDown)));
+// False at the edge of the day, so the week page can carry the bullet into
+// the next day (editor.js keymap → nav.move).
+export const moveUp = blockNoop(treeCommand(T.moveUp));
+export const moveDown = blockNoop(treeCommand(T.moveDown));
 
 /**
  * Change kinds by updating node attributes in place (not via tree.js), so

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   splitBullet, mergeBackward, mergeForward, indent, outdent, moveUp, moveDown,
   setKind, toggledTaskKind, toggledDoneKind, deleteBullets, insertBullets, locate, appendBullet, prependBullet,
+  takeBullets, placeBullets,
 } from '../src/editor/tree.js';
 import { testCtx, outline, show, trim } from './helpers.js';
 
@@ -337,12 +338,64 @@ describe('insertBullets (paste)', () => {
   });
 });
 
+describe('takeBullets / placeBullets (moving between days)', () => {
+  it('takes a bullet with its subtree; the cursor lands on what now sits in its place', () => {
+    const res = takeBullets(outline(`
+      a
+      [ ] b
+        b1
+      c`), ['b'], testCtx());
+    expectTree(res, 'a\nc');
+    expect(show(res.taken)).toBe('[ ] b\n  b1');
+    expect(res.cursor).toEqual({ id: 'c', offset: 0 });
+  });
+
+  it('takes a nested bullet; cursor falls back to the bullet above when nothing follows', () => {
+    const res = takeBullets(outline('a\n  a1\n  a2'), ['a2'], testCtx());
+    expectTree(res, 'a\n  a1');
+    expect(res.cursor).toEqual({ id: 'a1', offset: 0 });
+  });
+
+  it('takes several, in top-to-bottom order whatever order the ids come in', () => {
+    const res = takeBullets(outline('a\nb\n  b1\nc\nd'), ['c', 'b1', 'a'], testCtx());
+    expectTree(res, 'b\nd');
+    expect(res.taken.map((b) => b.id)).toEqual(['a', 'b1', 'c']);
+    expect(res.cursor).toEqual({ id: 'b', offset: 0 });
+  });
+
+  it('leaves a blank task in a day it empties', () => {
+    const res = takeBullets(outline('a\n  a1'), ['a'], testCtx());
+    expectTree(res, '[ ] x1:');
+    expect(res.cursor).toEqual({ id: 'x1', offset: 0 });
+  });
+
+  it('is null when the bullet is not in this day', () => {
+    expect(takeBullets(outline('a'), ['zz'], testCtx())).toBeNull();
+  });
+
+  it('places at the top or the bottom, at the top level, keeping ids and fields', () => {
+    const moved = outline('[x] m\n  m1');
+    const top = placeBullets(outline('a\n  a1'), moved, 'top');
+    expectTree(top, '[x] m\n  m1\na\n  a1');
+    expect(top.tree[0]).toEqual(moved[0]);
+    expect(top.cursor).toEqual({ id: 'm', offset: 0 });
+    expectTree(placeBullets(outline('a'), moved, 'bottom'), 'a\n[x] m\n  m1');
+  });
+
+  it('replaces the blank bullet of an empty day, but not a blank among others', () => {
+    expectTree(placeBullets(outline('[ ] e:'), outline('m'), 'top'), 'm');
+    expectTree(placeBullets(outline('[ ] e:\na'), outline('m'), 'bottom'), '[ ] e:\na\nm');
+  });
+});
+
 describe('purity', () => {
   it('never mutates its input', () => {
     const t = outline('a\n  b\nc');
     const snapshot = JSON.stringify(t);
     const ctx = testCtx();
     splitBullet(t, { id: 'b', offset: 0 }, ctx);
+    takeBullets(t, ['b'], ctx);
+    placeBullets(t, outline('m'), 'top');
     mergeBackward(t, { id: 'c', offset: 0 }, ctx);
     indent(t, { id: 'c', offset: 0 }, ctx);
     outdent(t, { id: 'b', offset: 0 }, ctx);

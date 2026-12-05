@@ -108,9 +108,9 @@ I analyzed `~/Dropbox/logseq/journals` (1,357 files, 2020-01 → 2026-11):
 
 - Online-only for v1; offline is a later nice-to-have (shouldn't be designed out).
 - Last-write-wins acceptable; warning on conflict preferred. Saves on debounce/blur.
-- Monday weeks, Pacific time. Empty days render as headers. Tasks never carry forward.
+- Monday weeks, Pacific time. Empty days render as headers. Tasks never carry forward on their own; you bring one along with ⌘⇧. (top of today, from any day or week; added Dec 2026).
 - Past is freely editable (≥3 months back is "practically frozen").
-- Rich editing (cmd-B/I, no visible markup), links. Tab/shift-tab indent, cmd-shift-↑/↓ move, normal copy/paste of multiple bullets to reorder.
+- Rich editing (cmd-B/I, no visible markup), links. Tab/shift-tab indent, cmd-shift-↑/↓ move (on into the next day at a day's edge), normal copy/paste of multiple bullets to reorder.
 - Installable PWA with touch controls.
 - JS-heavy is good; avoid React-heavy code you can't read; no Rails; Python meh.
 - Basic access control; content not sensitive.

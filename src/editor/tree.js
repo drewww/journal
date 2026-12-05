@@ -338,3 +338,51 @@ function reId(forest, ctx) {
   }
   return forest;
 }
+
+// ---------------------------------------------------------------------------
+// Moving bullets between days (week/page.js does the cross-editor part)
+
+/**
+ * Take bullets (each with its subtree) out of a day, to move them elsewhere.
+ * Returns { tree, taken, cursor }: `taken` in top-to-bottom order, `cursor`
+ * on the bullet that now sits where the first one was (else the one above).
+ * A day left empty gets a blank bullet. Null if none of `ids` are here.
+ */
+export function takeBullets(tree, ids, ctx) {
+  tree = clone(tree);
+  const flat = flatten(tree).map((f) => f.node);
+  const taken = [];
+  const gone = new Set();
+  (function walk(list) {
+    for (let i = 0; i < list.length; i++) {
+      if (ids.includes(list[i].id)) {
+        taken.push(list[i]);
+        for (const f of flatten([list[i]])) gone.add(f.node.id);
+        list.splice(i--, 1);
+      } else {
+        walk(list[i].children);
+      }
+    }
+  })(tree);
+  if (!taken.length) return null;
+
+  const first = flat.findIndex((n) => gone.has(n.id));
+  const next = flat.slice(first).find((n) => !gone.has(n.id))
+    ?? flat.slice(0, first).reverse().find((n) => !gone.has(n.id));
+  if (tree.length === 0) tree.push(newBullet(ctx, 0));
+  const cursor = next ? { id: next.id, offset: 0 } : { id: tree[0].id, offset: 0 };
+  return { tree, taken, cursor };
+}
+
+/**
+ * Put bullets at the top or bottom of a day, at the top level. A day that's
+ * just one blank bullet is replaced. Cursor: start of the first one.
+ */
+export function placeBullets(tree, bullets, where) {
+  tree = clone(tree);
+  bullets = clone(bullets);
+  if (tree.length === 1 && isBlank(tree[0])) tree = [];
+  if (where === 'top') tree.unshift(...bullets);
+  else tree.push(...bullets);
+  return { tree, cursor: { id: bullets[0].id, offset: 0 } };
+}
