@@ -107,9 +107,10 @@ test.describe('layout', () => {
     expect(nav.height).toBeLessThanOrEqual(24); // a small week header
     const firstDay = await page.locator('.day-header').first().boundingBox();
     expect(firstDay.y - (nav.y + nav.height)).toBeLessThanOrEqual(14); // close under it
-    const secondDay = await page.locator('.day-header').nth(1).boundingBox();
-    const firstDayEnd = await page.locator('.day').first().boundingBox();
-    expect(secondDay.y - (firstDayEnd.y + firstDayEnd.height)).toBeGreaterThan(20); // other days keep their space
+    // Between days: one and a half lines, from the last line of a day to the next day's header.
+    const lastLine = await page.locator('.day').nth(0).locator('.ProseMirror p').last().boundingBox(); // one line
+    const nextDay = await page.locator('.day').nth(1).locator('.day-header').boundingBox();
+    expect(Math.abs(nextDay.y - (lastLine.y + lastLine.height) - 1.5 * lastLine.height)).toBeLessThanOrEqual(1);
   });
 
   test('the menu holds export and shortcuts; Escape closes it', async ({ page, browserName }) => {

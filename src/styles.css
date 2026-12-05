@@ -302,7 +302,7 @@ button.link {
 }
 
 .day-header {
-  margin: 28px 0 6px;
+  margin: 0 0 6px;
   padding-bottom: 4px;
   font-size: 13px;
   font-weight: 600;
@@ -312,7 +312,9 @@ button.link {
   border-bottom: 1px solid var(--faint);
 }
 .day:first-child > .day-header { margin-top: 12px; } /* sits right under the week header */
-.day-tail { min-height: 36px; cursor: text; }
+/* The blank space under a day (click it to add a bullet) is the gap between
+   days: one and a half lines. */
+.day-tail { min-height: calc(var(--line) * 1.5em); cursor: text; }
 
 .day-header {
   display: flex;
