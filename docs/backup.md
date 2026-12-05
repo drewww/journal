@@ -6,7 +6,7 @@ Two layers:
    to any minute in the last 7 days (30 on a paid plan). Use it for "I deleted
    something" or "a bug mangled a week". It's always on; there's nothing to set up.
 2. **A nightly copy in a private GitHub repo (off Cloudflare).** Every night
-   at about 2 am Pacific (3 am in summer), the Worker commits the whole journal
+   at 10:00 UTC, the Worker commits the whole journal
    to the repo, but only if something changed:
    - `journal-export.json`: everything, in the Export format. This is what you restore from.
    - `weeks/2026-W49.md` etc.: each week as Markdown, readable on GitHub.
@@ -19,7 +19,7 @@ Code: `server/src/backup.js` (cron trigger in `server/wrangler.jsonc`).
 
 ## Setting up the GitHub backup (once, about 5 minutes)
 
-**1. Deploy** the version with backups (it adds the cron trigger and a small table):
+**1. Deploy** (if you haven't since backups were added; it adds the nightly trigger and a small table):
 
     npm run deploy
 
@@ -42,8 +42,7 @@ settings → Personal access tokens → Fine-grained tokens → Generate new tok
 
 **4. Give both settings to the Worker**, in your own Terminal:
 
-    cd ~/Documents/notepad
-    npm --prefix server run backup:setup
+    npm --prefix server run backup:setup     # from the project folder
 
 It asks for the repo (`owner/name`, or just paste the repo's URL) and the
 token, shows you what you entered, checks both with GitHub, and only then
@@ -60,16 +59,14 @@ on it runs nightly.
 
 **A recent mistake (last 7 days):** use Time Travel. In Terminal:
 
-    cd ~/Documents/notepad/server
-    npx wrangler d1 time-travel info journal --timestamp=2026-12-05T09:00:00-08:00   # check the point
-    npx wrangler d1 time-travel restore journal --timestamp=2026-12-05T09:00:00-08:00
+    npm --prefix server run cf -- d1 time-travel info DB --timestamp=2026-12-05T09:00:00-08:00     # check the point
+    npm --prefix server run cf -- d1 time-travel restore DB --timestamp=2026-12-05T09:00:00-08:00
 
 This rewinds everything, including edits made after that time.
 
 **From the GitHub backup:** download `journal-export.json` from the repo (or
 any earlier version of it from the file's History), then:
 
-    cd ~/Documents/notepad
     npm --prefix server run restore -- ~/Downloads/journal-export.json --remote
 
 This adds only the weeks the database doesn't have. To overwrite weeks that

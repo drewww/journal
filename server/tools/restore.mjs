@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { restoreSQL } from './restore-sql.mjs';
+import { wrangler } from './config.mjs';
 
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith('--'));
@@ -28,10 +29,14 @@ const dir = mkdtempSync(join(tmpdir(), 'journal-restore-'));
 const sqlFile = join(dir, 'restore.sql');
 writeFileSync(sqlFile, sql);
 console.log(`Restoring ${weeks.length} weeks (${args.includes('--replace') ? 'overwriting' : 'only missing ones'}) ${where === '--remote' ? 'to the live database' : 'locally'}…`);
-const res = spawnSync('npx', ['wrangler', 'd1', 'execute', 'journal', where, '--file', sqlFile, ...(persist ? ['--persist-to', persist] : [])], {
-  cwd: join(dirname(fileURLToPath(import.meta.url)), '..'),
-  stdio: 'inherit',
-  env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
-});
+// The live database: your settings (journal.config.json). Local: the dev
+// database from the generic wrangler.jsonc.
+const res = where === '--remote'
+  ? wrangler(['d1', 'execute', 'DB', '--remote', '--file', sqlFile])
+  : spawnSync('npx', ['wrangler', 'd1', 'execute', 'DB', '--local', '--file', sqlFile, ...(persist ? ['--persist-to', persist] : [])], {
+    cwd: join(dirname(fileURLToPath(import.meta.url)), '..'),
+    stdio: 'inherit',
+    env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
+  });
 rmSync(dir, { recursive: true, force: true });
 process.exit(res.status ?? 1);

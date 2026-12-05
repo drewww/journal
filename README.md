@@ -12,12 +12,9 @@ A personal weekly journal that works like a paper notebook. Each week is a page,
 - **Minimize entry friction.** No naming notes, saving, or formatting. Loads fast, no fluff.
 - **Tasks don't follow you.** This is not a queue with a backlog, it's daily notes. Easy to add, but if the task doesn't remain relevant it falls off naturally. 
 - **Keyboard first, phone friendly.** Everything has a shortcut on a laptop. On a phone the app installs to the home screen, and a toolbar along the top handles common shortcut commands.
-- **Your data stays yours.** Everything exports as JSON or Markdown, a nightly backup goes to a private GitHub repo, and the stored format is simple and documented.
+  - **Your data stays yours.** Everything exports as JSON or Markdown, a nightly backup goes to a private GitHub repo, and the stored format is simple and documented.
 
 ## What it does
-
-- **Weeks and days.** Weeks start on Monday (Pacific time). Every day shows
-  up, including empty ones. Step back through past weeks, and edit them freely.
 - **Bullets.** Nested to any depth. Top-level bullets start as tasks with a
   checkbox; nested ones start as notes.
   - Toggle task ↔ note with ⌘↵, and done ↔ not done with ⌘⇧↵.
@@ -28,7 +25,7 @@ A personal weekly journal that works like a paper notebook. Each week is a page,
   - ⌘⇧. brings a task to the top of today, from any day or week.
   - Whole-bullet selection, cut and paste.
 - **Saving and sync.**
-  - Saves automatically and works across devices.
+  - Saves automatically and works across devices using the Cloudflare free tier.
   - Warns you if the same week was changed on two devices, rather than silently overwriting.
   - Unsaved edits are kept on the device if the app is closed mid-save.
 - **Installable app (PWA).** Add it to a phone's home screen and it opens

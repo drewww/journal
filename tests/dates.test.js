@@ -1,30 +1,30 @@
 import { describe, it, expect } from 'vitest';
 import {
-  todayPT, addDays, weekday, weekIdOf, mondayOf, weekDates, shiftWeek, compareWeeks,
+  todayDate, addDays, weekday, weekIdOf, mondayOf, weekDates, shiftWeek, compareWeeks,
   daysToShow, isWeekId, formatWeekRange,
 } from '../src/week/dates.js';
 
-describe('todayPT', () => {
+describe('todayDate', () => {
   it('uses Pacific time, not UTC (PST, UTC-8)', () => {
-    expect(todayPT(new Date('2026-12-03T07:59:00Z'))).toBe('2026-12-02');
-    expect(todayPT(new Date('2026-12-03T08:00:00Z'))).toBe('2026-12-03');
+    expect(todayDate(new Date('2026-12-03T07:59:00Z'))).toBe('2026-12-02');
+    expect(todayDate(new Date('2026-12-03T08:00:00Z'))).toBe('2026-12-03');
   });
 
   it('follows daylight saving (PDT, UTC-7)', () => {
-    expect(todayPT(new Date('2026-07-04T06:59:00Z'))).toBe('2026-07-03');
-    expect(todayPT(new Date('2026-07-04T07:00:00Z'))).toBe('2026-07-04');
+    expect(todayDate(new Date('2026-07-04T06:59:00Z'))).toBe('2026-07-03');
+    expect(todayDate(new Date('2026-07-04T07:00:00Z'))).toBe('2026-07-04');
   });
 
   it('is right across the spring-forward and fall-back nights', () => {
     // 2026-03-08: clocks jump 2:00 → 3:00 PST→PDT.
-    expect(todayPT(new Date('2026-03-08T07:59:00Z'))).toBe('2026-03-07'); // 23:59 PST
-    expect(todayPT(new Date('2026-03-08T08:00:00Z'))).toBe('2026-03-08'); // 00:00 PST
-    expect(todayPT(new Date('2026-03-09T06:59:00Z'))).toBe('2026-03-08'); // 23:59 PDT
-    expect(todayPT(new Date('2026-03-09T07:00:00Z'))).toBe('2026-03-09'); // 00:00 PDT
+    expect(todayDate(new Date('2026-03-08T07:59:00Z'))).toBe('2026-03-07'); // 23:59 PST
+    expect(todayDate(new Date('2026-03-08T08:00:00Z'))).toBe('2026-03-08'); // 00:00 PST
+    expect(todayDate(new Date('2026-03-09T06:59:00Z'))).toBe('2026-03-08'); // 23:59 PDT
+    expect(todayDate(new Date('2026-03-09T07:00:00Z'))).toBe('2026-03-09'); // 00:00 PDT
     // 2026-11-01: clocks fall back 2:00 → 1:00 PDT→PST; that day has 25 hours.
-    expect(todayPT(new Date('2026-11-01T07:00:00Z'))).toBe('2026-11-01'); // 00:00 PDT
-    expect(todayPT(new Date('2026-11-02T07:59:00Z'))).toBe('2026-11-01'); // 23:59 PST
-    expect(todayPT(new Date('2026-11-02T08:00:00Z'))).toBe('2026-11-02');
+    expect(todayDate(new Date('2026-11-01T07:00:00Z'))).toBe('2026-11-01'); // 00:00 PDT
+    expect(todayDate(new Date('2026-11-02T07:59:00Z'))).toBe('2026-11-01'); // 23:59 PST
+    expect(todayDate(new Date('2026-11-02T08:00:00Z'))).toBe('2026-11-02');
   });
 });
 

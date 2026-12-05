@@ -34,20 +34,20 @@ const THIS_WEEK = {
   days: {
     '2026-12-03': [
       b('[ ] Draft the Q1 planning doc', [
-        b('Start from the three outcomes we agreed on Monday'),
-        b('[ ] Ask Priya for the hiring numbers'),
+        b('Check notes from staff meeting for potential goals'),
+        b('[ ] Merge infra OKR expectations'),
       ]),
       b('[x] Review the onboarding design proposal'),
       b('[ ] Book flights for the offsite'),
-      b('Good talk with Alex about onboarding. The first week matters more than the first day.', [
-        b('Most confusion comes from access requests, not from the product'),
-        b('[ ] Write up three changes to try'),
+      b('Meet with Cinthia', [
+        b('Share feedback from finance about forecasting updates'),
+        b('brainstorm potential projects'),
       ]),
-      b('[ ] Call the dentist'),
+      b('[ ] reschedule haircut'),
     ],
     '2026-12-02': [
-      b('[x] Ship the export fix'),
-      b('[x] 1:1 with Jordan', [
+      b('[x] Share vision doc with eng LT'),
+      b('[x] Connect ', [
         b('Wants more ownership of the API work'),
         b('[x] Find a starter project for next quarter'),
       ]),

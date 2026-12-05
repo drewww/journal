@@ -18,7 +18,7 @@ const wrangler = join(serverDir, 'node_modules/.bin/wrangler');
  */
 export async function startServer({ port, build = false, vars = {} }) {
   const dist = join(root, 'dist');
-  if (build) execFileSync('npx', ['vite', 'build'], { cwd: root, stdio: 'ignore' });
+  if (build) execFileSync('npx', ['vite', 'build'], { cwd: root, stdio: 'ignore', env: { ...process.env, JOURNAL_TEST: '1' } });
   if (!existsSync(join(dist, 'index.html'))) {
     mkdirSync(dist, { recursive: true });
     writeFileSync(join(dist, 'index.html'), '<!doctype html><title>placeholder</title>');

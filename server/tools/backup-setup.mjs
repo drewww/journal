@@ -7,12 +7,9 @@
 // back, so this is also the way to fix them: just run it again.
 
 import { createInterface } from 'node:readline/promises';
-import { spawnSync } from 'node:child_process';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { normalizeRepo, checkGitHubAccess } from '../src/backup.js';
+import { wrangler } from './config.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const rl = createInterface({ input: process.stdin, output: process.stdout });
 
 const repoInput = await rl.question('Backup repo (owner/name, or paste its GitHub URL): ');
@@ -40,10 +37,7 @@ if ((await rl.question('\nSave these to the Worker? [y/N] ')).trim().toLowerCase
 }
 rl.close();
 for (const [name, value] of [['BACKUP_REPO', check.repo], ['GITHUB_TOKEN', token]]) {
-  const res = spawnSync('npx', ['wrangler', 'secret', 'put', name], {
-    cwd: root, input: value, stdio: ['pipe', 'inherit', 'inherit'],
-    env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
-  });
+  const res = wrangler(['secret', 'put', name], { input: value });
   if (res.status !== 0) process.exit(res.status ?? 1);
 }
 console.log('\nSaved. Now in the app: ☰ → Back up to GitHub now.');

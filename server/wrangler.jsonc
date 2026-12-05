@@ -1,14 +1,14 @@
 // The Journal Worker: serves the built app (../dist) and the /api.
-//   local:   npm run dev      (local D1 in .wrangler/, password from .dev.vars)
-//   deploy:  npm run deploy   (from the repo root: builds the app first)
+//
+// This file is the generic base, used as is for local dev (npm run dev) and
+// the tests. Deploying uses your settings from journal.config.json on top of
+// it (name, database id, domain): see tools/config.mjs and docs/self-host.md.
+// Don't put your own ids or domain here.
 {
   "name": "journal",
   "main": "src/index.js",
   "compatibility_date": "2026-11-01",
-  // Served only at the custom domain (DNS for eatthepath.com is on Cloudflare;
-  // see docs/deploy.md). The deploy creates the DNS record and certificate.
-  "routes": [{ "pattern": "journal.eatthepath.com", "custom_domain": true }],
-  "workers_dev": false,
+  "workers_dev": true,
   "preview_urls": false,
   "assets": {
     "directory": "../dist",
@@ -19,12 +19,12 @@
     {
       "binding": "DB",
       "database_name": "journal",
-      "database_id": "672fff47-42c1-4805-a558-8f2831afcff2",
+      // Placeholder for local dev; deploys use the id in journal.config.json.
+      "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
     }
   ],
-  // Nightly backup to GitHub (server/src/backup.js, docs/backup.md):
-  // 10:00 UTC = 2 am Pacific in winter, 3 am in summer.
+  // Nightly backup to GitHub (server/src/backup.js, docs/backup.md), 10:00 UTC.
   "triggers": { "crons": ["0 10 * * *"] },
   "observability": { "enabled": true }
 }

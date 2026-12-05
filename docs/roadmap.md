@@ -9,7 +9,7 @@ Order of work from the prototype to a small v1 you use every day. Decisions refe
 ## What v1 is
 
 **In v1:**
-- Week page: Monday-start weeks in PT, today at top, reverse-chronological days with empty headers. Past days are editable.
+- Week page: Monday-start weeks in one fixed time zone (configurable; Pacific by default), today at top, reverse-chronological days with empty headers. Past days are editable.
 - Bullet editor from the prototype: nested bullets, smooth cursor, tab/shift-tab, move up/down, task/note toggle, checkboxes with strikethrough, whole-bullet copy/paste, undo.
 - Week navigation (buttons + shortcuts, jump to today).
 - Saved to a server and synced across all four devices, with a warning on conflicting edits (C2).
@@ -34,7 +34,7 @@ M1 Hosting/auth spike ────┘                                ▲
 | M0 | Editor prototype | ✅ **Done (2026-12-02, tag `m0-approved`):** ProseMirror is a go | L |
 | M1 | Hosting & auth spike | ✅ **Done (2026-12-03, tag `m1-done`):** Cloudflare Worker + D1 with in-app password sign-in (Access fails in installed iOS apps); Dropbox dropped | S |
 | M2 | Week page + storage contract | ✅ **Done (2026-12-04, tag `m2-done`):** week page, navigation, save loop, conflicts, rollover, export, shortcut list, day shortcuts, cursor always placed; 118 unit + 103 browser tests | M |
-| M3 | Server + sync | ✅ **Done (tag `m3-done`):** live at https://journal.eatthepath.com (Worker + D1, password sign-in); local drafts, saves on close, refresh on focus, conflict banner + log; 118 unit + 20 server + 113 browser tests | M |
+| M3 | Server + sync | ✅ **Done (tag `m3-done`):** deployed on Cloudflare (Worker + D1, password sign-in); local drafts, saves on close, refresh on focus, conflict banner + log; 118 unit + 20 server + 113 browser tests | M |
 | M4 | Installable PWA | ✅ **Done (tag `m4-done`):** installable (manifest, notebook icon, service worker for the app's files, "Update" prompt); desktop: no top bar, status/?/menu in a dock at the bottom right; phones: toolbar bar at the top; poll for changes while visible; phone checks passed | S–M |
 | M5 | v1 polish & dogfood | v1 | S |
 
@@ -85,7 +85,7 @@ Tailscale/Pi (A2) isn't spiked. The storage interface keeps it available later.
 
 **Scope:**
 - **Dates (`week/dates.js`):**
-  - PT "today" via `Intl` with `America/Los_Angeles`.
+  - "Today" via `Intl` in the configured time zone (`timeZone` in journal.config.json).
   - Monday-start ISO weeks (`2026-W49`).
   - The days in a week, and previous/next week.
   - Which days to show: the current week shows today down to Monday; past weeks show all seven; any day with content is always shown.
@@ -98,7 +98,7 @@ Tailscale/Pi (A2) isn't spiked. The storage interface keeps it available later.
   - Shortcuts (cmd-[ / cmd-], plus a jump-to-today key).
   - The week id in the URL hash, so reload and back/forward work.
   - No navigating past the current week.
-- **Rollover:** if the app is open across midnight PT, the new day appears on the next focus or visibility change, never mid-typing.
+- **Rollover:** if the app is open across midnight, the new day appears on the next focus or visibility change, never mid-typing.
 - **Storage interface (`storage/`):**
   - `getWeek(id) → { doc, version }`
   - `putWeek(id, doc, baseVersion) → { version } | { conflict, doc, version }`

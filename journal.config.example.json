@@ -1,0 +1,7 @@
+{
+  "workerName": "journal",
+  "databaseName": "journal",
+  "databaseId": "filled in by npm run setup",
+  "domain": null,
+  "timeZone": "America/New_York"
+}

@@ -5,3 +5,6 @@ dist/
 .env
 test-results/
 playwright-report/
+# Your installation's settings (npm run setup) and what's generated from them
+journal.config.json
+server/wrangler.deploy.json

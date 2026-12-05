@@ -17,7 +17,7 @@ import { createApp } from './app.js';
 import { createMemoryStore } from './storage/memory.js';
 import { createToolbar } from './ui/toolbar.js';
 import { sampleWeeks, perfWeeks } from './dev/sample.js';
-import { todayPT } from './week/dates.js';
+import { todayDate } from './week/dates.js';
 import { installTestHooks } from './dev/hooks.js';
 import { createShortcutsDialog } from './ui/shortcuts.js';
 import { trackDock } from './ui/insets.js';
@@ -94,8 +94,8 @@ if (debugMode) {
   debug = createDebugPanel({
     getJSON: () => app?.page?.snapshot(),
     // Sample data only makes sense on the in-memory store.
-    onReset: useServer ? null : () => boot(sampleWeeks(todayPT())),
-    onPerf: useServer ? null : () => boot(perfWeeks(todayPT())),
+    onReset: useServer ? null : () => boot(sampleWeeks(todayDate())),
+    onPerf: useServer ? null : () => boot(perfWeeks(todayDate())),
   });
   document.body.append(debug.el);
   $('debug-toggle').hidden = false;
@@ -139,7 +139,7 @@ if (useServer) {
   $('dev-badge').hidden = false; // `npm run dev`: sample data, nothing saved
 }
 
-await boot(window.__JOURNAL_SEED__ ?? (useServer ? undefined : sampleWeeks(todayPT())));
+await boot(window.__JOURNAL_SEED__ ?? (useServer ? undefined : sampleWeeks(todayDate())));
 if (app?.page) {
   mark('shown');
   const line = describeStartup(startupTimes());

@@ -9,7 +9,7 @@
 import { createWeekPage } from './week/page.js';
 import { createSaver } from './sync/saver.js';
 import { emptyWeek } from './week/format.js';
-import { todayPT, weekIdOf, shiftWeek, compareWeeks, isWeekId, formatWeekRange } from './week/dates.js';
+import { todayDate, weekIdOf, shiftWeek, compareWeeks, isWeekId, formatWeekRange } from './week/dates.js';
 import { exportAll } from './export/export.js';
 import { createMemoryDrafts, sameDoc } from './sync/drafts.js';
 import { validateWeek } from './week/format.js';
@@ -29,7 +29,7 @@ const STATUS_TEXT = {
  * @param drafts  local copies of unsaved edits (sync/drafts.js); memory by default
  */
 export function createApp({ store, els, now = () => new Date(), onPage = () => {}, onSelect, scrollInsets, drafts = createMemoryDrafts(), pollMs = 30_000 }) {
-  let today = todayPT(now());
+  let today = todayDate(now());
   let weekId = null;
   let page = null;
   let saver = null;
@@ -416,7 +416,7 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
    * this only runs on focus/visibility.
    */
   async function checkRollover() {
-    const t = todayPT(now());
+    const t = todayDate(now());
     if (t === today) return;
     if (!isCurrent()) {
       today = t; // viewing an older week: just update which week counts as "this week"
@@ -441,7 +441,7 @@ export function createApp({ store, els, now = () => new Date(), onPage = () => {
   async function download(kind) {
     await saver?.flush();
     const { json, markdown } = await exportAll(store);
-    const stamp = todayPT(now());
+    const stamp = todayDate(now());
     const [data, type, ext] = kind === 'json' ? [json, 'application/json', 'json'] : [markdown, 'text/markdown', 'md'];
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([data], { type }));

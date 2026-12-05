@@ -1,15 +1,21 @@
-// Calendar logic. Dates are 'YYYY-MM-DD' strings in Pacific time; weeks are
-// ISO weeks ('2026-W49'), Monday through Sunday. All arithmetic is done on
-// UTC noon so daylight-saving changes can never shift a date.
+// Calendar logic. Dates are 'YYYY-MM-DD' strings in the journal's time zone;
+// weeks are ISO weeks ('2026-W49'), Monday through Sunday. All arithmetic is
+// done on UTC noon so daylight-saving changes can never shift a date.
+//
+// The time zone is fixed per installation (timeZone in journal.config.json,
+// built in by vite.config.js), not taken from the device, so "today" doesn't
+// shift when you travel. Tests and local dev use the default.
 
-export const TZ = 'America/Los_Angeles';
+/* global __TIME_ZONE__ */
+export const DEFAULT_TIME_ZONE = 'America/Los_Angeles';
+export const TZ = typeof __TIME_ZONE__ === 'string' ? __TIME_ZONE__ : DEFAULT_TIME_ZONE;
 
 const DAY = 864e5;
 const toUTC = (date) => Date.parse(`${date}T12:00:00Z`);
 const fromUTC = (ms) => new Date(ms).toISOString().slice(0, 10);
 
-/** Today's date in Pacific time. */
-export function todayPT(now = new Date()) {
+/** Today's date in the journal's time zone. */
+export function todayDate(now = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(now);
 }
 

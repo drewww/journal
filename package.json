@@ -11,7 +11,8 @@
     "test:browser": "playwright test",
     "test:server": "vitest run --config vitest.server.config.js",
     "dev:server": "npm --prefix server run migrate:local && (npm --prefix server run dev & VITE_BACKEND=server vite --host; kill %1)",
-    "deploy": "vite build && npm --prefix server run deploy"
+    "deploy": "node tools/deploy.mjs",
+    "setup": "node tools/setup.mjs"
   },
   "dependencies": {
     "prosemirror-commands": "^1.7.2",

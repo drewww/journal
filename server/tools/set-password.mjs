@@ -7,11 +7,11 @@
 // Only a salted PBKDF2 hash leaves this process (via stdin to wrangler).
 
 import { createInterface } from 'node:readline';
-import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hashPassword } from './password.mjs';
+import { wrangler } from './config.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const local = process.argv.includes('--local');
@@ -51,12 +51,7 @@ if (local) {
   writeFileSync(join(root, '.dev.vars'), `PASSWORD_HASH=${hash}\n`);
   console.log('Wrote .dev.vars (git-ignored) for local dev.');
 } else {
-  const res = spawnSync('npx', ['wrangler', 'secret', 'put', 'PASSWORD_HASH'], {
-    cwd: root,
-    input: hash,
-    stdio: ['pipe', 'inherit', 'inherit'],
-    env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
-  });
+  const res = wrangler(['secret', 'put', 'PASSWORD_HASH'], { input: hash });
   if (res.status !== 0) process.exit(res.status ?? 1);
   console.log('Stored PASSWORD_HASH as a Worker secret. Existing sessions stay signed in.');
 }
