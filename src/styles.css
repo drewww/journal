@@ -290,6 +290,7 @@ button.link {
   color: var(--muted);
   border-bottom: 1px solid var(--faint);
 }
+.day:first-child > .day-header { margin-top: 12px; } /* sits right under the week header */
 .day-tail { min-height: 36px; cursor: text; }
 
 .day-header {

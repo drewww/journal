@@ -105,6 +105,11 @@ test.describe('layout', () => {
     }
     await expect(page.locator('#status')).toHaveText('Saved');
     expect(nav.height).toBeLessThanOrEqual(24); // a small week header
+    const firstDay = await page.locator('.day-header').first().boundingBox();
+    expect(firstDay.y - (nav.y + nav.height)).toBeLessThanOrEqual(14); // close under it
+    const secondDay = await page.locator('.day-header').nth(1).boundingBox();
+    const firstDayEnd = await page.locator('.day').first().boundingBox();
+    expect(secondDay.y - (firstDayEnd.y + firstDayEnd.height)).toBeGreaterThan(20); // other days keep their space
   });
 
   test('the menu holds export and shortcuts; Escape closes it', async ({ page, browserName }) => {
