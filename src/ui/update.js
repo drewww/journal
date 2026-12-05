@@ -14,6 +14,21 @@ export function mainScript(html) {
 }
 
 /**
+ * The app opens from the service worker's copy of the page (public/sw.js), so
+ * have it fetch the new one before reloading. Gives up after 5 s.
+ */
+function refreshShell() {
+  const sw = navigator.serviceWorker?.controller;
+  if (!sw) return Promise.resolve();
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => resolve();
+    sw.postMessage('refresh-shell', [channel.port2]);
+    setTimeout(resolve, 5000);
+  });
+}
+
+/**
  * @param button  the dock's Update button (hidden until there is one)
  * @param beforeReload  () => Promise: save before reloading
  */
@@ -36,6 +51,7 @@ export function watchForUpdates({ button, beforeReload, fetch = globalThis.fetch
   button.addEventListener('click', async () => {
     button.disabled = true;
     await beforeReload();
+    await refreshShell();
     location.reload();
   });
   document.addEventListener('visibilitychange', () => {

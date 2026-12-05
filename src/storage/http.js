@@ -76,11 +76,6 @@ export function createHttpStore({ base = '', fetch = globalThis.fetch.bind(globa
 
 // --- session endpoints (used by the sign-in screen) ---------------------------
 
-export async function getSession(base = '') {
-  const res = await fetch(`${base}/api/session`, { credentials: 'same-origin' });
-  return res.ok ? res.json() : null;
-}
-
 export async function signIn(password, base = '') {
   const res = await fetch(`${base}/api/login`, {
     method: 'POST',

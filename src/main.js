@@ -10,6 +10,7 @@
 // ?debug shows the debug panel; tests set window.__JOURNAL_TEST__. Both expose
 // window.journal (hooks for the console and the browser tests).
 
+import { mark, startupTimes, describeStartup } from './perf.js';
 import './ui/errors.js';
 import './styles.css';
 import { createApp } from './app.js';
@@ -20,12 +21,13 @@ import { todayPT } from './week/dates.js';
 import { installTestHooks } from './dev/hooks.js';
 import { createShortcutsDialog } from './ui/shortcuts.js';
 import { trackDock } from './ui/insets.js';
-import { createHttpStore, getSession, signOut } from './storage/http.js';
+import { createHttpStore, signOut } from './storage/http.js';
 import { createSignIn } from './ui/signin.js';
 import { createDrafts, createMemoryDrafts } from './sync/drafts.js';
 import { watchForUpdates } from './ui/update.js';
 import { setUpBackupMenu } from './ui/backup.js';
 
+mark('script');
 const params = new URLSearchParams(location.search);
 const debugMode = params.has('debug') || !!window.__JOURNAL_TEST__;
 const useServer = !window.__JOURNAL_SEED__ && (import.meta.env.PROD || import.meta.env.VITE_BACKEND === 'server');
@@ -57,9 +59,15 @@ function makeStore(seed) {
     // Signed out mid-session (expired, or "sign out everywhere" elsewhere):
     // show the sign-in screen over the page. Edits stay in the editor and the
     // saver keeps retrying; once signed back in, save right away.
+    // Also how a signed-out start lands here: there's no separate sign-in
+    // check before loading (that would cost a round trip on every start).
     onUnauthorized: () => {
       if (signin.visible) return;
-      signin.show('You were signed out. Sign in to keep saving.').then(() => app?.saver?.flush());
+      const loaded = !!app?.page;
+      signin.show(loaded ? 'You were signed out. Sign in to keep saving.' : '').then(() => {
+        if (loaded) app.saver?.flush();
+        else app?.start(); // the first load was refused: load again, now signed in
+      });
     },
   });
 }
@@ -111,10 +119,9 @@ $('shortcuts-toggle').addEventListener('click', shortcuts.toggle);
 $('shortcuts-link').addEventListener('click', shortcuts.toggle);
 
 if (useServer) {
-  // Offline at startup: skip the sign-in check; the week fails to load and
-  // retries when we're back (and a 401 then brings up the sign-in screen).
-  const session = await getSession().catch(() => 'offline');
-  if (!session) await signin.show();
+  // No sign-in check up front: loading the week is the check (a 401 brings
+  // up the sign-in screen, see makeStore). Offline, the week fails to load
+  // and retries when we're back.
   $('account').hidden = false;
   setUpBackupMenu({ button: $('backup-now'), line: $('backup-status'), menu, notify: (m, ms) => app?.notify(m, ms) });
   $('sign-out').addEventListener('click', async () => {
@@ -133,6 +140,12 @@ if (useServer) {
 }
 
 await boot(window.__JOURNAL_SEED__ ?? (useServer ? undefined : sampleWeeks(todayPT())));
+if (app?.page) {
+  mark('shown');
+  const line = describeStartup(startupTimes());
+  $('startup-time').textContent = line;
+  console.log(`[journal] ${line}`);
+}
 
 // The built app: keep its files on the device (public/sw.js), and offer
 // "Update" when a newer version is deployed.

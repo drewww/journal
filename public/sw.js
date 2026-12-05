@@ -2,16 +2,17 @@
 // device so the installed app opens fast and opens at all on a bad
 // connection. Data never comes from here: /api always goes to the network.
 //
-//   the page (/)        network first; the cached copy if the network fails
-//                       or takes over 3 s
+//   the page (/)        the device copy at once, refreshed from the network
+//                       in the background (network only on the very first visit)
 //   /assets, /icons     cache first (file names carry a content hash)
 //
-// A new version never swaps under a running page: it's picked up on the next
-// load, and the page offers "Update" when it notices one (src/ui/update.js).
+// Opening never waits for the network for the app itself, which matters on a
+// phone. A new version is therefore picked up one start later — and the page
+// offers "Update" as soon as it notices one (src/ui/update.js), which reloads
+// into the refreshed copy.
 
-const CACHE = 'journal-shell-v2';
+const CACHE = 'journal-shell-v3';
 const SHELL = '/';
-const NETWORK_WAIT_MS = 3000;
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
@@ -29,26 +30,43 @@ self.addEventListener('fetch', (e) => {
   else if (/^\/(assets|icons)\//.test(url.pathname) || url.pathname === '/manifest.webmanifest') e.respondWith(file(req));
 });
 
+// "Update" (src/ui/update.js): fetch the new page into the cache now, then
+// answer, so the reload that follows opens the new version.
+self.addEventListener('message', (e) => {
+  if (e.data !== 'refresh-shell') return;
+  e.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    try {
+      const res = await fetch(SHELL, { cache: 'no-store' });
+      if (res.ok) await remember(cache, res, await cache.match(SHELL));
+    } catch { /* offline: the reload gets the copy we have */ }
+    e.ports[0]?.postMessage('done');
+  })());
+});
+
 async function page(req, event) {
   const cache = await caches.open(CACHE);
-  const network = fetch(req).then((res) => {
-    if (res.ok && res.type === 'basic') event.waitUntil(remember(cache, res.clone()));
+  const cached = await cache.match(SHELL);
+  const network = fetch(req).then(async (res) => {
+    if (res.ok && res.type === 'basic') await remember(cache, res.clone(), cached);
     return res;
   });
-  try {
-    const res = await Promise.race([network, new Promise((r) => setTimeout(r, NETWORK_WAIT_MS))]);
-    if (res) return res;
-  } catch {
-    // offline: fall through to the cached copy
-  }
-  return (await cache.match(SHELL)) ?? network;
+  if (!cached) return network;
+  event.waitUntil(network.catch(() => {})); // offline: the copy is all there is
+  return cached;
 }
 
-/** Keep the new page, and drop cached files it no longer uses. */
-async function remember(cache, res) {
+const assetsIn = (html) => html.match(/\/assets\/[^"'\s)]+/g) ?? [];
+
+/**
+ * Keep the new page, and drop cached files neither it nor the copy being
+ * replaced uses. (The page running right now came from that copy and may
+ * still be loading its files.)
+ */
+async function remember(cache, res, previous) {
   const html = await res.clone().text();
+  const used = new Set([...assetsIn(html), ...assetsIn(previous ? await previous.clone().text() : '')]);
   await cache.put(SHELL, res);
-  const used = new Set(html.match(/\/assets\/[^"'\s)]+/g) ?? []);
   for (const key of await cache.keys()) {
     const path = new URL(key.url).pathname;
     if (path.startsWith('/assets/') && !used.has(path)) await cache.delete(key);

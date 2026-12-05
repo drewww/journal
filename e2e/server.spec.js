@@ -307,3 +307,53 @@ test('the menu shows the backup status, and "Back up now" backs up', async ({ br
   await expect(page.locator('#backup-status')).toHaveText('Backed up just now');
   await expect(page.locator('#backup-status')).not.toHaveClass(/warn/);
 });
+
+test('opens from the device copy without waiting for the network; "Update" brings in a new deploy', async ({ browser }) => {
+  const { context, page } = await device(browser);
+  await page.reload(); // now controlled by the service worker
+  await page.waitForFunction(() => window.journal?.page && navigator.serviceWorker.controller);
+  await page.waitForTimeout(500); // its background refresh of the page settles
+
+  // "Deploy" a new version: the page names a new main script (same code) and carries a marker.
+  const main = await page.evaluate(() => document.querySelector('script[type=module][src]').getAttribute('src'));
+  await context.route('**/assets/index-NEWVERSION.js', async (route) =>
+    route.fulfill({ response: await route.fetch({ url: new URL(main, route.request().url()).href }) }));
+  let slow = false;
+  await context.route((url) => url.pathname === '/', async (route) => {
+    if (slow) await new Promise((r) => setTimeout(r, 3000)); // a slow network
+    const html = (await (await route.fetch()).text())
+      .replace(main, '/assets/index-NEWVERSION.js')
+      .replace('<head>', '<head><meta name="test-deploy" content="2">');
+    return route.fulfill({ body: html, contentType: 'text/html' });
+  });
+
+  slow = true;
+  const t0 = Date.now();
+  await page.reload();
+  await page.waitForFunction(() => window.journal?.page);
+  expect(Date.now() - t0).toBeLessThan(2500); // didn't wait for the slow page
+  await expect(page.locator('meta[name=test-deploy]')).toHaveCount(0); // the copy: still the old version
+  slow = false;
+
+  const update = page.getByRole('button', { name: 'Update' });
+  await expect(update).toBeVisible();
+  await update.click();
+  await expect(page.locator('meta[name=test-deploy]')).toHaveCount(1); // reloaded into the new one
+  await page.waitForFunction(() => window.journal?.page);
+});
+
+test('the menu shows how long opening took, and where the time went', async ({ browser }) => {
+  // Not device(): its fake clock replaces the browser's timing data.
+  const context = await browser.newContext({ viewport: { width: 1000, height: 800 } });
+  const page = await context.newPage();
+  await page.addInitScript(() => { window.__JOURNAL_TEST__ = true; });
+  await page.goto('/');
+  await page.getByPlaceholder('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForFunction(() => window.journal?.page);
+  await page.reload();
+  await page.waitForFunction(() => window.journal?.page);
+  await page.locator('#menu-toggle').click();
+  await expect(page.locator('#startup-time'))
+    .toHaveText(/^Opened in \d+ ms: page \d+ · scripts \d+ · week \d+ \(server \d+\) · drawing \d+$/);
+});
