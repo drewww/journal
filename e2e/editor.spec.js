@@ -156,12 +156,6 @@ test.describe('T8 tasks', () => {
   });
 });
 
-test('clicking the space under a day starts a bullet at its end', async ({ page, browserName }) => {
-  await click(page.locator('.day').nth(1).locator('.day-tail'), browserName);
-  const c = await cursor(page);
-  expect([c.day, c.text, c.kind]).toEqual([1, '', 'open']);
-});
-
 test('clicking a day header starts a task at the top of that day', async ({ page, browserName }) => {
   await click(page.locator('.day-header').nth(2), browserName);
   await page.keyboard.type('jot');

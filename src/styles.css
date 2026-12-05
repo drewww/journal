@@ -312,9 +312,7 @@ button.link {
   border-bottom: 1px solid var(--faint);
 }
 .day:first-child > .day-header { margin-top: 12px; } /* sits right under the week header */
-/* The blank space under a day (click it to add a bullet) is the gap between
-   days: one and a half lines. */
-.day-tail { min-height: calc(var(--line) * 1.5em); cursor: text; }
+.day { margin-bottom: 1em; }
 
 .day-header {
   display: flex;

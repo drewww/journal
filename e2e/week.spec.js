@@ -107,10 +107,11 @@ test.describe('layout', () => {
     expect(nav.height).toBeLessThanOrEqual(24); // a small week header
     const firstDay = await page.locator('.day-header').first().boundingBox();
     expect(firstDay.y - (nav.y + nav.height)).toBeLessThanOrEqual(14); // close under it
-    // Between days: one and a half lines, from the last line of a day to the next day's header.
-    const lastLine = await page.locator('.day').nth(0).locator('.ProseMirror p').last().boundingBox(); // one line
+    // Between days: 1em (the text size), from the last line of a day to the next day's header.
+    const lastLine = await page.locator('.day').nth(0).locator('.ProseMirror p').last().boundingBox();
     const nextDay = await page.locator('.day').nth(1).locator('.day-header').boundingBox();
-    expect(Math.abs(nextDay.y - (lastLine.y + lastLine.height) - 1.5 * lastLine.height)).toBeLessThanOrEqual(1);
+    const em = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.day')).fontSize));
+    expect(Math.abs(nextDay.y - (lastLine.y + lastLine.height) - em)).toBeLessThanOrEqual(1);
   });
 
   test('the menu holds export and shortcuts; Escape closes it', async ({ page, browserName }) => {
@@ -260,7 +261,12 @@ test.describe('typing always lands somewhere visible', () => {
   test('jumping to a day shows its header fully, at the top of the window', async ({ page }) => {
     await page.setViewportSize({ width: 1000, height: 320 });
     await place(page, 0, 'short', 0);
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    // Scroll Tuesday's header just out of view above (extra room below so the page can scroll that far).
+    await page.evaluate(() => {
+      document.querySelector('#week').style.paddingBottom = '100vh';
+      const header = document.querySelectorAll('.day-header')[1];
+      window.scrollTo(0, header.getBoundingClientRect().top + window.scrollY + 40);
+    });
     const headerTop = () => page.evaluate(() => document.querySelectorAll('.day-header')[1].getBoundingClientRect().top);
     expect(await headerTop()).toBeLessThan(0); // setup: header scrolled away above
     await page.keyboard.press('ControlOrMeta+Alt+ArrowDown');

@@ -111,13 +111,6 @@ test('a single tap still places the caret where you tap', async ({ page }) => {
   expect(c.offset).toBeGreaterThan(10);
 });
 
-test('tapping the space under a day starts a bullet there', async ({ page }) => {
-  await page.locator('.day').nth(2).locator('.day-tail').tap();
-  await page.keyboard.type('later that day');
-  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday', '[ ] later that day']);
-  expect((await cursor(page)).day).toBe(2);
-});
-
 test('toolbar buttons act on the focused bullet', async ({ page }) => {
   await place(page, 2, 'second of Monday', 3);
   await page.getByRole('button', { name: 'Indent' }).tap();

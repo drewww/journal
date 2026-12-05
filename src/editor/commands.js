@@ -80,10 +80,6 @@ export const del = (state, dispatch) => {
   return true;
 };
 
-/** New task at the end of the day (or reuse a trailing blank bullet). */
-export const appendBullet = (state, dispatch) =>
-  applyTreeResult(state, dispatch, T.appendBullet(docToTree(state.doc), getCtx()));
-
 /** New task at the top of the day (or reuse a leading blank bullet). */
 export const prependBullet = (state, dispatch) =>
   applyTreeResult(state, dispatch, T.prependBullet(docToTree(state.doc), getCtx()));

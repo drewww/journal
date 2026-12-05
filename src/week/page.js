@@ -6,7 +6,7 @@ import { Selection, TextSelection } from 'prosemirror-state';
 import { undo as historyUndo, redo as historyRedo } from 'prosemirror-history';
 import { createDayEditor, setSelection } from '../editor/editor.js';
 import { docToTree, treeToDoc, replaceDocTr, selectCursor, cursorInfo } from '../editor/convert.js';
-import { getCtx, appendBullet, prependBullet, applyTreeResult, moveUp, moveDown } from '../editor/commands.js';
+import { getCtx, prependBullet, applyTreeResult, moveUp, moveDown } from '../editor/commands.js';
 import { isBlockSelection, blockRoots } from '../editor/blockselect.js';
 import { takeBullets, placeBullets } from '../editor/tree.js';
 import { nowISO } from '../editor/ids.js';
@@ -190,15 +190,11 @@ export function createWeekPage(root, { doc: week, today, onChange, onSelect, scr
     if (date === today) header.dataset.today = '';
     const body = document.createElement('div');
     body.className = 'day-body';
-    // The blank space under a day: tap it to start a new bullet there.
-    const tail = document.createElement('div');
-    tail.className = 'day-tail';
-    section.append(header, body, tail);
+    section.append(header, body);
     root.append(section);
 
     const day = { date, saved: week.days[date] ?? [], view: null, header };
-    header.addEventListener('click', () => addToDay(day, 'top'));
-    tail.addEventListener('click', () => addToDay(day, 'bottom'));
+    header.addEventListener('click', () => addToTop(day));
     day.view = createDayEditor({
       place: body,
       tree: dayFromJSON(day.saved, ctx),
@@ -236,11 +232,11 @@ export function createWeekPage(root, { doc: week, today, onChange, onSelect, scr
     return day ? { date: day.date, view: day.view } : null;
   }
 
-  /** New task at the top or bottom of a day (reusing a blank one there), focused. */
-  function addToDay(day, where) {
+  /** New task at the top of a day (reusing a blank one there), focused. */
+  function addToTop(day) {
     goalX = null;
     day.view.focus();
-    (where === 'top' ? prependBullet : appendBullet)(day.view.state, day.view.dispatch);
+    prependBullet(day.view.state, day.view.dispatch);
   }
 
   // Touch: double-tap a bullet to put the caret at the start of its text.
@@ -368,7 +364,7 @@ export function createWeekPage(root, { doc: week, today, onChange, onSelect, scr
     focusDay,
     activeDayIndex,
     applyRemote,
-    addToTop: () => days[0] && addToDay(days[0], 'top'),
+    addToTop: () => days[0] && addToTop(days[0]),
     destroy() {
       for (const d of days) d.view.destroy();
       root.replaceChildren();

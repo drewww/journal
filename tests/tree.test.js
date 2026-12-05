@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   splitBullet, mergeBackward, mergeForward, indent, outdent, moveUp, moveDown,
-  setKind, toggledTaskKind, toggledDoneKind, deleteBullets, insertBullets, locate, appendBullet, prependBullet,
+  setKind, toggledTaskKind, toggledDoneKind, deleteBullets, insertBullets, locate, prependBullet,
   takeBullets, placeBullets,
 } from '../src/editor/tree.js';
 import { testCtx, outline, show, trim } from './helpers.js';
@@ -69,23 +69,6 @@ describe('splitBullet (Enter)', () => {
     expectTree(splitBullet(outline('[ ] e:'), { id: 'e', offset: 0 }, testCtx()), `
       [ ] e:
       [ ] x1:`);
-  });
-});
-
-describe('appendBullet (+ button / tap below a day)', () => {
-  it('adds an open task at the end of the day', () => {
-    const res = appendBullet(outline('[ ] a\n  b'), testCtx());
-    expectTree(res, `
-      [ ] a
-        b
-      [ ] x1:`);
-    expect(res.cursor).toEqual({ id: 'x1', offset: 0 });
-  });
-
-  it('reuses a trailing blank bullet instead of piling up empties', () => {
-    const res = appendBullet(outline('[ ] a\n[ ] e:'), testCtx());
-    expectTree(res, '[ ] a\n[ ] e:');
-    expect(res.cursor).toEqual({ id: 'e', offset: 0 });
   });
 });
 

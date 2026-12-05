@@ -33,7 +33,6 @@ export const SHORTCUTS = [
   ]],
   ['Mouse & touch', [
     ['Click a day’s header', 'New task at the top of that day'],
-    ['Click below a day', 'New bullet at the end of that day'],
     ['Click a checkbox', 'Mark done / not done'],
     ['Double-tap a bullet', 'Cursor to the start of it (touch)'],
   ]],
