@@ -37,11 +37,12 @@ export function createFakeGitHub({ repo = 'me/journal-backup', token = 'test-tok
     await ready;
     calls.push(`${method} ${path}`);
     if (auth !== `Bearer ${token}`) return reply(401, { message: 'Bad credentials' });
+    if (method === 'GET' && path === '/user') return reply(200, { login: repo.split('/')[0] });
     const prefix = `/repos/${repo}`;
     if (!path.startsWith(prefix)) return reply(404, { message: 'Not Found' });
     const p = path.slice(prefix.length);
     let m;
-    if (method === 'GET' && p === '') return reply(200, { default_branch: 'main' });
+    if (method === 'GET' && p === '') return reply(200, { default_branch: 'main', full_name: repo, private: true });
     if (method === 'GET' && (m = p.match(/^\/git\/ref\/heads\/(.+)$/))) {
       if (!refs.size) return reply(409, { message: 'Git Repository is empty.' });
       return refs.has(m[1]) ? reply(200, { object: { sha: refs.get(m[1]) } }) : reply(404, { message: 'Not Found' });

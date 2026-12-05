@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { backupFiles, pushToGitHub, blobSha, runBackup, GitHubError } from '../server/src/backup.js';
+import { backupFiles, pushToGitHub, blobSha, runBackup, GitHubError, normalizeRepo, checkGitHubAccess } from '../server/src/backup.js';
 import { createFakeGitHub } from './fake-github.js';
 import { EXPORT_FORMAT, importAll } from '../src/export/export.js';
 import { createMemoryStore } from '../src/storage/memory.js';
@@ -138,5 +138,37 @@ describe('runBackup', () => {
     const res = await runBackup(env(gh, { GITHUB_TOKEN: undefined }), { fetch: gh.fetch, now });
     expect(res).toMatchObject({ ok: false, configured: false });
     expect(gh.calls).toEqual([]);
+  });
+});
+
+describe('setting up', () => {
+  it('takes the repo however it was pasted', () => {
+    for (const input of [
+      'me/journal-backup', '  me/journal-backup\n', 'https://github.com/me/journal-backup',
+      'https://github.com/me/journal-backup/', 'github.com/me/journal-backup.git', 'git@github.com:me/journal-backup.git',
+    ]) expect(normalizeRepo(input), input).toBe('me/journal-backup');
+    for (const input of ['', 'journal-backup', 'https://github.com/me', 'me/journal backup', undefined]) {
+      expect(normalizeRepo(input), String(input)).toBeNull();
+    }
+  });
+
+  it('checks the token and the repo, and says which is wrong', async () => {
+    const gh = createFakeGitHub();
+    const check = (repo, token) => checkGitHubAccess({ repo, token, fetch: gh.fetch });
+    expect(await check('me/journal-backup', 'test-token')).toEqual({ ok: true, login: 'me', repo: 'me/journal-backup', private: true });
+    expect((await check('me/journal-backup', 'typo')).problem).toMatch(/doesn’t accept this token/);
+    const wrong = await check('me/journal-backups', 'test-token');
+    expect(wrong.ok).toBe(false);
+    expect(wrong.problem).toMatch(/belonging to me\) can’t see me\/journal-backups.*Only select repositories/);
+  });
+
+  it('a pasted URL or stray whitespace in the stored settings still works', async () => {
+    const gh = createFakeGitHub();
+    const res = await runBackup({
+      DB: fakeDB([row(W49)]), GITHUB_TOKEN: ' test-token\n', BACKUP_REPO: 'https://github.com/me/journal-backup.git',
+    }, { fetch: gh.fetch });
+    expect(res).toMatchObject({ ok: true });
+    const bad = await runBackup({ DB: fakeDB([]), GITHUB_TOKEN: 't', BACKUP_REPO: 'journal-backup' }, { fetch: gh.fetch });
+    expect(bad.detail).toBe('BACKUP_REPO should look like owner/name, not "journal-backup"');
   });
 });

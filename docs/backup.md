@@ -40,18 +40,21 @@ settings → Personal access tokens → Fine-grained tokens → Generate new tok
      (Metadata: Read-only gets added automatically). Nothing else.
    - Generate token, and copy it.
 
-**4. Give both settings to the Worker**, in your own Terminal (they're stored as
-encrypted Worker secrets, never in the code):
+**4. Give both settings to the Worker**, in your own Terminal:
 
     cd ~/Documents/notepad
-    npm --prefix server run backup:token     # paste the token
-    npm --prefix server run backup:repo      # type: your-github-username/journal-backup
+    npm --prefix server run backup:setup
+
+It asks for the repo (`owner/name`, or just paste the repo's URL) and the
+token, shows you what you entered, checks both with GitHub, and only then
+stores them as encrypted Worker secrets. Cloudflare secrets can't be read
+back; if something's wrong, just run it again.
 
 **5. Check it.** In the app: ☰ → **Back up to GitHub now**. It should say
 "Backed up (N files updated)", and the repo should have the files. From then
 on it runs nightly.
 
-**Renewing the token:** make a new one the same way, then run `backup:token` again.
+**Renewing the token:** make a new one the same way, then run `backup:setup` again.
 
 ## Restoring
 

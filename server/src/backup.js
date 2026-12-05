@@ -55,6 +55,45 @@ export class GitHubError extends Error {
   }
 }
 
+/**
+ * "owner/name" from what people actually paste: a full GitHub URL, a clone
+ * URL, a trailing ".git" or slash, stray spaces. Null if it isn't one.
+ */
+export function normalizeRepo(input) {
+  const s = String(input ?? '').trim()
+    .replace(/^(https?:\/\/)?(www\.)?github\.com[/:]/i, '')
+    .replace(/^git@github\.com:/i, '')
+    .replace(/\.git$/i, '')
+    .replace(/\/+$/, '');
+  return /^[\w.-]+\/[\w.-]+$/.test(s) ? s : null;
+}
+
+/**
+ * Check a token and repo before saving them (tools/backup-setup.mjs).
+ * Returns { ok: true, login, repo, private } or { ok: false, problem }.
+ */
+export async function checkGitHubAccess({ repo, token, fetch = globalThis.fetch, api = 'https://api.github.com' }) {
+  const get = (path) => fetch(`${api}${path}`, {
+    headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'user-agent': 'journal-backup' },
+  });
+  const user = await get('/user');
+  if (user.status === 401) return { ok: false, problem: 'GitHub doesn’t accept this token: it’s mistyped, expired, or was deleted.' };
+  if (!user.ok) return { ok: false, problem: `GitHub said ${user.status} when checking the token.` };
+  const { login } = await user.json();
+  const res = await get(`/repos/${repo}`);
+  if (res.status === 404) {
+    return {
+      ok: false,
+      problem: `The token (belonging to ${login}) can’t see ${repo}. Either the repo name is wrong, or the token `
+        + 'wasn’t given access to it: on the token’s page, Repository access → Only select repositories → '
+        + `pick the repo. (The token’s Resource owner must also be the account that owns the repo.)`,
+    };
+  }
+  if (!res.ok) return { ok: false, problem: `GitHub said ${res.status} when looking up ${repo}.` };
+  const info = await res.json();
+  return { ok: true, login, repo: info.full_name, private: info.private };
+}
+
 /** Git's id for a file's content: SHA-1 of "blob <size>\0<bytes>". */
 export async function blobSha(content) {
   const bytes = new TextEncoder().encode(content);
@@ -134,10 +173,12 @@ export async function runBackup(env, { fetch = globalThis.fetch, now = () => new
   } else {
     try {
       const { results } = await env.DB.prepare('SELECT id, doc, version, updated_at FROM weeks').all();
+      const repo = normalizeRepo(env.BACKUP_REPO);
+      if (!repo) throw new Error(`BACKUP_REPO should look like owner/name, not "${env.BACKUP_REPO}"`);
       const { commit, changed } = await pushToGitHub({
         files: backupFiles(results),
-        repo: env.BACKUP_REPO,
-        token: env.GITHUB_TOKEN,
+        repo,
+        token: env.GITHUB_TOKEN.trim(),
         message: `Backup ${at.slice(0, 10)}: ${results.length} weeks`,
         fetch,
         api: env.GITHUB_API || undefined,
