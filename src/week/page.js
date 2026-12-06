@@ -350,6 +350,57 @@ export function createWeekPage(root, { doc: week, today, onChange, scrollInsets,
     return 'top';
   }
 
+  /**
+   * Bullets leaving for another week slide off the page sideways (dir 1:
+   * right, toward a later week; -1: left, toward an earlier one), then the
+   * gap they leave closes. They stay in the doc meanwhile, only out of sight:
+   * once the move has gone through, await `finished`, removeBullets, then
+   * clear(); if it didn't, clear() brings them back. `finished` resolves at
+   * once with "reduce motion".
+   */
+  function slideOut(ids, dir) {
+    const lis = days.flatMap((d) => bulletDoms(d.view, ids));
+    if (!lis.length || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return { finished: Promise.resolve(), clear() {} };
+    }
+    document.documentElement.classList.add('sliding-out');
+    const anims = [];
+    const finished = Promise.all(lis.map(async (li) => {
+      const r = li.getBoundingClientRect();
+      const dx = dir > 0 ? innerWidth - r.left : -r.right; // just past the window's edge
+      const slide = li.animate([
+        { transform: 'translateX(0)', opacity: 1 },
+        { transform: `translateX(${dx}px)`, opacity: 0 },
+      ], { duration: 260, easing: 'cubic-bezier(.5, 0, .75, 0)', fill: 'forwards' });
+      anims.push(slide);
+      await slide.finished;
+      const cs = getComputedStyle(li);
+      const close = li.animate([
+        { height: `${r.height}px`, marginTop: cs.marginTop, marginBottom: cs.marginBottom, overflow: 'hidden' },
+        { height: '0px', marginTop: '0px', marginBottom: '0px', overflow: 'hidden' },
+      ], { duration: 160, easing: 'ease-out', fill: 'forwards' });
+      anims.push(close);
+      await close.finished;
+    })).catch(() => {}); // cleared early
+    const clear = () => {
+      for (const a of anims) a.cancel();
+      document.documentElement.classList.remove('sliding-out');
+    };
+    return { finished, clear };
+  }
+
+  /** The <li> of each of these bullets in `view`. */
+  function bulletDoms(view, ids) {
+    const out = [];
+    view.state.doc.descendants((node, pos) => {
+      if (node.type.name !== 'bullet' || !ids.includes(node.attrs.id)) return true;
+      const dom = view.nodeDOM(pos);
+      if (dom) out.push(dom);
+      return false; // its children go with it
+    });
+    return out;
+  }
+
   /** Take bullets out of whichever days hold them (after they were moved to another week). */
   function removeBullets(ids) {
     for (const day of days) {
@@ -368,6 +419,7 @@ export function createWeekPage(root, { doc: week, today, onChange, scrollInsets,
     selectedIds,
     moveToTopOf,
     removeBullets,
+    slideOut,
     moveBullet,
     activeView: () => active,
     snapshot,

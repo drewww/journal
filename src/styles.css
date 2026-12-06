@@ -550,3 +550,7 @@ li.bullet[data-action]::after {
 /* No text selection, caret placement or callout from a long press that may
    become ours. (Editable text doesn't inherit user-select, hence the *.) */
 .gesture-hold .page, .gesture-hold .page * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+/* A bullet sliding off to another week (week/page.js slideOut) mustn't
+   widen the page on its way out. */
+.sliding-out, .sliding-out body { overflow-x: clip; }

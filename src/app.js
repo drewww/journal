@@ -320,13 +320,25 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
     }
     const ids = page.selectedIds(view);
     if (!ids.length) return;
+    moving = true;
+    try {
+      await sendAway(ids, date, target, label);
+    } finally {
+      moving = false;
+    }
+  }
+
+  async function sendAway(ids, date, target, label) {
     const fromWeek = weekId;
     const nodes = findBullets(page.snapshot(), ids);
-    moving = true;
+    // Off the side of the page, toward the week they're going to; they come
+    // back if the move fails.
+    const slide = page.slideOut(ids, compareWeeks(target, fromWeek));
     try {
       let res = await store.getWeek(target);
       const draft = await drafts.get(target).catch(() => null);
       if (draft && !sameDoc(draft.doc, res.doc ?? emptyWeek(target))) {
+        slide.clear();
         return notify('Not moved: that week has unsaved changes on this device. Open it first.');
       }
       for (let tries = 1; ; tries++) {
@@ -337,12 +349,13 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
       }
     } catch (err) {
       console.warn('[journal] move to', date, err);
+      slide.clear();
       return notify(navigator.onLine === false ? 'Not moved: offline' : 'Not moved — try again');
-    } finally {
-      moving = false;
     }
+    if (weekId === fromWeek && page) await slide.finished;
     if (weekId === fromWeek && page) page.removeBullets(ids);
     else await removeFromStoredWeek(fromWeek, ids); // you left the week meanwhile
+    slide.clear();
     notify(nodes.length > 1 ? `Moved ${nodes.length} to ${label}` : `Moved to ${label}`);
   }
 

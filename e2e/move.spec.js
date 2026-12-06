@@ -157,6 +157,24 @@ test.describe('from an older week', () => {
     await expect(notice(page)).toHaveText(/Not moved/);
     expect(await outline(page, 4)).toEqual(['[ ] from last week', '  its note', '[ ] stays behind']);
     expect((await stored(page, '2026-W49')).days['2026-12-02'][0].text).not.toBe('from last week');
+    // It started sliding off the page; it's back where it was, in sight.
+    const li = page.locator('li.bullet', { hasText: 'from last week' }).first();
+    expect(await li.evaluate((el) => el.getAnimations().length)).toBe(0);
+    await expect(li).toBeInViewport();
+  });
+
+  test('a bullet leaving for another week slides off the page toward it, then is gone', async ({ page }) => {
+    await page.evaluate(() => {
+      const store = window.journal.store;
+      const put = store.putWeek.bind(store);
+      store.putWeek = (...args) => new Promise((ok) => setTimeout(() => ok(put(...args)), 300));
+    });
+    await place(page, 4, 'from last week');
+    await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
+    const li = page.locator('li.bullet', { hasText: 'from last week' }).first();
+    await expect.poll(() => li.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m41)).toBeGreaterThan(0);
+    await expect(notice(page)).toHaveText('Moved to today');
+    expect(await outline(page, 4)).toEqual(['[ ] stays behind']);
   });
 
   test('someone else saving this week at the same moment: the move goes on top of theirs', async ({ page }) => {
