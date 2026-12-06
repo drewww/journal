@@ -178,3 +178,54 @@ test('the toolbar has no new-task, done or undo buttons (the header, checkbox an
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   }
 });
+
+// A real (CDP) one-finger drag from the middle of a bullet's text.
+async function swipe(page, text, dx, { dy = 0, steps = 8 } = {}) {
+  const box = await text.boundingBox();
+  const x = box.x + box.width / 2;
+  const y = box.y + Math.min(box.height / 2, 10);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, px, py) => cdp.send('Input.dispatchTouchEvent', {
+    type, touchPoints: type === 'touchEnd' ? [] : [{ x: px, y: py }],
+  });
+  await touch('touchStart', x, y);
+  for (let i = 1; i <= steps; i++) await touch('touchMove', x + (dx * i) / steps, y + (dy * i) / steps);
+  await touch('touchEnd');
+  await cdp.detach();
+}
+const bulletText = (page, day, i) => page.locator('.day').nth(day).locator('li.bullet p').nth(i);
+
+test('swiping a bullet right indents it; left outdents it', async ({ page }) => {
+  await bulletText(page, 2, 1).scrollIntoViewIfNeeded();
+  await swipe(page, bulletText(page, 2, 1), 80);
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', '  second of Monday']);
+  await swipe(page, bulletText(page, 2, 1), -80);
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
+});
+
+test('a short swipe or a mostly vertical drag does nothing', async ({ page }) => {
+  await bulletText(page, 2, 1).scrollIntoViewIfNeeded();
+  await swipe(page, bulletText(page, 2, 1), 30);
+  await swipe(page, bulletText(page, 2, 1), 70, { dy: 120 });
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
+  await expect(page.locator('li.bullet.swiping, li.bullet.swipe-armed')).toHaveCount(0);
+});
+
+test('swiping moves the swiped bullet and leaves the caret where it was', async ({ page }) => {
+  await place(page, 2, 'first of Monday', 5);
+  await bulletText(page, 2, 1).scrollIntoViewIfNeeded();
+  await swipe(page, bulletText(page, 2, 1), 80);
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', '  second of Monday']);
+  const c = await cursor(page);
+  expect([c.focused, c.text, c.offset]).toEqual([true, 'first of Monday', 5]);
+  await page.getByRole('button', { name: 'Undo' }).tap();
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
+});
+
+test('swiping with no editor focused does not focus one (keyboard stays down)', async ({ page }) => {
+  await page.evaluate(() => document.activeElement?.blur());
+  await bulletText(page, 2, 1).scrollIntoViewIfNeeded();
+  await swipe(page, bulletText(page, 2, 1), 80);
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', '  second of Monday']);
+  expect(await page.evaluate(() => document.activeElement?.classList.contains('ProseMirror'))).toBe(false);
+});

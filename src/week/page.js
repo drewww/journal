@@ -11,6 +11,7 @@ import { takeBullets, placeBullets } from '../editor/tree.js';
 import { nowISO } from '../editor/ids.js';
 import { dayFromJSON, dayToJSON, SCHEMA_VERSION } from './serialize.js';
 import { formatDayHeader, daysToShow } from './dates.js';
+import { attachSwipe } from './swipe.js';
 
 /**
  * @param root      element to render into
@@ -229,6 +230,8 @@ export function createWeekPage(root, { doc: week, today, onChange, scrollInsets 
     day.view.focus();
     prependBullet(day.view.state, day.view.dispatch);
   }
+
+  attachSwipe(root, (el) => days.find((d) => d.view.dom.contains(el))?.view ?? null);
 
   // Touch: double-tap a bullet to put the caret at the start of its text.
   // (Replaces iOS's double-tap word selection inside bullets; long-press

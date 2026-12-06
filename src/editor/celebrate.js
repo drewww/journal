@@ -50,7 +50,7 @@ function ripple(marker) {
  * The label is created fresh, kept out of layout (display: none, so it can't
  * take focus either) and removed right away.
  */
-function haptic(view) {
+export function haptic(view) {
   if (navigator.vibrate) {
     navigator.vibrate(10);
     return;

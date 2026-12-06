@@ -492,3 +492,11 @@ li.bullet {
 }
 @keyframes fx-strike { to { transform: scaleX(1); } }
 
+
+/* Swipe a bullet sideways to indent / outdent it (week/swipe.js). Vertical
+   pans stay the browser's; horizontal ones are ours. */
+@media (pointer: coarse) {
+  .ProseMirror li.bullet { touch-action: pan-y pinch-zoom; }
+}
+li.bullet.swiping { background: var(--paper); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
+li.bullet.swipe-armed { background: var(--select); }
