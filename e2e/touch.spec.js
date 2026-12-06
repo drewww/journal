@@ -159,9 +159,23 @@ test('toolbar: ↑ carries a bullet into the day above, ↓ back down', async ({
   expect((await cursor(page)).focused).toBe(true);
 });
 
-test('the toolbar is just task / note, ↑ and ↓ (the header, checkbox, keyboard and gestures cover the rest)', async ({ page }) => {
+test('toolbar: delete removes the bullet under the caret', async ({ page }) => {
+  await place(page, 2, 'second of Monday', 3);
+  await page.getByRole('button', { name: 'Delete bullet' }).tap();
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday']);
+  const c = await cursor(page);
+  expect([c.focused, c.text]).toEqual([true, 'first of Monday']);
+});
+
+test('the toolbar is just task / note, ↑, ↓ and delete (the header, checkbox, keyboard and gestures cover the rest)', async ({ page }) => {
   const names = await page.locator('.toolbar button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')));
-  expect(names).toEqual(['Task / note', 'Move up', 'Move down']);
+  expect(names).toEqual(['Task / note', 'Move up', 'Move down', 'Delete bullet']);
+});
+
+test('the toolbar buttons sit together at the left', async ({ page }) => {
+  const boxes = await page.locator('.toolbar button').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect()));
+  expect(boxes[0].left).toBeLessThan(20);
+  for (let i = 1; i < boxes.length; i++) expect(boxes[i].left - boxes[i - 1].right).toBeLessThan(10);
 });
 
 test('the menu\'s "Gestures & shortcuts" lists the touch gestures first', async ({ page }) => {

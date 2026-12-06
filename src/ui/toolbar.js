@@ -3,6 +3,9 @@
 
 import * as C from '../editor/commands.js';
 
+// An outline icon rather than 🗑, which phones draw as a colour emoji.
+const TRASH = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
+
 /**
  * No "new task", "done" or "undo" buttons: tapping a day's header, the
  * checkbox, and the keyboard's own undo cover those. No indent / outdent,
@@ -24,6 +27,7 @@ export function createToolbar({ getView, getPage }) {
     ['☐', 'Task / note', onView(C.toggleTask)],
     ['↑', 'Move up', onPage((page, view) => page.moveBullet(view, 'up'))],
     ['↓', 'Move down', onPage((page, view) => page.moveBullet(view, 'down'))],
+    [TRASH, 'Delete bullet', onView(C.deleteBullet)],
   ];
 
   const bar = document.createElement('div');
@@ -31,7 +35,7 @@ export function createToolbar({ getView, getPage }) {
   for (const [label, title, run] of actions) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.textContent = label;
+    if (label.startsWith('<')) btn.innerHTML = label; else btn.textContent = label;
     btn.title = title;
     btn.setAttribute('aria-label', title);
     // Mouse: don't steal focus; act on click.

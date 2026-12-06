@@ -513,13 +513,16 @@ li.bullet {
 .toolbar {
   flex: 1;
   display: flex;
-  justify-content: space-between;
+  gap: 4px;
   min-width: 0;
 }
 .toolbar button {
-  flex: 1;
-  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
   height: 40px;
+  padding: 0;
   font-size: 19px;
   color: var(--ink);
   background: none;

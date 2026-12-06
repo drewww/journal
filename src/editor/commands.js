@@ -51,6 +51,14 @@ export const deleteBlock = (state, dispatch) => {
   return applyTreeResult(state, dispatch, T.deleteBullets(docToTree(state.doc), ids, getCtx()));
 };
 
+/** The toolbar's delete: the selected bullets, or the one under the caret (with its children). */
+export const deleteBullet = (state, dispatch) => {
+  if (isBlockSelection(state.selection)) return deleteBlock(state, dispatch);
+  const cur = cursorInfo(state);
+  if (!cur) return false;
+  return applyTreeResult(state, dispatch, T.deleteBullets(docToTree(state.doc), [cur.id], getCtx()));
+};
+
 export const enter = (state, dispatch, view) => {
   if (isBlockSelection(state.selection)) return true;
   if (!state.selection.empty && view) {
