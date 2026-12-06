@@ -21,9 +21,12 @@
 // the bullet under the finger on lift would be the one acted on.
 //
 // A press on the caret's own line is left to the system, so press-and-hold
-// still places the caret precisely there. A press anywhere else turns off text
-// selection from the moment the finger lands, so iOS's long-press (caret
-// placement, the loupe, the callout) doesn't start under ours.
+// still places the caret precisely there. Anywhere else, text selection is
+// turned off when our hold begins (HOLD ms, ahead of iOS's own long-press),
+// so the loupe and callout don't start under ours. Not earlier: turning it
+// off on the focused editor as the finger lands broke swipes on iOS.
+//
+// A sideways drag after a hold is still a swipe (people often pause first).
 //
 // While held, the page doesn't scroll: iOS may already have begun a scroll
 // from the finger's drift during the hold, and once it has, cancelling touch
@@ -171,6 +174,7 @@ export function attachGestures(target, { focusedView, canMove, onMove, onSend })
     lockScroll();
     g.can = { up: canMove(g.view, 'up'), down: canMove(g.view, 'down') };
     li.classList.add('held');
+    document.documentElement.classList.add('gesture-hold');
     haptic(g.view);
   };
 
@@ -189,8 +193,6 @@ export function attachGestures(target, { focusedView, canMove, onMove, onSend })
       // Where the caret is now is what the gesture acts on (see pin).
       sel: view.state.selection, doc: view.state.doc, cur: cursorInfo(view.state),
     };
-    // Pre-empt iOS's long-press now: it would start before our hold does.
-    if (canHold) document.documentElement.classList.add('gesture-hold');
     g.timer = setTimeout(hold, HOLD);
   };
 
@@ -201,7 +203,24 @@ export function attachGestures(target, { focusedView, canMove, onMove, onSend })
     setAction(can && Math.abs(dx) >= g.step ? (dir > 0 ? 'indent' : 'outdent') : null);
   };
 
+  const startSwipe = (li) => {
+    g.mode = 'swipe';
+    g.li = li;
+    g.step = parseFloat(getComputedStyle(li).paddingLeft); // one level of indent
+    g.can = { 1: shiftBullet(g.view, 1, null), [-1]: shiftBullet(g.view, -1, null) };
+    li.classList.remove('held');
+    li.style.transform = '';
+    li.classList.add('swiping');
+  };
+
+  const sideways = (dx, dy) => Math.abs(dx) >= SLOP && Math.abs(dx) > 1.5 * Math.abs(dy);
+
   const heldMove = (dx, dy) => {
+    // Held, then dragged sideways (before anything vertical armed): a swipe.
+    if (!g.action && sideways(dx, dy)) {
+      startSwipe(g.li);
+      return swipeMove(dx);
+    }
     const dir = dy < 0 ? 'up' : 'down';
     const send = dir === 'up' ? 'next' : 'today';
     const canMoveThere = g.can[dir];
@@ -239,12 +258,8 @@ export function attachGestures(target, { focusedView, canMove, onMove, onSend })
       clearTimeout(g.timer);
       pin();
       const li = caretBullet(g.view);
-      if (Math.abs(dx) <= 1.5 * Math.abs(dy) || !li) return release(); // a scroll
-      g.mode = 'swipe';
-      g.li = li;
-      g.step = parseFloat(getComputedStyle(li).paddingLeft); // one level of indent
-      g.can = { 1: shiftBullet(g.view, 1, null), [-1]: shiftBullet(g.view, -1, null) };
-      li.classList.add('swiping');
+      if (!sideways(dx, dy) || !li) return release(); // a scroll
+      startSwipe(li);
     }
     if (e.cancelable) e.preventDefault();
     pin();

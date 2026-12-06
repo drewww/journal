@@ -443,9 +443,8 @@ test('the hold highlights before any movement; letting go there does nothing', a
   expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
 });
 
-test('a hold that drags sideways or not far enough does nothing', async ({ page }) => {
+test('a hold that doesn\'t drag far enough does nothing', async ({ page }) => {
   await place(page, 2, 'second of Monday');
-  await holdAndDrag(page, bulletText(page, 0, 2), { dx: 100 });
   await holdAndDrag(page, bulletText(page, 0, 2), { dy: -25, wait: ESCALATED });
   await expect(page.locator('#notice')).toBeHidden();
   expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
@@ -470,7 +469,7 @@ test('pressing on the caret\'s own line is left to the system (precise caret pla
   await expect(page.locator('#notice')).toBeHidden();
 });
 
-test('pressing elsewhere turns off text selection at once, and restores it after', async ({ page }) => {
+test('text selection stays on as the finger lands; goes off once held; back on after', async ({ page }) => {
   await place(page, 2, 'second of Monday');
   const box = await bulletText(page, 0, 2).boundingBox();
   const cdp = await page.context().newCDPSession(page);
@@ -479,10 +478,22 @@ test('pressing elsewhere turns off text selection at once, and restores it after
   });
   const selectable = () => page.evaluate(() => getComputedStyle(document.querySelector('.ProseMirror p')).webkitUserSelect);
   await touch('touchStart');
+  expect(await selectable()).not.toBe('none'); // (turning it off here broke swipes on iOS)
+  await page.waitForTimeout(500);
   expect(await selectable()).toBe('none');
   await touch('touchEnd');
   await cdp.detach();
   expect(await selectable()).not.toBe('none');
+});
+
+test('pausing before a swipe still indents / outdents', async ({ page }) => {
+  await place(page, 2, 'second of Monday', 3);
+  await holdAndDrag(page, bulletText(page, 0, 2), { dx: 80 });
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', '  second of Monday']);
+  await holdAndDrag(page, bulletText(page, 0, 2), { dx: -80 });
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
+  const c = await cursor(page);
+  expect([c.focused, c.text, c.offset]).toEqual([true, 'second of Monday', 3]);
 });
 
 // iOS's long-press loupe drags the caret along under the finger, even into
@@ -540,8 +551,7 @@ test('while held the page doesn\'t scroll; after letting go it does again', asyn
   await expect(page.locator('html')).toHaveClass(/gesture-lock/);
   // A scroll that gets through anyway (iOS, mid-gesture) is undone.
   await page.evaluate(() => window.scrollBy(0, 200));
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(before);
   await lift.moveTo(0, -5);
   await lift();
   await expect(page.locator('html')).not.toHaveClass(/gesture-lock/);

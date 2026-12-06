@@ -12,6 +12,8 @@
 
 import { mark, startupTimes, describeStartup } from './perf.js';
 import './ui/errors.js';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/fraunces/opsz.css';
 import './styles.css';
 import { createApp } from './app.js';
 import { createMemoryStore } from './storage/memory.js';
