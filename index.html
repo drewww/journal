@@ -36,6 +36,8 @@
       </nav>
       <div id="conflict" class="conflict" role="alert" hidden></div>
       <div id="week"></div>
+      <!-- Search results (Enter in the search palette): src/ui/search.js -->
+      <section id="search-view" class="search-view" aria-label="Search results" hidden></section>
     </main>
     <!-- Pinned to the bottom of the window (above the keyboard on phones). -->
     <div class="dock">
@@ -47,6 +49,8 @@
     </div>
     <!-- The calendar (⌘J or the week label): src/ui/calendar.js -->
     <div id="calendar" class="calendar" popover role="dialog" aria-label="Jump to a week"></div>
+    <!-- Search (⌘K): src/ui/search.js -->
+    <div id="search" class="search" popover role="dialog" aria-label="Search"></div>
     <div id="notice" class="notice" role="status" hidden></div>
     <div id="menu" class="menu" popover role="menu" aria-label="Menu">
       <button id="export-json" type="button" role="menuitem">Export everything (JSON)</button>

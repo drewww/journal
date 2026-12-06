@@ -3,6 +3,8 @@
 // client uses (src/week/format.js), so the server never stores a bad week.
 //
 //   GET /api/weeks          → [{ id, version, updatedAt }]  newest first
+//   GET /api/weeks?ids=a,b  → [{ id, doc | null, version }]  several weeks' docs at
+//                            once, in the order asked (at most MAX_IDS)
 //   GET /api/weeks/:id      → { doc | null, version }
 //   PUT /api/weeks/:id      { doc, baseVersion } → { version }
 //                            | 409 { doc, version }  (baseVersion is stale)
@@ -12,12 +14,30 @@ import { validateWeek } from '../../src/week/format.js';
 import { isWeekId } from '../../src/week/dates.js';
 
 const MAX_BODY = 2 * 1024 * 1024; // a busy week is ~100 KB
+// Weeks per ?ids= request: D1 allows 100 bound parameters per query, and 100
+// busy weeks is still only a few MB.
+export const MAX_IDS = 100;
 
 const bad = (error, extra = {}) => Response.json({ error, ...extra }, { status: 400 });
 
 export async function listWeeks(env) {
   const { results } = await env.DB.prepare('SELECT id, version, updated_at FROM weeks ORDER BY id DESC').all();
   return Response.json(results.map((r) => ({ id: r.id, version: r.version, updatedAt: r.updated_at })));
+}
+
+export async function getWeeks(env, param) {
+  const ids = [...new Set(param.split(',').filter(Boolean))];
+  const badId = ids.find((id) => !isWeekId(id));
+  if (badId) return bad(`bad week id: ${badId}`);
+  if (ids.length > MAX_IDS) return bad(`at most ${MAX_IDS} weeks at a time`);
+  if (!ids.length) return Response.json([]);
+  const { results } = await env.DB.prepare(`SELECT id, doc, version FROM weeks WHERE id IN (${ids.map(() => '?').join(',')})`)
+    .bind(...ids).all();
+  const rows = new Map(results.map((r) => [r.id, r]));
+  return Response.json(ids.map((id) => {
+    const r = rows.get(id);
+    return r ? { id, doc: JSON.parse(r.doc), version: r.version } : { id, doc: null, version: 0 };
+  }));
 }
 
 export async function getWeek(env, id) {

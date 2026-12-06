@@ -15,6 +15,10 @@
 //
 //   listWeeks() → Promise<Array<{ id, version, updatedAt }>>   newest week first
 //
+//   getWeeks(ids: WeekId[]) → Promise<Array<{ id, doc: WeekDoc | null, version }>>
+//       Several weeks at once (search and export load them all), in the
+//       order asked; unsaved ones as in getWeek.
+//
 // Network or server failures reject with an Error; callers retry.
 // Backends never share object references with callers (they copy).
 

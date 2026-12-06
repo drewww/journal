@@ -168,3 +168,36 @@ export const currentBulletPlugin = new Plugin({
     },
   },
 });
+
+/**
+ * A bullet found by search (ui/search.js) gets the class "found", which
+ * flashes it (styles.css). Set with the meta `found: id`; the next edit
+ * clears it. (Not the edit that expands its collapsed parents to show it:
+ * that one is appended to the same transaction.)
+ */
+export const foundPlugin = new Plugin({
+  state: {
+    init: () => null,
+    apply(tr, id) {
+      const found = tr.getMeta('found');
+      if (found !== undefined) return found;
+      return tr.docChanged && !tr.getMeta('appendedTransaction') ? null : id;
+    },
+  },
+  props: {
+    decorations(state) {
+      const id = foundPlugin.getState(state);
+      if (!id) return null;
+      let deco = null;
+      state.doc.descendants((node, pos) => {
+        if (deco) return false;
+        if (node.type === schema.nodes.bullet && node.attrs.id === id) {
+          deco = Decoration.node(pos, pos + node.nodeSize, { class: 'found' });
+          return false;
+        }
+        return true;
+      });
+      return deco && DecorationSet.create(state.doc, [deco]);
+    },
+  },
+});

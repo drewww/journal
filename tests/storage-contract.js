@@ -96,6 +96,31 @@ export function storageContract(name, makeStore) {
       expect(list.every((w) => typeof w.updatedAt === 'string')).toBe(true);
     });
 
+    it('gets several weeks at once, in the order asked, unsaved ones included', async () => {
+      const s = await makeStore();
+      const last = { schemaVersion: 1, week: '2026-W48', days: { '2026-11-23': [node('z', 'last week')] } };
+      await s.putWeek('2026-W48', last, 0);
+      await s.putWeek('2026-W49', sampleWeek(), 0);
+      await s.putWeek('2026-W49', sampleWeek('2026-W49', 'again'), 1);
+      expect(await s.getWeeks(['2026-W48', '2026-W47', '2026-W49'])).toEqual([
+        { id: '2026-W48', doc: last, version: 1 },
+        { id: '2026-W47', doc: null, version: 0 },
+        { id: '2026-W49', doc: sampleWeek('2026-W49', 'again'), version: 2 },
+      ]);
+      expect(await s.getWeeks([])).toEqual([]);
+      await expect(s.getWeeks(['2026-W49', '../etc/passwd'])).rejects.toThrow();
+    });
+
+    it('gets more weeks than fit in one request', async () => {
+      const s = await makeStore();
+      await s.putWeek('2026-W49', sampleWeek(), 0);
+      const ids = [];
+      for (let y = 2024; y <= 2026; y++) for (let w = 1; w <= 52; w++) ids.push(`${y}-W${String(w).padStart(2, '0')}`);
+      const got = await s.getWeeks(ids); // 156 weeks
+      expect(got.map((w) => w.id)).toEqual(ids);
+      expect(got.filter((w) => w.doc).map((w) => w.id)).toEqual(['2026-W49']);
+    });
+
     it('never shares objects with the caller', async () => {
       const s = await makeStore();
       const mine = sampleWeek();

@@ -410,6 +410,131 @@ html, body {
   min-height: 1lh;
 }
 
+/* --- search (⌘K; src/ui/search.js) ----------------------------------------
+   The palette: a popover near the top of the window, an input over a short
+   list of matches with their dates. The results view: every match, by day,
+   in the week page's place (body.searching hides the week). */
+.search {
+  position: fixed;
+  inset: 12vh 0 auto;
+  margin: 0 auto;
+  width: min(620px, calc(100vw - 32px));
+  padding: 0;
+  border: 1px solid var(--faint);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 12px 40px var(--shadow);
+}
+.search-input {
+  width: 100%;
+  font: inherit;
+  padding: 12px 14px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  outline: none;
+}
+.search-input::-webkit-search-cancel-button { display: none; }
+.search > .search-input { border-bottom: 1px solid var(--faint); }
+.search-list { list-style: none; margin: 0; padding: 4px; max-height: min(400px, 60vh); overflow-y: auto; }
+.search-list:empty { display: none; }
+.search-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.search-row[data-chosen] { background: var(--select); }
+.search-row .search-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-date { flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.search-foot {
+  margin: 0;
+  padding: 7px 14px 8px;
+  border-top: 1px solid var(--faint);
+  color: var(--muted);
+  font-size: 12px;
+}
+.search-list:empty + .search-foot { border-top: none; }
+.search mark, .search-view mark {
+  color: inherit;
+  background: color-mix(in srgb, var(--warn) 35%, transparent);
+  border-radius: 2px;
+}
+.search-text[data-done] { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--muted); }
+.search-empty { color: var(--muted); font-style: italic; }
+/* A small dot, empty box or checked box, like the bullets'. */
+.search-marker {
+  flex: none;
+  align-self: center;
+  width: 9px; height: 9px;
+  border-radius: 2.5px;
+  border: 1.5px solid var(--muted);
+}
+.search-marker[data-kind="note"] { width: 5px; height: 5px; margin: 0 2px; border: none; border-radius: 50%; background: var(--muted); }
+.search-marker[data-kind="done"] { background: var(--green); border-color: var(--green); }
+
+body.searching .weeknav, body.searching #week { display: none; }
+.search-view[hidden] { display: none; }
+.search-view-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  border: 1px solid var(--faint);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.search-view-head:focus-within { border-color: var(--muted); }
+.search-back {
+  flex: none;
+  margin-right: 6px;
+  font: inherit; font-size: 13px;
+  padding: 4px 10px;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--faint);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.search-back:hover { color: var(--ink); }
+.search-count { margin: 10px 2px 0; color: var(--muted); font-size: 13px; }
+.search-day { margin: 22px 0 4px; font: 600 16px/1.3 var(--font-heading); }
+.search-hits { list-style: none; margin: 0; padding: 0; }
+.search-hit {
+  display: block;
+  width: 100%;
+  padding: 5px 8px;
+  margin: 0 -8px;
+  box-sizing: content-box;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  background: none;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.search-hit:hover, .search-hit[data-chosen] { background: var(--select); }
+.search-line { display: flex; align-items: baseline; gap: 10px; }
+.search-path {
+  display: block;
+  margin-left: 19px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* A bullet search went to: its line flashes, then fades. */
+li.bullet.found > .body > p { animation: found 2.4s ease-out; border-radius: 4px; }
+@keyframes found {
+  0%, 30% { background: color-mix(in srgb, var(--warn) 40%, transparent); }
+  100% { background: transparent; }
+}
+
 .conflict {
   display: flex;
   flex-wrap: wrap;

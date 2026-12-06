@@ -55,6 +55,19 @@ export function createHttpStore({ base = '', fetch = globalThis.fetch.bind(globa
       return { doc: data.doc, version: data.version };
     },
 
+    /** In requests of up to 100 weeks (the server's limit, server/src/weeks.js), all at once. */
+    async getWeeks(ids) {
+      ids.forEach(checkId);
+      const chunks = [];
+      for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100));
+      const parts = await Promise.all(chunks.map(async (chunk) => {
+        const { status, data } = await call('GET', `/api/weeks?ids=${chunk.join(',')}`);
+        if (status !== 200) throw new Error(data.error ?? `HTTP ${status}`);
+        return data;
+      }));
+      return parts.flat();
+    },
+
     /** `keepalive` lets a save finish while the page is being closed (pagehide). */
     async putWeek(id, doc, baseVersion, { keepalive = false } = {}) {
       checkId(id);

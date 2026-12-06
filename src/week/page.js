@@ -4,7 +4,7 @@
 
 import { Selection, TextSelection } from 'prosemirror-state';
 import { createDayEditor, setSelection } from '../editor/editor.js';
-import { docToTree, treeToDoc, replaceDocTr, selectCursor, cursorInfo } from '../editor/convert.js';
+import { docToTree, treeToDoc, replaceDocTr, selectCursor, cursorInfo, posForCursor } from '../editor/convert.js';
 import { getCtx, prependBullet, applyTreeResult, moveUp, moveDown, visibleEnd } from '../editor/commands.js';
 import { isBlockSelection, blockRoots } from '../editor/blockselect.js';
 import { takeBullets, placeBullets, locate } from '../editor/tree.js';
@@ -329,6 +329,26 @@ export function createWeekPage(root, { doc: week, today, onChange, scrollInsets,
   }
 
   /**
+   * Search found this bullet: caret at its start (expanding any collapsed
+   * bullets it's inside), scrolled to the middle of the window, flashing.
+   * False if it isn't on this page (any more).
+   */
+  function reveal(id) {
+    for (const day of days) {
+      const pos = posForCursor(day.view.state.doc, { id, offset: 0 });
+      if (pos == null) continue;
+      goalX = null;
+      const { view } = day;
+      view.focus({ preventScroll: true });
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos)).setMeta('found', id));
+      const li = bulletDoms(view, [id])[0];
+      li?.querySelector(':scope > .body > p')?.scrollIntoView({ block: 'center' });
+      return true;
+    }
+    return false;
+  }
+
+  /**
    * ⌘⇧← / ⌘⇧→ when the target day is on this page: the selected bullets (or
    * the one with the caret) go to the top of `date`. From another day the
    * caret stays put, so you can work down a list; within the same day it's a
@@ -440,6 +460,7 @@ export function createWeekPage(root, { doc: week, today, onChange, scrollInsets,
     days,
     selectedIds,
     moveToTopOf,
+    reveal,
     removeBullets,
     slideOut,
     moveBullet,
