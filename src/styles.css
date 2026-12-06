@@ -656,6 +656,102 @@ li.bullet {
 
 .has-toolbar .page { padding-top: 8px; } /* the bar above already clears the notch */
 
+/* --- the week strip (phones: tap the dates; src/ui/weekstrip.js) ----------
+   A row of schematic week cards, like a Kindle's page view. */
+.weekstrip {
+  --card-w: min(30vw, 150px);
+  --gap: 12px;
+  position: fixed; inset: 0; z-index: 40;
+  /* The heading at the top, and the cards take all the height below it. */
+  display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  background: var(--paper);
+}
+.weekstrip[hidden] { display: none; }
+html.ws-open, html.ws-open body { overflow: hidden; }
+.ws-head { display: flex; align-items: center; gap: 8px; padding: 6px 12px 8px 20px; }
+.ws-readout { flex: 1; margin: 0; font: 600 17px/1.3 var(--font-heading); color: var(--ink); }
+.ws-close {
+  width: 40px; height: 40px; padding: 0;
+  font-size: 18px; color: var(--muted);
+  background: none; border: none; border-radius: 8px;
+  -webkit-tap-highlight-color: transparent;
+}
+.ws-scroll {
+  flex: 1; min-height: 0;
+  overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+.ws-scroll::-webkit-scrollbar { display: none; }
+.ws-track {
+  position: relative;
+  display: inline-flex; flex-direction: column; gap: 6px;
+  height: 100%;
+  padding: 4px calc(50vw - var(--card-w) / 2) 16px;
+}
+.ws-months, .ws-cards { display: flex; gap: var(--gap); }
+.ws-cards { flex: 1; min-height: 0; }
+.ws-month {
+  flex: none;
+  width: calc(var(--n) * var(--card-w) + (var(--n) - 1) * var(--gap));
+  padding-top: 4px;
+  border-top: 2px solid var(--faint);
+  font-size: 13px; font-weight: 600; color: var(--muted);
+}
+.ws-month[data-odd] { border-top-color: var(--muted); }
+.ws-month span { position: sticky; left: 12px; }
+.ws-card {
+  flex: none;
+  width: var(--card-w);
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 0;
+  font: inherit; text-align: left;
+  color: var(--muted);
+  background: none; border: none;
+  scroll-snap-align: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.ws-date { font-size: 12px; padding-left: 2px; }
+.ws-card[data-this] .ws-date { color: var(--accent); font-weight: 700; }
+.ws-page { flex: 1; min-height: 0; }
+.ws-page, .ws-ghost {
+  padding: 7px 6px;
+  overflow: hidden;
+  border: 1px solid var(--faint);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 2px 10px var(--shadow);
+}
+.ws-ghost { position: fixed; z-index: 41; margin: 0; pointer-events: none; transform-origin: center; }
+.ws-card[data-center] .ws-page { border-color: var(--muted); }
+.ws-card[data-open] .ws-page { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 2px 10px var(--shadow); }
+.ws-card[aria-disabled="true"] { opacity: .4; }
+/* Inside a card: a bar per day header, a bar per line of each bullet. */
+.ws-day { margin-bottom: 6px; }
+.ws-dh { width: 45%; height: 3px; margin-bottom: 4px; border-radius: 2px; background: var(--muted); opacity: .8; }
+.ws-day[data-today] .ws-dh { background: var(--accent); opacity: 1; }
+.ws-l {
+  position: relative;
+  height: 2px;
+  margin: 0 0 3px calc(6px + var(--d) * 5px);
+  width: calc((100% - 6px - var(--d) * 5px) * var(--w));
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--ink) 40%, transparent);
+}
+.ws-l[data-kind]::before {
+  content: ''; position: absolute; left: -5px; top: -1px;
+  width: 3px; height: 3px; border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 50%, transparent);
+}
+.ws-l[data-kind="open"]::before, .ws-l[data-kind="done"]::before {
+  border-radius: 1px; background: none; box-shadow: inset 0 0 0 1px var(--ink); opacity: .6;
+}
+.ws-l[data-kind="done"]::before { background: var(--green); box-shadow: none; }
+.ws-l[data-kind="done"] { opacity: .45; }
+
 /* --- check-off effect (editor/celebrate.js) ---------------------------------
    All effect elements live inside the marker, positioned relative to it. */
 

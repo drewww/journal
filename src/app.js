@@ -15,6 +15,7 @@ import { createMemoryDrafts, sameDoc } from './sync/drafts.js';
 import { validateWeek } from './week/format.js';
 import { findBullets, addToTop, removeBullets } from './week/move.js';
 import { createCalendar } from './ui/calendar.js';
+import { createWeekStrip } from './ui/weekstrip.js';
 
 const STATUS_TEXT = {
   loading: 'Loading…',
@@ -267,6 +268,24 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
     navigate,
   });
   if (calendar) cleanups.push(() => calendar.destroy());
+  // On phones the dates open the week strip instead (ui/weekstrip.js).
+  // (?strip tries it with a mouse.)
+  const strip = els.calendar && (touch() || new URLSearchParams(location.search).has('strip')) && createWeekStrip({
+    store,
+    state: () => ({ today, weekId, isOpenable }),
+    // The open week straight from the page (no waiting), others from the store.
+    getDoc: (id) => (id === weekId && page ? page.snapshot() : store.getWeek(id).then((r) => r.doc)),
+    navigate,
+  });
+  if (strip) {
+    els.weekLabel.removeAttribute('popovertarget');
+    els.weekLabel.title = '';
+    listen(els.weekLabel, 'click', () => strip.open());
+    cleanups.push(() => {
+      strip.destroy();
+      els.weekLabel.setAttribute('popovertarget', els.calendar.id);
+    });
+  }
   // Week/day shortcuts (listed in ui/shortcuts.js). Matched on e.code so
   // modifiers can't change the key (Shift turns '[' into '{').
   //   ⌘[ / ⌘]   previous / next week      ⌘.  this week      ⌘J  the calendar

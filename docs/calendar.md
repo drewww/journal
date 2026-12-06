@@ -149,21 +149,39 @@ Where it's stored:
 
 Set it from the tile (right-click, or a key on the selected tile).
 
-## Phone (later)
+## Phone: the week strip
 
-Not in the first version, but the plan so the desktop design doesn't block
-it:
+A totally different view from the desktop grid, like a Kindle's multi-page
+view: the page you're reading shrinks into one of a row of pages.
 
-- **One horizontal strip of weeks**, not a grid, at the top of the screen,
-  pulled down from the week label.
-- **Swipe with momentum.** Tiles **shrink as speed rises** and show *more*
-  date information: at rest, a tile shows the week's days; when flicking,
-  tiles shrink to "Dec 7" labels and a month band above them, so you can
-  scan months quickly. When it settles, the centre tile grows back.
-- The centre line works like the desktop readout ("Wed, Dec 23 · 2 weeks
-  from now"), and a tap opens the week.
-- It shares the layout module and tile states. Only the view and gesture
-  code are new (week/gestures.js has the touch handling to borrow from).
+- **Tap the dates at the top.** The week page shrinks into a card in the
+  middle of a horizontal strip of week cards, one per week.
+- **Cards are schematic.** No text inside; each one is a miniature of that
+  week's page: a bar per day header (all alike: the point is the shape), and a bar per bullet,
+  indented like the bullet. Long bullets get more lines, and tasks have a
+  little box (filled when done). You see the shape of a week (busy, empty,
+  a long note) without reading it. Only the Monday's date appears as text,
+  above the card.
+- **Swipe left/right with momentum** (the browser's own scrolling, snapping
+  to a card when it stops), so a hard flick crosses many weeks.
+- **Cards fill the screen's height** below the heading, which sits at the
+  top, so a busy week has room to show its length.
+- **Month band** above the cards: each month's name spans its weeks, and the
+  name stays in view while you're inside that month.
+- **The readout** above the strip names the centred week: "Dec 21 – 27 ·
+  3 weeks from now".
+- **Tap a card** to open that week (it grows back into the page). Weeks
+  further ahead than next week are dimmed and do nothing. ✕ or Back closes
+  the strip.
+- **Same horizon as the desktop:** about a year back, three months ahead.
+- **Data:** the cards draw from the week documents, loaded as they come into
+  view (only weeks that were saved; the open week uses what's on screen).
+  Fine at this scale (dozens of small requests over a long swipe). If that
+  ever feels slow, add a summary endpoint (a list of bullet sizes per week)
+  and draw from that.
+
+Later: shrink cards further while flicking fast (the earlier idea), and
+pinch to change how many cards fit.
 
 ## Open questions
 
