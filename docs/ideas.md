@@ -3,9 +3,11 @@
 Possible refinements, not yet prioritised. Effort: **S** = under an hour,
 **M** = an afternoon, **L** = a day or more.
 
-1. **Clickable links (S–M).** URLs in a bullet become tappable links. Your
-   Logseq history used links more than bold (98 URLs vs 92 bold markers),
-   so this comes first.
+1. ~~**Clickable links (S–M).**~~ Done: paste a URL over selected text to
+   link it (or with no selection, to insert it as a link). Stored as
+   `<a href>` in `text`; a click or tap opens it (so a link's text can only
+   be reached with the arrow keys). Still open: turning URLs that are *typed* into links, and a way to
+   edit or remove a link other than retyping its text.
 
 2. **Bold and italics with ⌘B / ⌘I (M).** The stored format already allows
    simple HTML for this. The work is in:

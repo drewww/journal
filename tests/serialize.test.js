@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { dayToJSON, dayFromJSON, escapeText, unescapeText } from '../src/week/serialize.js';
+import { dayToJSON, dayFromJSON, escapeText, unescapeText, htmlToText, htmlToMarkdown } from '../src/week/serialize.js';
+import { linkHref } from '../src/editor/schema.js';
 import { docToTree, treeToDoc } from '../src/editor/convert.js';
 import { forestToText, textToForest } from '../src/week/plaintext.js';
 import { testCtx, outline, show, trim } from './helpers.js';
@@ -89,3 +90,51 @@ describe('plain text clipboard format', () => {
 function stripIds(b) {
   return { ...b, id: b.text, created: 'c', completed: b.kind === 'done' ? 'd' : null, children: b.children.map(stripIds) };
 }
+
+describe('links', () => {
+  const linked = () => {
+    const t = outline('a:see the docs & more\nb');
+    t[0].links = [{ from: 8, to: 12, href: 'https://example.com/?q="x"&y=1' }];
+    return t;
+  };
+
+  it('store as <a href> and load back', () => {
+    const t = linked();
+    const json = dayToJSON(t, [], 'NOW');
+    expect(json[0].text).toBe('see the <a href="https://example.com/?q=&quot;x&quot;&amp;y=1">docs</a> &amp; more');
+    expect(json[1].text).toBe('b');
+    expect(dayFromJSON(json, testCtx())).toEqual(t);
+  });
+
+  it('round-trip through a ProseMirror document', () => {
+    const t = linked();
+    expect(docToTree(treeToDoc(t))).toEqual(t);
+  });
+
+  it('stamp updated when only a link changes', () => {
+    const t = outline('a:docs');
+    const v1 = dayToJSON(t, [], 'T1');
+    t[0].links = [{ from: 0, to: 4, href: 'https://x.test' }];
+    expect(dayToJSON(t, v1, 'T2')[0].updated).toBe('T2');
+  });
+
+  it('drop other tags and empty links on load', () => {
+    expect(htmlToText('<b>x</b> <a href="u"></a><a href="v" title="t">y</a>')).toEqual({
+      text: 'x y',
+      links: [{ from: 2, to: 3, href: 'v' }],
+    });
+  });
+
+  it('export to Markdown as [text](href)', () => {
+    expect(htmlToMarkdown('see <a href="https://x.test/a">the docs</a> &amp; more')).toBe(
+      'see [the docs](https://x.test/a) & more');
+  });
+
+  it('only whole http(s) / mailto URLs become links when pasted', () => {
+    expect(linkHref(' https://example.com/a?b=1 ')).toBe('https://example.com/a?b=1');
+    expect(linkHref('mailto:me@example.com')).toBe('mailto:me@example.com');
+    expect(linkHref('see https://example.com')).toBe(null);
+    expect(linkHref('https://')).toBe(null);
+    expect(linkHref('javascript:alert(1)')).toBe(null);
+  });
+});

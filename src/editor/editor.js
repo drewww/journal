@@ -129,8 +129,16 @@ export function createDayEditor({ place, tree, nav, onChange, onFocus, scrollIns
     },
     handleDOMEvents: {
       keydown: (v, event) => nav.keydown(v, event),
-      mousedown: () => nav.pointer(),
+      // A press on a link doesn't place the caret (or focus the editor);
+      // the click that follows opens it.
+      mousedown: (v, event) => {
+        nav.pointer();
+        if (!linkAt(event)) return false;
+        event.preventDefault();
+        return true;
+      },
       touchstart: () => nav.pointer(),
+      click: (v, event) => openLink(event),
       focus: (v) => {
         onFocus?.(v);
         return false;
@@ -138,6 +146,20 @@ export function createDayEditor({ place, tree, nav, onChange, onFocus, scrollIns
     },
   });
   return view;
+}
+
+const linkAt = (event) => event.target.closest?.('a[href]');
+
+/**
+ * Clicking (or tapping) a link opens it in a new tab. So a link's text can't
+ * be clicked into; the arrow keys still reach it.
+ */
+function openLink(event) {
+  const a = linkAt(event);
+  if (!a) return false;
+  event.preventDefault(); // never navigate this page
+  window.open(a.href, '_blank', 'noopener');
+  return true;
 }
 
 /** Put the caret into `view` at a selection, scrolling it into view. */

@@ -6,7 +6,7 @@
 //     json:     { format: 'journal-export', exportVersion: 1, exportedAt, weeks: [{ id, version, doc }] }
 //     markdown: every week, newest first, readable on its own
 
-import { sortedDates, unescapeText } from '../week/serialize.js';
+import { sortedDates, htmlToMarkdown } from '../week/serialize.js';
 import { formatDayHeader, formatWeekRange } from '../week/dates.js';
 
 export const EXPORT_FORMAT = 'journal-export';
@@ -37,7 +37,7 @@ export function weeksToMarkdown(docs) {
       (function walk(list, depth) {
         for (const n of list) {
           const box = n.kind === 'open' ? '[ ] ' : n.kind === 'done' ? '[x] ' : '';
-          out.push(`${'  '.repeat(depth)}- ${box}${unescapeText(n.text)}`);
+          out.push(`${'  '.repeat(depth)}- ${box}${htmlToMarkdown(n.text)}`);
           walk(n.children, depth + 1);
         }
       })(nodes, 0);

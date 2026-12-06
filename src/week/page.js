@@ -257,7 +257,8 @@ export function createWeekPage(root, { doc: week, today, onChange, scrollInsets,
 
   // Touch: double-tap a bullet to put the caret at the start of its text.
   // (Replaces iOS's double-tap word selection inside bullets; long-press
-  // still selects.) The first tap is left to the browser as usual.
+  // still selects.) The first tap is left to the browser as usual. Taps on
+  // links and checkboxes don't count: those act on their own.
   let lastTap = null;
   let touchStart = null;
   root.addEventListener('touchstart', (e) => {
@@ -270,7 +271,7 @@ export function createWeekPage(root, { doc: week, today, onChange, scrollInsets,
     touchStart = null;
     const day = days.find((d) => d.view.dom.contains(e.target));
     const isTap = start && Math.hypot(t.clientX - start.x, t.clientY - start.y) < 10;
-    if (!day || !isTap || e.target.closest('.marker')) {
+    if (!day || !isTap || e.target.closest('.marker, a[href]')) {
       lastTap = null;
       return;
     }

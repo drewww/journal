@@ -2,7 +2,7 @@
 
 import { Plugin } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
-import { schema } from './schema.js';
+import { schema, linkHref } from './schema.js';
 import { isBlockSelection, blockRoots } from './blockselect.js';
 import { docToTree, cursorInfo } from './convert.js';
 import { locate, insertBullets } from './tree.js';
@@ -63,6 +63,7 @@ function paste(view, event) {
   if (!text) return true;
   const { state } = view;
   const block = isBlockSelection(state.selection);
+  if (!block && pasteLink(view, text)) return true;
   const ctx = getCtx();
 
   let forest = null;
@@ -78,6 +79,24 @@ function paste(view, event) {
     ? { replaceIds: blockRoots(state).map((r) => r.id) }
     : { afterId: cursorInfo(state).id };
   applyTreeResult(state, view.dispatch, insertBullets(tree, where, forest, ctx));
+  return true;
+}
+
+/**
+ * Pasting a URL: over selected text, makes that text a link to it (the
+ * text stays); with just a caret, inserts the URL as a link.
+ */
+function pasteLink(view, text) {
+  const href = linkHref(text);
+  if (!href) return false;
+  const { state } = view;
+  const { from, to, empty, $from, $to } = state.selection;
+  if (!$from.sameParent($to) || $from.parent.type !== schema.nodes.paragraph) return false;
+  const mark = schema.marks.link.create({ href });
+  const tr = empty
+    ? state.tr.replaceSelectionWith(schema.text(href, [mark]), false)
+    : state.tr.removeMark(from, to, schema.marks.link).addMark(from, to, mark);
+  view.dispatch(tr.scrollIntoView());
   return true;
 }
 

@@ -358,6 +358,15 @@ button.link {
   -webkit-tap-highlight-color: transparent;
 }
 .ProseMirror p { margin: 0; min-height: calc(var(--line) * 1em); }
+/* Links: a click opens them (editor/editor.js). */
+.ProseMirror a {
+  cursor: pointer;
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  text-underline-offset: 2px;
+}
+.bullet[data-kind="done"] > .body > p a { color: inherit; }
 
 ul.bullets { list-style: none; margin: 0; padding: 0; }
 /* Children sit inside .body, which is already indented past the marker, so

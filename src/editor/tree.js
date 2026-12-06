@@ -1,7 +1,8 @@
 // Pure outline operations on a plain-JS tree.
 //
 // A day is an array of bullets:
-//   { id, kind: 'note'|'open'|'done', text, created, completed, children: [] }
+//   { id, kind: 'note'|'open'|'done', text, links?, created, completed, children: [] }
+// `links` ([{ from, to, href }], offsets into text) is only there when non-empty.
 //
 // Every structural edit in the editor (split, merge, indent, outdent, move,
 // delete, paste) is one of these functions. The editor converts its document
@@ -26,6 +27,18 @@ function newBullet(ctx, depth, text = '') {
 }
 
 const clone = (tree) => structuredClone(tree);
+
+/** The links within text[from, to), shifted to start at 0. */
+function sliceLinks(links = [], from, to) {
+  return links
+    .filter((l) => l.to > from && l.from < to)
+    .map((l) => ({ from: Math.max(l.from, from) - from, to: Math.min(l.to, to) - from, href: l.href }));
+}
+
+function setLinks(b, links) {
+  if (links.length) b.links = links;
+  else delete b.links;
+}
 const isBlank = (b) => b.text === '' && b.children.length === 0;
 
 /** Find a bullet: { node, list, index, parent, depth } or null. */
@@ -74,6 +87,8 @@ export function splitBullet(tree, cursor, ctx) {
   }
 
   const after = b.text.slice(cursor.offset);
+  const afterLinks = sliceLinks(b.links, cursor.offset, b.text.length);
+  setLinks(b, sliceLinks(b.links, 0, cursor.offset));
   b.text = b.text.slice(0, cursor.offset);
 
   // A bullet with children: the new one becomes its first child (the outliner
@@ -86,6 +101,7 @@ export function splitBullet(tree, cursor, ctx) {
     created = newBullet(ctx, loc.depth, after);
     loc.list.splice(loc.index + 1, 0, created);
   }
+  setLinks(created, afterLinks);
   return { tree, cursor: { id: created.id, offset: 0 } };
 }
 
@@ -125,6 +141,8 @@ export function mergeBackward(tree, cursor, ctx) {
   const prev = flat[i - 1].node;
   loc.list.splice(loc.index, 1);
   const offset = prev.text.length;
+  const moved = (b.links ?? []).map((l) => ({ ...l, from: l.from + offset, to: l.to + offset }));
+  setLinks(prev, [...(prev.links ?? []), ...moved]);
   prev.text += b.text;
 
   if (b.children.length > 0) {

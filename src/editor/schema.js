@@ -5,6 +5,10 @@
 // A bullet's metadata lives in its attrs. `updated` is deliberately NOT an
 // attr: it's computed at serialization time by diffing against the last saved
 // version (see week/serialize.js), so we never touch node markup while typing.
+//
+// The only mark is `link`. In the tree (tree.js) a bullet's links are
+// `links: [{ from, to, href }]`, offsets into its text, present only when
+// there are some.
 
 import { Schema } from 'prosemirror-model';
 
@@ -46,5 +50,20 @@ export const schema = new Schema({
 
     text: {},
   },
-  marks: {},
+  marks: {
+    // Made by pasting a URL (editor/plugins.js). Not inclusive: typing at
+    // either end of a link doesn't extend it.
+    link: {
+      attrs: { href: {} },
+      inclusive: false,
+      toDOM: (mark) => ['a', { href: mark.attrs.href, target: '_blank', rel: 'noopener noreferrer' }, 0],
+      parseDOM: [{ tag: 'a[href]', getAttrs: (dom) => ({ href: dom.getAttribute('href') }) }],
+    },
+  },
 });
+
+/** A pasted string that should become a link: one http(s) or mailto URL. */
+export function linkHref(text) {
+  const t = text.trim();
+  return /^(https?:\/\/[^\s/]+|mailto:[^\s@]+@)\S*$/i.test(t) ? t : null;
+}
