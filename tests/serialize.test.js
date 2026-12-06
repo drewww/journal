@@ -119,9 +119,10 @@ describe('links', () => {
   });
 
   it('drop other tags and empty links on load', () => {
-    expect(htmlToText('<b>x</b> <a href="u"></a><a href="v" title="t">y</a>')).toEqual({
+    expect(htmlToText('<span>x</span> <a href="u"></a><a href="v" title="t">y</a><br>')).toEqual({
       text: 'x y',
       links: [{ from: 2, to: 3, href: 'v' }],
+      marks: [],
     });
   });
 
@@ -136,5 +137,51 @@ describe('links', () => {
     expect(linkHref('see https://example.com')).toBe(null);
     expect(linkHref('https://')).toBe(null);
     expect(linkHref('javascript:alert(1)')).toBe(null);
+  });
+});
+
+describe('bold and italic', () => {
+  const M = (from, to, type) => ({ from, to, type });
+  const styled = () => {
+    // "see the docs now": "the docs" bold, "docs now" italic, "docs" a link.
+    const t = outline('a:see the docs now\nb');
+    t[0].marks = [M(4, 12, 'bold'), M(8, 16, 'italic')];
+    t[0].links = [{ from: 8, to: 12, href: 'https://x.test' }];
+    return t;
+  };
+
+  it('store as <strong> / <em> (inside links), and load back', () => {
+    const t = styled();
+    const json = dayToJSON(t, [], 'NOW');
+    expect(json[0].text).toBe('see <strong>the </strong><a href="https://x.test"><strong><em>docs</em></strong></a><em> now</em>');
+    expect(dayFromJSON(json, testCtx())).toEqual(t);
+  });
+
+  it('round-trip through a ProseMirror document', () => {
+    const t = styled();
+    expect(docToTree(treeToDoc(t))).toEqual(t);
+  });
+
+  it('text with only links stores exactly as before', () => {
+    const t = outline('a:see the docs');
+    t[0].links = [{ from: 4, to: 7, href: 'u' }, { from: 8, to: 12, href: 'v' }];
+    expect(dayToJSON(t, [], 'NOW')[0].text).toBe('see <a href="u">the</a> <a href="v">docs</a>');
+  });
+
+  it('stamp updated when only bold / italic changes', () => {
+    const t = outline('a:docs');
+    const v1 = dayToJSON(t, [], 'T1');
+    t[0].marks = [M(0, 4, 'italic')];
+    expect(dayToJSON(t, v1, 'T2')[0].updated).toBe('T2');
+  });
+
+  it('load <b> / <i> too, and merge runs that touch', () => {
+    expect(htmlToText('<b>a</b><strong>b</strong> <i class="x">c</i>')).toEqual({
+      text: 'ab c', links: [], marks: [M(0, 2, 'bold'), M(3, 4, 'italic')],
+    });
+  });
+
+  it('export to Markdown as **bold** and _italic_', () => {
+    expect(htmlToMarkdown('a <strong>b <em>c</em></strong> <a href="u"><em>d</em></a>')).toBe('a **b _c_** [_d_](u)');
   });
 });

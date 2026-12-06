@@ -6,9 +6,10 @@
 // attr: it's computed at serialization time by diffing against the last saved
 // version (see week/serialize.js), so we never touch node markup while typing.
 //
-// The only mark is `link`. In the tree (tree.js) a bullet's links are
-// `links: [{ from, to, href }]`, offsets into its text, present only when
-// there are some.
+// Marks: `link`, `bold` and `italic`. In the tree (tree.js) a bullet's links
+// are `links: [{ from, to, href }]` and its bold / italic runs are
+// `marks: [{ from, to, type }]`, offsets into its text, each present only
+// when there are some.
 
 import { Schema } from 'prosemirror-model';
 
@@ -59,8 +60,20 @@ export const schema = new Schema({
       toDOM: (mark) => ['a', { href: mark.attrs.href, target: '_blank', rel: 'noopener noreferrer' }, 0],
       parseDOM: [{ tag: 'a[href]', getAttrs: (dom) => ({ href: dom.getAttribute('href') }) }],
     },
+    // ⌘B / ⌘I (editor/commands.js toggleStyle).
+    bold: {
+      toDOM: () => ['strong', 0],
+      parseDOM: [{ tag: 'strong' }, { tag: 'b' }],
+    },
+    italic: {
+      toDOM: () => ['em', 0],
+      parseDOM: [{ tag: 'em' }, { tag: 'i' }],
+    },
   },
 });
+
+/** The marks kept in a bullet's `marks` (links are kept apart, in `links`). */
+export const STYLES = ['bold', 'italic'];
 
 /** A pasted string that should become a link: one http(s) or mailto URL. */
 export function linkHref(text) {

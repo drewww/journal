@@ -20,6 +20,8 @@ const SHORTCUTS = [
     ['Backspace', 'At the start of a bullet: join it to the one above'],
     ['Mod Z', 'Undo'],
     ['Mod Shift Z', 'Redo'],
+    ['Mod B', 'Bold'],
+    ['Mod I', 'Italic'],
     ['Mod V', 'With a URL copied: link the selected text to it'],
   ]],
   ['Tasks', [

@@ -407,3 +407,24 @@ describe('links through Enter and Backspace', () => {
     expect(res.tree[0].links).toEqual([L(0, 1, 'u1'), L(3, 4, 'u2')]);
   });
 });
+
+describe('bold / italic through Enter and Backspace', () => {
+  const M = (from, to, type = 'bold') => ({ from, to, type });
+
+  it('Enter splits a run between the two halves', () => {
+    const t = outline('a:one two');
+    t[0].marks = [M(2, 6), M(0, 1, 'italic')];
+    const [a, b] = splitBullet(t, { id: 'a', offset: 4 }, testCtx()).tree;
+    expect(a.marks).toEqual([M(0, 1, 'italic'), M(2, 4)]);
+    expect(b.marks).toEqual([M(0, 2)]);
+  });
+
+  it('Backspace at the start joins two bold runs into one', () => {
+    const t = outline('a:ab\nb:cd');
+    t[0].marks = [M(1, 2)];
+    t[1].marks = [M(0, 1)];
+    const res = mergeBackward(t, { id: 'b', offset: 0 }, testCtx());
+    expect(res.tree[0].marks).toEqual([M(1, 3)]);
+    expect(res.tree[0]).not.toHaveProperty('links');
+  });
+});

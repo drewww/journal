@@ -1,8 +1,9 @@
 // Pure outline operations on a plain-JS tree.
 //
 // A day is an array of bullets:
-//   { id, kind: 'note'|'open'|'done', text, links?, created, completed, children: [] }
-// `links` ([{ from, to, href }], offsets into text) is only there when non-empty.
+//   { id, kind: 'note'|'open'|'done', text, links?, marks?, created, completed, children: [] }
+// `links` ([{ from, to, href }]) and `marks` ([{ from, to, type: 'bold'|'italic' }],
+// see normalizeMarks) are offsets into text, only there when non-empty.
 //
 // Every structural edit in the editor (split, merge, indent, outdent, move,
 // delete, paste) is one of these functions. The editor converts its document
@@ -28,16 +29,39 @@ function newBullet(ctx, depth, text = '') {
 
 const clone = (tree) => structuredClone(tree);
 
-/** The links within text[from, to), shifted to start at 0. */
-function sliceLinks(links = [], from, to) {
-  return links
-    .filter((l) => l.to > from && l.from < to)
-    .map((l) => ({ from: Math.max(l.from, from) - from, to: Math.min(l.to, to) - from, href: l.href }));
+/** The ranges (links or marks) within text[from, to), shifted to start at 0. */
+function sliceRanges(ranges = [], from, to) {
+  return ranges
+    .filter((r) => r.to > from && r.from < to)
+    .map((r) => ({ ...r, from: Math.max(r.from, from) - from, to: Math.min(r.to, to) - from }));
 }
+
+const shiftRanges = (ranges = [], by) => ranges.map((r) => ({ ...r, from: r.from + by, to: r.to + by }));
 
 function setLinks(b, links) {
   if (links.length) b.links = links;
   else delete b.links;
+}
+
+function setMarks(b, marks) {
+  marks = normalizeMarks(marks);
+  if (marks.length) b.marks = marks;
+  else delete b.marks;
+}
+
+/**
+ * Bold / italic runs in one canonical form: non-empty, runs of a type that
+ * touch or overlap merged, sorted by start then type.
+ */
+export function normalizeMarks(marks = []) {
+  const out = [];
+  const sorted = marks.filter((m) => m.to > m.from).sort((a, b) => a.from - b.from || a.type.localeCompare(b.type));
+  for (const m of sorted) {
+    const last = out.findLast((o) => o.type === m.type);
+    if (last && last.to >= m.from) last.to = Math.max(last.to, m.to);
+    else out.push({ from: m.from, to: m.to, type: m.type });
+  }
+  return out.sort((a, b) => a.from - b.from || a.type.localeCompare(b.type));
 }
 const isBlank = (b) => b.text === '' && b.children.length === 0;
 
@@ -87,8 +111,10 @@ export function splitBullet(tree, cursor, ctx) {
   }
 
   const after = b.text.slice(cursor.offset);
-  const afterLinks = sliceLinks(b.links, cursor.offset, b.text.length);
-  setLinks(b, sliceLinks(b.links, 0, cursor.offset));
+  const afterLinks = sliceRanges(b.links, cursor.offset, b.text.length);
+  const afterMarks = sliceRanges(b.marks, cursor.offset, b.text.length);
+  setLinks(b, sliceRanges(b.links, 0, cursor.offset));
+  setMarks(b, sliceRanges(b.marks, 0, cursor.offset));
   b.text = b.text.slice(0, cursor.offset);
 
   // A bullet with children: the new one becomes its first child (the outliner
@@ -102,6 +128,7 @@ export function splitBullet(tree, cursor, ctx) {
     loc.list.splice(loc.index + 1, 0, created);
   }
   setLinks(created, afterLinks);
+  setMarks(created, afterMarks);
   return { tree, cursor: { id: created.id, offset: 0 } };
 }
 
@@ -141,8 +168,8 @@ export function mergeBackward(tree, cursor, ctx) {
   const prev = flat[i - 1].node;
   loc.list.splice(loc.index, 1);
   const offset = prev.text.length;
-  const moved = (b.links ?? []).map((l) => ({ ...l, from: l.from + offset, to: l.to + offset }));
-  setLinks(prev, [...(prev.links ?? []), ...moved]);
+  setLinks(prev, [...(prev.links ?? []), ...shiftRanges(b.links, offset)]);
+  setMarks(prev, [...(prev.marks ?? []), ...shiftRanges(b.marks, offset)]);
   prev.text += b.text;
 
   if (b.children.length > 0) {

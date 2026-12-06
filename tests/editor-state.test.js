@@ -167,3 +167,38 @@ describe('schema', () => {
     expect(() => schema.nodes.bullet.createChecked({}, [])).toThrow();
   });
 });
+
+describe('bold / italic (⌘B / ⌘I)', () => {
+  const select = (state, a, b) => {
+    const from = posForCursor(state.doc, a);
+    const to = posForCursor(state.doc, b);
+    return state.apply(state.tr.setSelection(TextSelection.create(state.doc, from, to)));
+  };
+
+  it('toggles on the selected text, and back off', () => {
+    let s = select(createDayState(outline('a:one two'), nav), { id: 'a', offset: 4 }, { id: 'a', offset: 7 });
+    s = run(s, C.toggleStyle('bold'));
+    expect(docToTree(s.doc)[0].marks).toEqual([{ from: 4, to: 7, type: 'bold' }]);
+    s = run(s, C.toggleStyle('bold'));
+    expect(docToTree(s.doc)[0]).not.toHaveProperty('marks');
+  });
+
+  it('with just a caret, what is typed next is italic', () => {
+    let s = at(createDayState(outline('a:one'), nav), 'a', 3);
+    s = run(s, C.toggleStyle('italic'));
+    s = s.apply(s.tr.insertText('!'));
+    expect(docToTree(s.doc)[0].marks).toEqual([{ from: 3, to: 4, type: 'italic' }]);
+  });
+
+  it('whole bullets selected: all of each one, then off again', () => {
+    let s = createDayState(outline('a:one\n  b:two\nc:three'), nav);
+    s = select(s, { id: 'a', offset: 1 }, { id: 'c', offset: 0 });
+    s = run(s, C.toggleStyle('bold'));
+    const tree = docToTree(s.doc);
+    expect(tree[0].marks).toEqual([{ from: 0, to: 3, type: 'bold' }]);
+    expect(tree[0].children[0].marks).toEqual([{ from: 0, to: 3, type: 'bold' }]);
+    expect(tree[1].marks).toEqual([{ from: 0, to: 5, type: 'bold' }]);
+    s = run(s, C.toggleStyle('bold'));
+    expect(JSON.stringify(docToTree(s.doc))).not.toContain('marks');
+  });
+});

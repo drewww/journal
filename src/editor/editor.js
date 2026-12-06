@@ -71,6 +71,8 @@ export function buildKeymap(nav) {
     'Mod-Shift-ArrowDown': (state, dispatch, view) => C.moveDown(state, dispatch, view) || nav.move?.(view, 'down') || true,
     'Mod-Enter': C.toggleTask,
     'Mod-Shift-Enter': C.toggleDone,
+    'Mod-b': C.toggleStyle('bold'),
+    'Mod-i': C.toggleStyle('italic'),
 
     ArrowUp: up,
     ArrowDown: down,

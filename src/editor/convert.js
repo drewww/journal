@@ -1,7 +1,9 @@
 // ProseMirror document ↔ plain tree (see tree.js), plus cursor ↔ position.
 
 import { TextSelection } from 'prosemirror-state';
-import { schema } from './schema.js';
+import { Mark } from 'prosemirror-model';
+import { schema, STYLES } from './schema.js';
+import { normalizeMarks } from './tree.js';
 
 export function docToTree(doc) {
   return listToTree(doc.firstChild);
@@ -22,6 +24,8 @@ function listToTree(list) {
     };
     const links = paragraphLinks(para);
     if (links.length) b.links = links;
+    const marks = paragraphMarks(para);
+    if (marks.length) b.marks = marks;
     out.push(b);
   });
   return out;
@@ -39,23 +43,36 @@ function paragraphLinks(para) {
   return links;
 }
 
-/** A bullet's text as ProseMirror text nodes, with its links marked. */
-function textNodes(text, links = []) {
-  const out = [];
-  let at = 0;
-  const plain = (to) => {
-    if (to > at) out.push(schema.text(text.slice(at, to)));
-    at = Math.max(at, to);
-  };
-  for (const l of links) {
-    const from = Math.max(l.from, at);
-    const to = Math.min(l.to, text.length);
-    if (to <= from) continue;
-    plain(from);
-    out.push(schema.text(text.slice(from, to), [schema.marks.link.create({ href: l.href })]));
-    at = to;
+function paragraphMarks(para) {
+  const marks = [];
+  para.forEach((child, offset) => {
+    for (const type of STYLES) {
+      if (schema.marks[type].isInSet(child.marks)) marks.push({ from: offset, to: offset + child.nodeSize, type });
+    }
+  });
+  return normalizeMarks(marks);
+}
+
+/** A bullet's text as ProseMirror text nodes, with its links and bold / italic marked. */
+function textNodes(text, links = [], marks = []) {
+  const clamp = (n) => Math.min(Math.max(n, 0), text.length);
+  const cuts = new Set([0, text.length]);
+  for (const r of [...links, ...marks]) {
+    cuts.add(clamp(r.from));
+    cuts.add(clamp(r.to));
   }
-  plain(text.length);
+  const points = [...cuts].sort((a, b) => a - b);
+  const out = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const from = points[i];
+    const to = points[i + 1];
+    const covers = (r) => r.from <= from && r.to >= to;
+    const set = [];
+    const link = links.find(covers);
+    if (link) set.push(schema.marks.link.create({ href: link.href }));
+    for (const type of STYLES) if (marks.some((m) => m.type === type && covers(m))) set.push(schema.marks[type].create());
+    out.push(schema.text(text.slice(from, to), Mark.setFrom(set)));
+  }
   return out;
 }
 
@@ -67,7 +84,7 @@ export function treeToDoc(tree) {
 function bulletNode(b) {
   const { bullet, bullet_list, paragraph } = schema.nodes;
   const text = b.text.replace(/[\r\n]/g, ' '); // same length, so links still line up
-  const content = [paragraph.create(null, textNodes(text, b.links))];
+  const content = [paragraph.create(null, textNodes(text, b.links, b.marks))];
   if (b.children.length) content.push(bullet_list.create(null, b.children.map(bulletNode)));
   const { id, kind, created, completed } = b;
   return bullet.create({ id, kind, created, completed }, content);

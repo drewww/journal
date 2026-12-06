@@ -7,7 +7,8 @@
 //   }
 //   node = { id, kind: 'note'|'open'|'done', text, created, updated, completed|null, children: [node] }
 //
-// `text` is an HTML-subset string: escaped plain text plus <a href> links. This format is
+// `text` is an HTML-subset string: escaped plain text plus <a href> links and
+// <strong> / <em> (bold / italic; older versions drop them on load). This format is
 // permanent: any change bumps schemaVersion and comes with a migration.
 // Shared by the client and (in M3) the server, which rejects invalid docs.
 

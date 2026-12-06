@@ -9,6 +9,7 @@ import { docToTree, treeToDoc, cursorInfo, replaceDocTr, selectCursor } from './
 import { isBlockSelection, blockRoots } from './blockselect.js';
 import { liveCtx } from './ids.js';
 import { schema } from './schema.js';
+import { toggleMark } from 'prosemirror-commands';
 
 let ctxFactory = liveCtx;
 export const getCtx = () => ctxFactory();
@@ -58,6 +59,44 @@ export const deleteBullet = (state, dispatch) => {
   if (!cur) return false;
   return applyTreeResult(state, dispatch, T.deleteBullets(docToTree(state.doc), [cur.id], getCtx()));
 };
+
+/**
+ * ⌘B / ⌘I: bold or italic on the selected text, or (with just a caret) for
+ * what's typed next. With whole bullets selected, on all of each one's text:
+ * off if they're all already that way, else on.
+ */
+export const toggleStyle = (type) => (state, dispatch) => {
+  const mark = schema.marks[type];
+  if (!isBlockSelection(state.selection)) return toggleMark(mark)(state, dispatch);
+  const ranges = [];
+  for (const root of blockRoots(state)) {
+    root.node.descendants((node, pos) => {
+      if (node.type === schema.nodes.paragraph && node.content.size) {
+        const from = root.pos + 1 + pos + 1;
+        ranges.push({ from, to: from + node.content.size });
+      }
+    });
+  }
+  if (!ranges.length) return true;
+  const on = !ranges.every(({ from, to }) => fullyMarked(state.doc, from, to, mark));
+  if (dispatch) {
+    const tr = state.tr;
+    for (const { from, to } of ranges) {
+      if (on) tr.addMark(from, to, mark.create());
+      else tr.removeMark(from, to, mark);
+    }
+    dispatch(tr);
+  }
+  return true;
+};
+
+function fullyMarked(doc, from, to, mark) {
+  let all = true;
+  doc.nodesBetween(from, to, (node) => {
+    if (node.isText && !mark.isInSet(node.marks)) all = false;
+  });
+  return all;
+}
 
 export const enter = (state, dispatch, view) => {
   if (isBlockSelection(state.selection)) return true;

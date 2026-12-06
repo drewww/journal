@@ -16,6 +16,7 @@ A personal weekly journal that works like a paper notebook. Each week is a page,
   checkbox; nested ones start as notes.
   - Toggle task ↔ note with ⌘↵, and done ↔ not done with ⌘⇧↵.
   - Checking a task off gets a small animation.
+  - ⌘B and ⌘I for bold and italic, and paste a URL over text to link it.
 - **Moving things.**
   - Tab and ⇧Tab indent and outdent.
   - ⌘⇧↑ and ⌘⇧↓ move a bullet, and carry it on into the next day at a day's edge.
