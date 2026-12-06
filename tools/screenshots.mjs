@@ -124,6 +124,15 @@ try {
     await shot(page, 'desktop-shortcuts');
     await browser.close();
   }
+  // Desktop, zoomed in: a phone-sized slice of the same page (393 x 659 CSS px
+  // at 3x, so 1179 x 1977 like the phone shots), for the README's top pair.
+  {
+    const { browser, page } = await open(chromium, { viewport: { width: 1100, height: 760 }, deviceScaleFactor: 3 });
+    const left = await page.locator('.ProseMirror').first().evaluate((el) => el.getBoundingClientRect().left);
+    await page.screenshot({ path: `${OUT}desktop-week-crop.png`, clip: { x: Math.round(left) - 24, y: 0, width: 393, height: 659 } });
+    shots.push('desktop-week-crop');
+    await browser.close();
+  }
   // Phone: this week, and last week.
   {
     const phone = devices['iPhone 15'];
