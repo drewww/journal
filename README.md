@@ -65,7 +65,8 @@ npm run dev            # the app with sample data, in memory
 npm run dev:server     # the app against a local Worker + database
 npm test               # unit tests
 npm run test:server    # server integration tests
-npm run test:browser   # browser tests
+npm run test:browser   # browser tests (E2E_PORT / E2E_SERVER_PORT: other ports,
+                       # for running in two worktrees at once)
 npm run deploy         # build and deploy to Cloudflare
 ```
 
