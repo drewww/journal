@@ -9,6 +9,18 @@
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="theme-color" content="#f8faf8" />
+    <!-- The color scheme (chosen, or for the time of day), set before anything
+         paints. src/ui/theme.js keeps it up to date; same hours and key there. -->
+    <script>
+      (function () {
+        var d = new Date(), h = d.getHours() + d.getMinutes() / 60, ok = /^(day|dusk|night)$/;
+        var pin = new URLSearchParams(location.search).get('theme'), saved = null;
+        try { saved = localStorage.getItem('journal-theme'); } catch (e) {}
+        document.documentElement.dataset.theme = ok.test(pin || '') ? pin
+          : ok.test(saved || '') ? saved
+          : h >= 21 || h < 7 ? 'night' : h >= 18 ? 'dusk' : 'day';
+      })();
+    </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Journal" />
@@ -38,6 +50,13 @@
       <button id="export-json" type="button" role="menuitem">Export everything (JSON)</button>
       <button id="export-md" type="button" role="menuitem">Export everything (Markdown)</button>
       <button id="shortcuts-link" type="button" role="menuitem">Keyboard shortcuts</button>
+      <div id="theme-choice" class="menu-choice" role="group" aria-label="Colors">
+        <span class="menu-choice-label">Colors</span>
+        <button type="button" role="menuitemradio" data-theme-choice="auto" title="Light by day, dusk from 18:00, night from 21:00">Auto</button>
+        <button type="button" role="menuitemradio" data-theme-choice="day">Light</button>
+        <button type="button" role="menuitemradio" data-theme-choice="dusk">Dusk</button>
+        <button type="button" role="menuitemradio" data-theme-choice="night">Night</button>
+      </div>
       <p id="startup-time" class="menu-note"></p>
       <div id="account" hidden>
         <hr />

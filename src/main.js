@@ -28,10 +28,15 @@ import { createSignIn } from './ui/signin.js';
 import { createDrafts, createMemoryDrafts } from './sync/drafts.js';
 import { watchForUpdates } from './ui/update.js';
 import { setUpBackupMenu } from './ui/backup.js';
+import { followTimeOfDay, setUpThemeMenu } from './ui/theme.js';
 
 mark('script');
 const params = new URLSearchParams(location.search);
 const debugMode = params.has('debug') || !!window.__JOURNAL_TEST__;
+
+// Light by day, dark in the evening and at night, or as chosen in the menu
+// (ui/theme.js).
+const theme = followTimeOfDay({ pinned: params.get('theme') });
 const useServer = !window.__JOURNAL_SEED__ && (import.meta.env.PROD || import.meta.env.VITE_BACKEND === 'server');
 
 const $ = (id) => document.getElementById(id);
@@ -93,9 +98,11 @@ if (debugMode) installTestHooks(() => app);
 // The menu (☰) closes once an item is chosen, on a click outside, and on
 // Escape (handled here too: Safari doesn't always close popovers on Escape).
 const menu = $('menu');
+// (Not the Colors row: it stays open to show the change.)
 menu.addEventListener('click', (e) => {
-  if (e.target.closest('button')) menu.hidePopover();
+  if (e.target.closest('button') && !e.target.closest('#theme-choice')) menu.hidePopover();
 });
+setUpThemeMenu($('theme-choice'), theme);
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && menu.matches(':popover-open')) menu.hidePopover();
 });
