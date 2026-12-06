@@ -294,11 +294,10 @@ html, body {
 .weeknav .week-label:hover, .weeknav .week-label:popover-open, .weeknav .week-label[aria-expanded="true"] { color: var(--ink); border-color: var(--faint); }
 
 /* --- the calendar (⌘J or the week label; src/ui/calendar.js) -------------
-   Months as rows, weeks as tiles. Each day is a fixed 15px slot, so a
-   weekday sits at the same place in every tile (Monday at the left). */
+   Months as rows, weeks as tiles, as wide as the week page (ui/calendar.js
+   sets the width). Tiles are all the same width, so a weekday sits at the
+   same place in every tile (Monday at the left). */
 .calendar {
-  --day-w: 15px;
-  --tile-w: calc(7 * var(--day-w));
   --row-a: transparent;
   --row-b: color-mix(in srgb, var(--ink) 5%, transparent);
   position: fixed;
@@ -327,13 +326,13 @@ html, body {
 }
 .cal-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
 .cal-month { width: 36px; flex: none; text-align: right; color: var(--muted); font-size: 12px; }
-.cal-weeks { display: flex; gap: 4px; }
+.cal-weeks { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .cal-week {
   --row: var(--row-a);
   --other: var(--row-b);
   position: relative;
-  width: var(--tile-w);
-  height: 26px;
+  width: 100%;
+  height: 28px;
   padding: 0;
   border: 1px solid var(--faint);
   border-radius: 6px;
@@ -362,18 +361,24 @@ html, body {
 .cal-days span {
   flex: 1;
   display: flex; align-items: center; justify-content: center;
-  font-size: 10px; font-variant-numeric: tabular-nums;
+  font-size: 11px; font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
 .cal-days span[data-first] { font-weight: 700; }
+/* The weekend, tinted. */
+.cal-days span:nth-child(n+6) {
+  color: var(--badge-ink);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+}
+.cal-week[data-open] .cal-days span:nth-child(n+6) { background: color-mix(in srgb, #000 18%, transparent); }
+.cal-week .cal-days span[data-hover] { background: var(--select); color: var(--ink); }
 .cal-days span[data-today] { color: var(--accent); font-weight: 700; }
-.cal-days span[data-hover] { background: var(--select); color: var(--ink); }
 .cal-week:hover .cal-days, .cal-week[data-selected]:focus-visible .cal-days { display: flex; }
 .cal-week:hover .cal-label, .cal-week[data-selected]:focus-visible .cal-label { visibility: hidden; }
 /* Today: a dot under its weekday. */
 .cal-today {
   position: absolute; bottom: 2px;
-  left: calc((var(--day) + .5) * var(--day-w) - 2px);
+  left: calc((var(--day) + .5) / 7 * 100% - 2px);
   width: 4px; height: 4px; border-radius: 50%;
   background: var(--accent);
 }

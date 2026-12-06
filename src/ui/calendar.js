@@ -205,6 +205,7 @@ export function createCalendar({ panel, invoker, store, state, navigate }) {
     const r = anchor.getBoundingClientRect();
     panel.style.top = `${Math.round(r.bottom + 6)}px`;
     panel.style.left = `${Math.round(Math.max(8, r.left))}px`;
+    panel.style.width = `${Math.round(r.width)}px`; // as wide as the week page
   }
 
   listen(panel, 'beforetoggle', (e) => {
