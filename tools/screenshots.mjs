@@ -5,7 +5,7 @@
 //
 // The app runs on its in-memory store (window.__JOURNAL_SEED__), with the
 // clock fixed on a Thursday so "today" and the week are always the same.
-import { chromium, webkit, devices } from '@playwright/test';
+import { chromium } from '@playwright/test';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 
@@ -125,23 +125,13 @@ try {
     await browser.close();
   }
   // Desktop, zoomed in: a phone-sized slice of the same page (393 x 659 CSS px
-  // at 3x, so 1179 x 1977 like the phone shots), for the README's top pair.
+  // at 3x), for the top of the README.
   {
     const { browser, page } = await open(chromium, { viewport: { width: 1100, height: 760 }, deviceScaleFactor: 3 });
     const left = await page.locator('.ProseMirror').first().evaluate((el) => el.getBoundingClientRect().left);
     await page.screenshot({ path: `${OUT}desktop-week-crop.png`, clip: { x: Math.round(left) - 24, y: 0, width: 393, height: 659 } });
     shots.push('desktop-week-crop');
     await browser.close();
-  }
-  // Phone: this week, and last week.
-  {
-    const phone = devices['iPhone 15'];
-    const { browser, page } = await open(webkit, phone);
-    await shot(page, 'phone-week');
-    await browser.close();
-    const prev = await open(webkit, phone, { hash: '#2026-W48' });
-    await shot(prev.page, 'phone-last-week');
-    await prev.browser.close();
   }
   console.log(`Wrote ${shots.map((s) => `docs/screenshots/${s}.png`).join(', ')}`);
 } finally {
