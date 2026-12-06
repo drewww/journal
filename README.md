@@ -1,14 +1,14 @@
 # Journal
+A personal weekly journal that works like a paper notebook. Each week is a page, sorted reverse chronologically.
 
 <a href="docs/screenshots/desktop-week.png"><img src="docs/screenshots/demo.gif" alt="On a phone: typing a task, adding two sub-bullets with a swipe to indent, swiping and holding to send it to next week, then holding, dragging up and holding to bring a task from Wednesday to today (click for the full window)" width="320"></a>
-
-A personal weekly journal that works like a paper notebook. Each week is a page, sorted reverse chronologically.
 
 ## Design philosophy
 
 - **Minimize entry friction.** No naming notes, saving, or formatting. Loads fast, no fluff.
 - **Tasks don't follow you.** Easy to add, but if the task doesn't remain relevant it falls off naturally. 
-- **Keyboard first, phone friendly.** Everything has a shortcut on a laptop. While editing, gestures anywhere on the page act on the bullet you're in (it's lightly tinted): swipe sideways to indent or outdent, and keep holding at the end of a swipe right to push it to next week; press, hold and drag up or down to move it, and keep holding at the top of a drag up to bring it to today.
+- **Keyboard first, phone friendly.** Everything has a shortcut on a laptop, and gestures on mobile.
+- **Deploy your own.** Hosting and sync is handled by Cloudflare's free tier. Set up your own version, with your own domain or use a Cloudflare worker domain.
 - **Your data stays yours.** Everything exports as JSON or Markdown, a nightly backup goes to a private GitHub repo, and the stored format is simple and documented.
 
 ## What it does
@@ -34,7 +34,7 @@ A personal weekly journal that works like a paper notebook. Each week is a page,
 
 ## Calendar
 
-Jump to any week, or read off a date, without paging one week at a time.
+Jump to any week or check the calendar quickly without changing apps.
 
 - **On a laptop,** ⌘J or a click on the dates opens a grid of weeks, a month per row, with the weeks you wrote in shaded. Slide the pointer across it to see each week's days and how far away they are ("Thu, Dec 17 · 2 weeks from now"), and click a week to open it.
 - **On a phone,** tap the dates and the page shrinks into a strip of week cards, each a miniature of that week's page. Swipe through them and tap one to open it.
