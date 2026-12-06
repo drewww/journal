@@ -7,7 +7,7 @@ import { createDayEditor, setSelection } from '../editor/editor.js';
 import { docToTree, treeToDoc, replaceDocTr, selectCursor, cursorInfo } from '../editor/convert.js';
 import { getCtx, prependBullet, applyTreeResult, moveUp, moveDown } from '../editor/commands.js';
 import { isBlockSelection, blockRoots } from '../editor/blockselect.js';
-import { takeBullets, placeBullets } from '../editor/tree.js';
+import { takeBullets, placeBullets, locate } from '../editor/tree.js';
 import { nowISO } from '../editor/ids.js';
 import { dayFromJSON, dayToJSON, SCHEMA_VERSION } from './serialize.js';
 import { formatDayHeader, daysToShow } from './dates.js';
@@ -413,6 +413,29 @@ export function createWeekPage(root, { doc: week, today, onChange, scrollInsets,
     }
   }
 
+  /**
+   * A blank task at the top of the top day, caret in it. An existing blank
+   * one there is reused. Returns the id of the task if it's a new one.
+   */
+  function startTask() {
+    const day = days[0];
+    if (!day) return null;
+    const first = docToTree(day.view.state.doc)[0];
+    const reused = first && first.text === '' && first.children.length === 0;
+    addToTop(day);
+    return reused ? null : cursorInfo(day.view.state)?.id ?? null;
+  }
+
+  /** Remove a bullet if it's still blank (no text, no children). */
+  function dropIfBlank(id) {
+    for (const day of days) {
+      const node = locate(docToTree(day.view.state.doc), id)?.node;
+      if (!node) continue;
+      if (node.text === '' && node.children.length === 0) removeBullets([id]);
+      return;
+    }
+  }
+
   return {
     days,
     weekId: week.week,
@@ -424,6 +447,8 @@ export function createWeekPage(root, { doc: week, today, onChange, scrollInsets,
     activeView: () => active,
     snapshot,
     focusDay,
+    startTask,
+    dropIfBlank,
     activeDayIndex,
     applyRemote,
     destroy() {

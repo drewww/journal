@@ -139,6 +139,26 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
     window.scrollTo(0, 0);
   }
 
+  /**
+   * Phones: opening the app, or coming back to it, lands at the top of the
+   * page with the caret in a blank task there (an existing blank one is
+   * reused), ready to type. Not on week changes: that would pop up the
+   * keyboard every time you look at another week.
+   */
+  let startedTask = null; // { page, id } of the blank task readyToType() added
+  function readyToType() {
+    if (!page || !touch() || document.querySelector('dialog[open]')) return;
+    const id = page.startTask();
+    if (id) startedTask = { page, id };
+    window.scrollTo(0, 0);
+  }
+
+  /** Leaving the app: take the blank task back out if nothing was typed in it. */
+  function dropStartedTask() {
+    if (startedTask?.page === page) page.dropIfBlank(startedTask.id);
+    startedTask = null;
+  }
+
   async function open(target, { focus = true } = {}) {
     const mine = ++token;
     if (weekId && !(await leave())) {
@@ -378,6 +398,7 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
   // Leaving: keep the draft and push the save out, with keepalive so it can
   // finish even if the page is being closed or the app backgrounded.
   const goingAway = () => {
+    dropStartedTask();
     writeDraft();
     saver?.flush({ keepalive: true });
   };
@@ -388,11 +409,15 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
     await refresh();
   };
   listen(window, 'online', comingBack);
-  listen(window, 'blur', () => saver?.flush());
+  listen(window, 'blur', () => {
+    dropStartedTask();
+    saver?.flush();
+  });
   listen(window, 'pagehide', goingAway);
   listen(document, 'visibilitychange', () => {
     if (document.visibilityState === 'hidden') goingAway();
-    else comingBack();
+    // After the refresh: a blank task is an edit, and refresh() stands aside for edits.
+    else comingBack().then(readyToType);
   });
   listen(window, 'focus', comingBack);
 
@@ -484,7 +509,11 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
   }
 
   return {
-    start: () => open(weekFromHash(), { focus: true }),
+    start: async () => {
+      const ok = await open(weekFromHash(), { focus: true });
+      if (ok) readyToType();
+      return ok;
+    },
     get page() { return page; },
     get saver() { return saver; },
     get weekId() { return weekId; },
