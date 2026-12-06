@@ -10,15 +10,15 @@ A personal weekly journal that works like a paper notebook. Each week is a page,
 ## Design philosophy
 
 - **Minimize entry friction.** No naming notes, saving, or formatting. Loads fast, no fluff.
-- **Tasks don't follow you.** This is not a queue with a backlog, it's daily notes. Easy to add, but if the task doesn't remain relevant it falls off naturally. 
-- **Keyboard first, phone friendly.** Everything has a shortcut on a laptop. On a phone the app installs to the home screen, and a toolbar along the top handles common shortcut commands. While editing, gestures anywhere on the page act on the bullet you're in (it's lightly tinted): swipe sideways to indent or outdent; press, hold and drag up or down to move it; keep holding there to push it to next week (up) or bring it to today (down). A label says what letting go will do, and pulling back cancels.
+- **Tasks don't follow you.** Easy to add, but if the task doesn't remain relevant it falls off naturally. 
+- **Keyboard first, phone friendly.** Everything has a shortcut on a laptop. While editing, gestures anywhere on the page act on the bullet you're in (it's lightly tinted): swipe sideways to indent or outdent; press, hold and drag up or down to move it; keep holding there to push it to next week (up) or bring it to today (down).
 - **Your data stays yours.** Everything exports as JSON or Markdown, a nightly backup goes to a private GitHub repo, and the stored format is simple and documented.
 
 ## What it does
 - **Bullets.** Nested to any depth. Top-level bullets start as tasks with a
   checkbox; nested ones start as notes.
   - Toggle task ↔ note with ⌘↵, and done ↔ not done with ⌘⇧↵.
-  - Checking a task off gets a small animation (and a haptic tick on phones).
+  - Checking a task off gets a small animation.
 - **Moving things.**
   - Tab and ⇧Tab indent and outdent.
   - ⌘⇧↑ and ⌘⇧↓ move a bullet, and carry it on into the next day at a day's edge.
