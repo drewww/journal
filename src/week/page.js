@@ -11,7 +11,7 @@ import { takeBullets, placeBullets } from '../editor/tree.js';
 import { nowISO } from '../editor/ids.js';
 import { dayFromJSON, dayToJSON, SCHEMA_VERSION } from './serialize.js';
 import { formatDayHeader, daysToShow } from './dates.js';
-import { attachSwipe } from './swipe.js';
+import { attachGestures } from './gestures.js';
 
 /**
  * @param root      element to render into
@@ -19,8 +19,9 @@ import { attachSwipe } from './swipe.js';
  * @param today     today's date (PT), which decides the days shown
  * @param onChange  () after every edit (the saver debounces)
  * @param scrollInsets  () => { top, bottom }: px hidden at the window's edges
+ * @param onSendToNextWeek  (view) touch gesture: send the caret's bullet to next week
  */
-export function createWeekPage(root, { doc: week, today, onChange, scrollInsets } = {}) {
+export function createWeekPage(root, { doc: week, today, onChange, scrollInsets, onSendToNextWeek } = {}) {
   root.replaceChildren();
   const ctx = getCtx();
   const days = [];
@@ -231,7 +232,10 @@ export function createWeekPage(root, { doc: week, today, onChange, scrollInsets 
     prependBullet(day.view.state, day.view.dispatch);
   }
 
-  const detachSwipe = attachSwipe(document, () => days.find((d) => d.view.hasFocus())?.view ?? null);
+  const detachGestures = attachGestures(document, {
+    focusedView: () => days.find((d) => d.view.hasFocus())?.view ?? null,
+    onSend: (view) => onSendToNextWeek?.(view),
+  });
 
   // Touch: double-tap a bullet to put the caret at the start of its text.
   // (Replaces iOS's double-tap word selection inside bullets; long-press
@@ -356,7 +360,7 @@ export function createWeekPage(root, { doc: week, today, onChange, scrollInsets 
     activeDayIndex,
     applyRemote,
     destroy() {
-      detachSwipe();
+      detachGestures();
       for (const d of days) d.view.destroy();
       root.replaceChildren();
     },

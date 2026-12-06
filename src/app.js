@@ -106,6 +106,8 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
     const id = weekId;
     page = createWeekPage(els.root, {
       doc, today, scrollInsets,
+      // Placeholder until pushing to next week exists (docs/future.md).
+      onSendToNextWeek: () => notify('Send to next week'),
       onChange: () => {
         saver.changed();
         scheduleDraft();
