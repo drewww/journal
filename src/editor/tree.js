@@ -162,6 +162,15 @@ export function mergeForward(tree, cursor, ctx) {
   const flat = flatten(tree);
   const i = flat.findIndex((f) => f.node.id === cursor.id);
   if (i < 0 || i === flat.length - 1) return null;
+  const next = flat[i + 1].node;
+  if (isBlank(flat[i].node)) {
+    // A blank bullet just goes away. Merging would pull the next bullet's
+    // text into it, at the blank one's depth and kind (it'd look indented).
+    tree = clone(tree);
+    const loc = locate(tree, cursor.id);
+    loc.list.splice(loc.index, 1);
+    return { tree, cursor: { id: next.id, offset: 0 } };
+  }
   return mergeBackward(tree, { id: flat[i + 1].node.id, offset: 0 }, ctx);
 }
 

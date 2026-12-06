@@ -133,6 +133,18 @@ describe('mergeForward (Delete at end)', () => {
     expect(res.cursor).toEqual({ id: 'a', offset: 1 });
   });
 
+  it('on a blank bullet, removes it rather than pulling the next one into it', () => {
+    const t = outline(`
+      [ ] a
+        e:
+      [ ] b`);
+    const res = mergeForward(t, { id: 'e', offset: 0 }, testCtx());
+    expectTree(res, `
+      [ ] a
+      [ ] b`);
+    expect(res.cursor).toEqual({ id: 'b', offset: 0 });
+  });
+
   it('does nothing at the last bullet', () => {
     expect(mergeForward(outline('a'), { id: 'a', offset: 1 }, testCtx())).toBeNull();
   });
