@@ -9,7 +9,7 @@
 import { devices } from '@playwright/test';
 import { serve, openApp, record, writeGif, pause } from './gif.mjs';
 
-const VIEWPORT = { width: 393, height: 700 };
+const VIEWPORT = { width: 393, height: 490 }; // shown at 320 x 400 in the README
 
 const { base, stop } = await serve(4180);
 const { browser, page, touch, cdp } = await openApp(base, { ...devices['Pixel 7'], viewport: VIEWPORT, deviceScaleFactor: 2 });

@@ -22,28 +22,26 @@ export const THIS_WEEK = {
   days: {
     '2026-12-03': [
       b('[ ] Draft the Q1 planning doc', [
-        b('Check notes from staff meeting for potential goals'),
         b('[ ] Merge infra OKR expectations'),
       ]),
       b('[x] Review the onboarding design proposal'),
       b('[ ] Book flights for the offsite'),
-      b('Meet with Ella', [
-        b('Share feedback from finance about forecasting updates'),
-        b('brainstorm potential projects'),
-      ]),
-      b('[ ] reschedule haircut'),
     ],
     '2026-12-02': [
-      b('[x] Share vision doc with eng LT'),
       b('[ ] consider how to resolve auth / services scope disagreement', [
         b('Wants more ownership of the API work'),
         b('Been on migrations for months'),
       ]),
-
+      b('[x] Share vision doc with eng LT'),
     ],
     '2026-12-01': [
+      b('Meet with Ella', [
+        b('Share feedback from finance about forecasting updates'),
+        b('brainstorm potential projects'),
+      ]),
       b('[x] Order groceries'),
       b('[x] School pickup today'),
+      b('[ ] reschedule haircut'),
       b('Idea: change to async slack standup'),
     ],
     '2026-11-30': [
