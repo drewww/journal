@@ -364,3 +364,34 @@ describe('purity', () => {
     expect(JSON.stringify(t)).toBe(snapshot);
   });
 });
+
+describe('links through Enter and Backspace', () => {
+  const L = (from, to, href = 'u') => ({ from, to, href });
+
+  it('Enter splits links between the two halves (a link spanning the caret too)', () => {
+    const t = outline('a:one two three');
+    t[0].links = [L(0, 3, 'u1'), L(4, 9, 'u2')]; // "one", "two t"
+    const res = splitBullet(t, { id: 'a', offset: 6 }, testCtx());
+    const [a, b] = res.tree;
+    expect([a.text, b.text]).toEqual(['one tw', 'o three']);
+    expect(a.links).toEqual([L(0, 3, 'u1'), L(4, 6, 'u2')]);
+    expect(b.links).toEqual([L(0, 3, 'u2')]);
+  });
+
+  it('Enter leaves no links on a half without any', () => {
+    const t = outline('a:one two');
+    t[0].links = [L(0, 3)];
+    const [a, b] = splitBullet(t, { id: 'a', offset: 4 }, testCtx()).tree;
+    expect(a.links).toEqual([L(0, 3)]);
+    expect(b).not.toHaveProperty('links');
+  });
+
+  it('Backspace at the start joins links, shifting the second bullet’s', () => {
+    const t = outline('a:ab\nb:cd');
+    t[0].links = [L(0, 1, 'u1')];
+    t[1].links = [L(1, 2, 'u2')];
+    const res = mergeBackward(t, { id: 'b', offset: 0 }, testCtx());
+    expect(res.tree[0].text).toBe('abcd');
+    expect(res.tree[0].links).toEqual([L(0, 1, 'u1'), L(3, 4, 'u2')]);
+  });
+});

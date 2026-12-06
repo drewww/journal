@@ -558,3 +558,24 @@ test('while held the page doesn\'t scroll; after letting go it does again', asyn
   await page.evaluate(() => window.scrollBy(0, -200));
   expect(await page.evaluate(() => window.scrollY)).toBe(before - 200);
 });
+
+test('tapping a link opens it, even while typing, and leaves the caret where it was', async ({ page }) => {
+  const week = structuredClone(WEEK);
+  week.days['2026-11-30'][1].text = 'see <a href="https://example.com/">the docs</a>';
+  await seed(page, { weeks: { '2026-W49': week } });
+  await page.evaluate(() => {
+    window.__opened = [];
+    window.open = (url) => { window.__opened.push(url); return null; };
+    document.activeElement?.blur();
+  });
+  const a = page.locator('.day').nth(2).locator('a');
+  await a.tap();
+  expect(await page.evaluate(() => window.__opened)).toEqual(['https://example.com/']);
+  expect(await page.evaluate(() => document.activeElement?.classList.contains('ProseMirror'))).toBe(false);
+
+  await place(page, 2, 'first of Monday', 3);
+  await a.tap();
+  expect(await page.evaluate(() => window.__opened)).toEqual(['https://example.com/', 'https://example.com/']);
+  const c = await cursor(page);
+  expect([c.text, c.offset]).toEqual(['first of Monday', 3]);
+});

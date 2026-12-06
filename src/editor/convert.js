@@ -11,15 +11,51 @@ function listToTree(list) {
   const out = [];
   list.forEach((bullet) => {
     const { id, kind, created, completed } = bullet.attrs;
-    out.push({
+    const para = bullet.firstChild;
+    const b = {
       id,
       kind,
-      text: bullet.firstChild.textContent,
+      text: para.textContent,
       created,
       completed,
       children: bullet.childCount > 1 ? listToTree(bullet.child(1)) : [],
-    });
+    };
+    const links = paragraphLinks(para);
+    if (links.length) b.links = links;
+    out.push(b);
   });
+  return out;
+}
+
+function paragraphLinks(para) {
+  const links = [];
+  para.forEach((child, offset) => {
+    const mark = schema.marks.link.isInSet(child.marks);
+    if (!mark) return;
+    const last = links[links.length - 1];
+    if (last && last.to === offset && last.href === mark.attrs.href) last.to = offset + child.nodeSize;
+    else links.push({ from: offset, to: offset + child.nodeSize, href: mark.attrs.href });
+  });
+  return links;
+}
+
+/** A bullet's text as ProseMirror text nodes, with its links marked. */
+function textNodes(text, links = []) {
+  const out = [];
+  let at = 0;
+  const plain = (to) => {
+    if (to > at) out.push(schema.text(text.slice(at, to)));
+    at = Math.max(at, to);
+  };
+  for (const l of links) {
+    const from = Math.max(l.from, at);
+    const to = Math.min(l.to, text.length);
+    if (to <= from) continue;
+    plain(from);
+    out.push(schema.text(text.slice(from, to), [schema.marks.link.create({ href: l.href })]));
+    at = to;
+  }
+  plain(text.length);
   return out;
 }
 
@@ -30,8 +66,8 @@ export function treeToDoc(tree) {
 
 function bulletNode(b) {
   const { bullet, bullet_list, paragraph } = schema.nodes;
-  const text = b.text.replace(/[\r\n]+/g, ' ');
-  const content = [paragraph.create(null, text ? schema.text(text) : null)];
+  const text = b.text.replace(/[\r\n]/g, ' '); // same length, so links still line up
+  const content = [paragraph.create(null, textNodes(text, b.links))];
   if (b.children.length) content.push(bullet_list.create(null, b.children.map(bulletNode)));
   const { id, kind, created, completed } = b;
   return bullet.create({ id, kind, created, completed }, content);

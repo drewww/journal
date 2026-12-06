@@ -2,9 +2,10 @@
 //
 // Stored node:
 //   { id, kind, text, created, updated, completed, children }
-// where `text` is an HTML-subset string. v1 has no formatting, so it's just
-// escaped plain text — but storing it as HTML now means bold/italic/links can
-// be added later without migrating data.
+// where `text` is an HTML-subset string: escaped plain text, plus
+// <a href="…">…</a> for links. In the tree, links are { from, to, href }
+// ranges of the plain text (editor/tree.js). Any other tag is dropped on load,
+// so bold/italic etc. could be added later without migrating data.
 //
 // `updated` is computed here: a bullet's `updated` is kept from the previous
 // saved version if its text and kind are unchanged, otherwise set to now.
@@ -25,6 +26,51 @@ export function unescapeText(s) {
     .replace(/&amp;/g, '&');
 }
 
+const escapeAttr = (s) => escapeText(s).replace(/"/g, '&quot;');
+
+/** Plain text + links → stored HTML. */
+export function textToHTML(text, links = []) {
+  let out = '';
+  let at = 0;
+  for (const l of links) {
+    if (l.from < at || l.to <= l.from) continue;
+    out += escapeText(text.slice(at, l.from));
+    out += `<a href="${escapeAttr(l.href)}">${escapeText(text.slice(l.from, l.to))}</a>`;
+    at = l.to;
+  }
+  return out + escapeText(text.slice(at));
+}
+
+/** Stored HTML → { text, links }. Tags other than links are dropped. */
+export function htmlToText(html) {
+  let text = '';
+  const links = [];
+  let open = null;
+  for (const [tok, href] of html.matchAll(/<a\s+href="([^"]*)"[^>]*>|<\/a\s*>|<[^>]*>|[^<]+/gi)) {
+    if (href !== undefined) {
+      open = { from: text.length, href: unescapeText(href) };
+    } else if (/^<\/a/i.test(tok)) {
+      if (open && text.length > open.from) links.push({ ...open, to: text.length });
+      open = null;
+    } else if (tok[0] !== '<') {
+      text += unescapeText(tok);
+    }
+  }
+  return { text, links };
+}
+
+/** Stored HTML → Markdown text, links as [text](href). */
+export function htmlToMarkdown(html) {
+  const { text, links } = htmlToText(html);
+  let out = '';
+  let at = 0;
+  for (const l of links) {
+    out += text.slice(at, l.from) + `[${text.slice(l.from, l.to)}](${l.href})`;
+    at = l.to;
+  }
+  return out + text.slice(at);
+}
+
 /** Stored nodes → tree. An empty day becomes one blank bullet to type into. */
 export function dayFromJSON(nodes, ctx) {
   const tree = nodesToTree(nodes);
@@ -35,14 +81,19 @@ export function dayFromJSON(nodes, ctx) {
 }
 
 function nodesToTree(nodes) {
-  return nodes.map((n) => ({
-    id: n.id,
-    kind: n.kind,
-    text: unescapeText(n.text),
-    created: n.created,
-    completed: n.completed ?? null,
-    children: nodesToTree(n.children ?? []),
-  }));
+  return nodes.map((n) => {
+    const { text, links } = htmlToText(n.text);
+    const b = {
+      id: n.id,
+      kind: n.kind,
+      text,
+      created: n.created,
+      completed: n.completed ?? null,
+      children: nodesToTree(n.children ?? []),
+    };
+    if (links.length) b.links = links;
+    return b;
+  });
 }
 
 /**
@@ -54,7 +105,7 @@ export function dayToJSON(tree, prevNodes, now) {
   const prev = indexById(prevNodes ?? []);
   const toNodes = (list) =>
     list.map((b) => {
-      const text = escapeText(b.text);
+      const text = textToHTML(b.text, b.links);
       const p = prev.get(b.id);
       const unchanged = p && p.text === text && p.kind === b.kind;
       return {

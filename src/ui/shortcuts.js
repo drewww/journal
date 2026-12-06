@@ -10,6 +10,7 @@ const SHORTCUTS = [
     ['Backspace', 'At the start of a bullet: join it to the one above'],
     ['Mod Z', 'Undo'],
     ['Mod Shift Z', 'Redo'],
+    ['Mod V', 'With a URL copied: link the selected text to it'],
   ]],
   ['Tasks', [
     ['Mod Enter', 'Switch between task and note'],
@@ -35,6 +36,7 @@ const SHORTCUTS = [
   ['Mouse & touch', [
     ['Click a day’s header', 'New task at the top of that day'],
     ['Click a checkbox', 'Mark done / not done'],
+    ['Click a link', 'Open it in a new tab'],
     ['Double-tap a bullet', 'Cursor to the start of it (touch)'],
   ]],
 ];
