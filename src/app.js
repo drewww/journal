@@ -14,6 +14,7 @@ import { exportAll } from './export/export.js';
 import { createMemoryDrafts, sameDoc } from './sync/drafts.js';
 import { validateWeek } from './week/format.js';
 import { findBullets, addToTop, removeBullets } from './week/move.js';
+import { createCalendar } from './ui/calendar.js';
 
 const STATUS_TEXT = {
   loading: 'Loading…',
@@ -256,9 +257,19 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
   listen(els.prev, 'click', () => navigate(shiftWeek(weekId, -1)));
   listen(els.next, 'click', () => navigate(shiftWeek(weekId, 1)));
   listen(els.thisWeek, 'click', () => navigate(currentWeek()));
+
+  // The calendar: ⌘J or the week label (docs/calendar.md).
+  const calendar = els.calendar && createCalendar({
+    panel: els.calendar,
+    invoker: els.weekLabel,
+    store,
+    state: () => ({ today, weekId, isOpenable }),
+    navigate,
+  });
+  if (calendar) cleanups.push(() => calendar.destroy());
   // Week/day shortcuts (listed in ui/shortcuts.js). Matched on e.code so
   // modifiers can't change the key (Shift turns '[' into '{').
-  //   ⌘[ / ⌘]   previous / next week      ⌘.  this week
+  //   ⌘[ / ⌘]   previous / next week      ⌘.  this week      ⌘J  the calendar
   //   ⌘⌥↑ / ⌘⌥↓ day above (newer) / below (older)
   // (⌘⇧[ / ⌘⇧] would be nicer for days, but browsers reserve them for tabs.)
   //   ⌘⇧← / ⌘⇧→ bring the bullet to the top of today / push it to next week
@@ -288,7 +299,12 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
       navigate(shiftWeek(weekId, week));
     } else if (e.code === 'Period') {
       e.preventDefault();
+      calendar?.close();
       navigate(currentWeek());
+    } else if (e.code === 'KeyJ' && calendar) {
+      e.preventDefault();
+      e.stopPropagation();
+      calendar.toggle();
     }
   }, true);
 
@@ -445,7 +461,7 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
     if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
     if (e.key.length !== 1 && !EDITING_KEYS.has(e.key)) return;
     const el = document.activeElement;
-    if (el?.closest?.('.ProseMirror, input, textarea, select, [contenteditable="true"], dialog[open]')) return;
+    if (el?.closest?.('.ProseMirror, input, textarea, select, [contenteditable="true"], dialog[open], .calendar')) return;
     const view = page?.activeView();
     if (!view) return;
     if (e.key.length !== 1) e.preventDefault(); // e.g. Tab shouldn't also move focus to the next button
