@@ -61,8 +61,11 @@ Possible refinements, not yet prioritised. Effort: **S** = under an hour,
    still matter with ⌘⇧←, and the rest fall off. "Tasks don't follow you",
    made deliberate rather than forgetful.
 
-10. **Dark mode (S).** The colors are already defined in one place, so this
-    is mostly choosing a dark palette.
+10. **Dark mode (S).** Done: follows the clock (src/ui/theme.js): light
+    from 7:00, a dark "dusk" from 18:00, a dimmer "night" from 21:00.
+    The menu's Colors row picks Auto or one scheme (kept on the device);
+    `?theme=day|dusk|night` pins one for a visit. Maybe later: sunset times
+    instead of fixed hours.
 
 11. **Phone gestures (M).** Swipe a bullet right to push it to next week,
     and left to bring it to today, since the toolbar is out of room.

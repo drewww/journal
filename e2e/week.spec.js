@@ -436,3 +436,36 @@ test.describe('export', () => {
     expect(md).toContain('# 2026-W48');
   });
 });
+
+test.describe('colors', () => {
+  // The clock's 10:00 Pacific is daytime there.
+  test.use({ timezoneId: 'America/Los_Angeles' });
+  const theme = (page) => page.evaluate(() => document.documentElement.dataset.theme);
+
+  test('follow the time of day', async ({ page }) => {
+    await seed(page);
+    expect(await theme(page)).toBe('day');
+    await seed(page, { now: '2026-12-03T03:00:00Z' }); // 19:00 Pacific
+    expect(await theme(page)).toBe('dusk');
+    await seed(page, { now: '2026-12-03T07:00:00Z' }); // 23:00 Pacific
+    expect(await theme(page)).toBe('night');
+  });
+
+  test('the menu picks one, which sticks across reloads, until Auto', async ({ page, browserName }) => {
+    await seed(page);
+    await click(page.locator('#menu-toggle'), browserName);
+    const night = page.getByRole('menuitemradio', { name: 'Night' });
+    await expect(page.getByRole('menuitemradio', { name: 'Auto' })).toHaveAttribute('aria-checked', 'true');
+    await click(night, browserName);
+    expect(await theme(page)).toBe('night');
+    await expect(night).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('#menu')).toBeVisible(); // stays open to show the change
+
+    await page.reload();
+    await page.waitForFunction(() => window.journal?.page);
+    expect(await theme(page)).toBe('night');
+    await click(page.locator('#menu-toggle'), browserName);
+    await click(page.getByRole('menuitemradio', { name: 'Auto' }), browserName);
+    expect(await theme(page)).toBe('day');
+  });
+});
