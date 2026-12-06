@@ -209,7 +209,7 @@ test('swiping anywhere indents / outdents the caret\'s bullet, keeping the caret
   expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
   c = await cursor(page);
   expect([c.text, c.offset]).toEqual(['second of Monday', 3]);
-  await page.getByRole('button', { name: 'Undo' }).tap();
+  await page.keyboard.press('ControlOrMeta+z'); // (no Undo button on phones now: the keyboard's undo)
   expect(await outline(page, 2)).toEqual(['[ ] first of Monday', '  second of Monday']);
 });
 
@@ -294,7 +294,7 @@ async function holdAndDrag(page, from, { ms = 500, dx = 0, dy = 0, steps = 6, li
   return up;
 }
 
-test('press, hold and drag up: the caret\'s bullet lifts, then sends to next week', async ({ page }) => {
+test('press, hold and drag up: the caret\'s bullet lifts, then moves to next week', async ({ page }) => {
   await place(page, 2, 'second of Monday', 3);
   const li = page.locator('.day').nth(2).locator('li.bullet').nth(1);
   const lift = await holdAndDrag(page, bulletText(page, 0, 2), { dy: -120, lift: false });
@@ -302,11 +302,14 @@ test('press, hold and drag up: the caret\'s bullet lifts, then sends to next wee
   await expect(li).toHaveClass(/send-ready/);
   expect(await li.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42)).toBe(-44); // stops at LIFT
   await lift();
-  await expect(page.locator('#notice')).toHaveText('Send to next week');
+  await expect(page.locator('#notice')).toHaveText('Moved to next week');
   await expect(page.locator('#notice')).toBeVisible();
   await expect(page.locator('li.bullet.held, li.bullet.send-ready')).toHaveCount(0);
-  const c = await cursor(page);
-  expect([c.focused, c.text, c.offset]).toEqual([true, 'second of Monday', 3]);
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday']);
+  expect((await cursor(page)).focused).toBe(true);
+  // It's at the top of next Monday.
+  await page.locator('#next-week').tap();
+  expect((await outline(page, 0))[0]).toBe('second of Monday');
 });
 
 test('the hold highlights before any movement', async ({ page }) => {

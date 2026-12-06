@@ -11,7 +11,7 @@ A personal weekly journal that works like a paper notebook. Each week is a page,
 
 - **Minimize entry friction.** No naming notes, saving, or formatting. Loads fast, no fluff.
 - **Tasks don't follow you.** This is not a queue with a backlog, it's daily notes. Easy to add, but if the task doesn't remain relevant it falls off naturally. 
-- **Keyboard first, phone friendly.** Everything has a shortcut on a laptop. On a phone the app installs to the home screen, and a toolbar along the top handles common shortcut commands.
+- **Keyboard first, phone friendly.** Everything has a shortcut on a laptop. On a phone the app installs to the home screen, and a toolbar along the top handles common shortcut commands. While editing, swipe sideways anywhere to indent or outdent the bullet you're in, or press, hold and drag up to push it to next week.
 - **Your data stays yours.** Everything exports as JSON or Markdown, a nightly backup goes to a private GitHub repo, and the stored format is simple and documented.
 
 ## What it does
