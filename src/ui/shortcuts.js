@@ -7,8 +7,8 @@
 const GESTURES = ['Touch gestures', [
   ['Swipe → / ←', 'Indent / outdent the bullet you’re in (tinted green), from anywhere on the page'],
   ['Swipe →, keep holding', 'Push to next week (top-level bullets)'],
-  ['Swipe ←, keep holding', 'Bring to today (top-level bullets)'],
   ['Hold, then drag ↑ / ↓', 'Move up / down, on into the next day'],
+  ['Hold, drag ↑, keep holding', 'Bring to today (top-level bullets)'],
   ['Pull back', 'Cancel (the label above the bullet says what letting go will do)'],
 ]];
 
