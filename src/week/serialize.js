@@ -1,4 +1,4 @@
-// Week JSON (the stored format, docs/thinking/design.md Decision B) ↔ in-memory day trees.
+// Week JSON (the stored format, week/format.js) ↔ in-memory day trees.
 //
 // Stored node:
 //   { id, kind, text, created, updated, completed, collapsed?, children }

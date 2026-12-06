@@ -1,4 +1,4 @@
-// The calendar panel (docs/thinking/calendar.md): click the week label or press ⌘J.
+// The calendar panel: click the week label or press ⌘J.
 // Months as rows, weeks as tiles (layout in week/calendar.js). Hovering a
 // tile shows its days, and the line at the bottom reads out the day under
 // the pointer ("Wed, Dec 23 · 3 weeks from now"). Click a tile, or use the

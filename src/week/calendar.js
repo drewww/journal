@@ -1,4 +1,4 @@
-// The calendar's layout (docs/thinking/calendar.md): months as rows, weeks as tiles.
+// The calendar's layout: months as rows, weeks as tiles.
 // Pure date logic, no DOM; ui/calendar.js draws it.
 //
 // A week sits in the row of the month that holds its Thursday (the ISO rule

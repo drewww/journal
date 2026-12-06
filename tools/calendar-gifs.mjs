@@ -1,4 +1,4 @@
-// The README's calendar GIFs (docs/thinking/calendar.md):
+// The README's calendar GIFs:
 //   docs/screenshots/calendar-desktop.gif  click the dates, scrub across the
 //     weeks (the days and the readout follow the pointer), open an older week
 //   docs/screenshots/calendar-phone.gif    tap the dates, the page shrinks

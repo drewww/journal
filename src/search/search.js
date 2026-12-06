@@ -1,4 +1,4 @@
-// Search across all weeks (docs/thinking/ideas.md #8), in memory: every
+// Search across all weeks, in memory: every
 // week is fetched once and kept, then searched on each keystroke. Pure
 // matching here; ui/search.js draws the palette (⌘K) and the results view.
 //

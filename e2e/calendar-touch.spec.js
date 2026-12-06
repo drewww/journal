@@ -1,4 +1,4 @@
-// The week strip on a phone (docs/thinking/calendar.md, "Phone: the week strip").
+// The week strip on a phone (ui/weekstrip.js).
 // Clock: Wed 2026-12-02, in 2026-W49.
 import { test, expect } from '@playwright/test';
 import { seed, b, WEEK } from './fixture.js';

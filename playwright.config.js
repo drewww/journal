@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// Browser tests for cursor/selection behavior (docs/thinking/prototype.md T1–T10, T13).
+// Browser tests for cursor/selection behavior and the rest of the app.
 // WebKit stands in for Safari.
 //
 // A server already running on these ports is reused, whichever checkout

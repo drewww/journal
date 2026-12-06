@@ -1,4 +1,4 @@
-// The stored week format (docs/thinking/design.md Decision B) and its validation.
+// The stored week format and its validation.
 //
 //   {
 //     schemaVersion: 1,

@@ -1,4 +1,4 @@
-// A week page as a schematic (docs/thinking/calendar.md, "Phone: the week strip"):
+// A week page as a schematic, for the phone's week strip (ui/weekstrip.js):
 // for each day shown, newest first, the bars a card draws. No text, just
 // the shape: a bar per bullet line, indented like the bullet, as long as the
 // text on that line. A collapsed bullet's children aren't drawn, as on the

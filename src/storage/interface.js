@@ -9,7 +9,7 @@
 //   putWeek(id: WeekId, doc: WeekDoc, baseVersion: number)
 //       → Promise<{ ok: true, version: number }>
 //       | Promise<{ ok: false, conflict: true, doc: WeekDoc | null, version: number }>
-//       Optimistic concurrency (docs/thinking/design.md C2): the write succeeds only if
+//       Optimistic concurrency: the write succeeds only if
 //       baseVersion is the stored version; otherwise nothing is written and the
 //       current doc + version come back. Invalid docs reject (InvalidWeekError).
 //
