@@ -1,12 +1,12 @@
 // Screenshots for the README, from the built app with a made-up sample week
 // (never real data). Writes docs/screenshots/*.png.
 //
-//   npm run build && node tools/screenshots.mjs
+//   node tools/screenshots.mjs        (builds the app first)
 //
 // The app runs on its in-memory store (window.__JOURNAL_SEED__), with the
 // clock fixed on a Thursday so "today" and the week are always the same.
 import { chromium, webkit, devices } from '@playwright/test';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 
 const OUT = new URL('../docs/screenshots/', import.meta.url).pathname;
@@ -85,11 +85,13 @@ const LAST_WEEK = {
 
 // ---------------------------------------------------------------------------
 
+// Build first (with the default time zone, so the sample week's "today" holds).
+execFileSync('npx', ['vite', 'build'], { stdio: 'ignore', env: { ...process.env, JOURNAL_TEST: '1' } });
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
 const base = `http://localhost:${PORT}`;
 for (let i = 0; ; i++) {
   try { if ((await fetch(base)).ok) break; } catch { /* starting */ }
-  if (i > 100) throw new Error('vite preview did not start (run npm run build first)');
+  if (i > 100) throw new Error('vite preview did not start');
   await new Promise((r) => setTimeout(r, 100));
 }
 mkdirSync(OUT, { recursive: true });
