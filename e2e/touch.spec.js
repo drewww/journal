@@ -219,7 +219,7 @@ test('the bullet follows the finger only as far as one indent step, then tints',
   const step = await li.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
   const lift = await swipe(page, bulletText(page, 0, 0), 200, { lift: false });
   expect(await shiftOf(li)).toBe(step);
-  await expect(li).toHaveClass(/swipe-armed/);
+  await expect(li).toHaveClass(/armed/);
   await lift();
   expect(await outline(page, 2)).toEqual(['[ ] first of Monday', '  second of Monday']);
 });
@@ -229,7 +229,7 @@ test('a direction the bullet can\'t go only gives a little and does nothing', as
   const li = page.locator('.day').nth(2).locator('li.bullet').first();
   const lift = await swipe(page, bulletText(page, 0, 0), 120, { lift: false });
   expect(await shiftOf(li)).toBeLessThanOrEqual(10);
-  await expect(li).not.toHaveClass(/swipe-armed/);
+  await expect(li).not.toHaveClass(/armed/);
   await lift();
   await swipe(page, bulletText(page, 0, 0), -120);
   expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
@@ -266,7 +266,7 @@ test('a short swipe or a mostly vertical drag does nothing', async ({ page }) =>
   await swipe(page, bulletText(page, 0, 0), 20);
   await swipe(page, bulletText(page, 0, 0), 70, { dy: 120 });
   expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
-  await expect(page.locator('li.bullet.swiping, li.bullet.swipe-armed')).toHaveCount(0);
+  await expect(page.locator('li.bullet.swiping, li.bullet.armed')).toHaveCount(0);
 });
 
 test('with no editor focused, a swipe does nothing (and focuses nothing)', async ({ page }) => {
@@ -277,8 +277,9 @@ test('with no editor focused, a swipe does nothing (and focuses nothing)', async
   expect(await page.evaluate(() => document.activeElement?.classList.contains('ProseMirror'))).toBe(false);
 });
 
-// Press at `from`, hold for `ms`, then drag by (dx, dy). Lifts unless lift: false.
-async function holdAndDrag(page, from, { ms = 500, dx = 0, dy = 0, steps = 6, lift = true } = {}) {
+// Press at `from`, hold for `ms`, drag by (dx, dy), then keep the finger
+// there for `wait` ms. Lifts unless lift: false (then call the returned lift()).
+async function holdAndDrag(page, from, { ms = 500, dx = 0, dy = 0, steps = 6, wait = 0, lift = true } = {}) {
   const box = await from.boundingBox();
   const x = box.x + box.width / 2;
   const y = box.y + Math.min(box.height / 2, 10);
@@ -289,45 +290,163 @@ async function holdAndDrag(page, from, { ms = 500, dx = 0, dy = 0, steps = 6, li
   await touch('touchStart', x, y);
   await page.waitForTimeout(ms);
   for (let i = 1; i <= steps; i++) await touch('touchMove', x + (dx * i) / steps, y + (dy * i) / steps);
+  if (wait) await page.waitForTimeout(wait);
+  const moveTo = (mx, my) => touch('touchMove', x + mx, y + my);
   const up = async () => { await touch('touchEnd'); await cdp.detach(); };
   if (lift) await up();
-  return up;
+  return Object.assign(up, { moveTo });
 }
+const bulletLi = (page, day, i) => page.locator('.day').nth(day).locator('li.bullet').nth(i);
+const shiftY = (li) => li.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
+const ESCALATED = 900; // > ESCALATE (600ms) in gestures.js
 
-test('press, hold and drag up: the caret\'s bullet lifts, then moves to next week', async ({ page }) => {
+test('the caret\'s bullet is always tinted while editing, and the tint follows the caret', async ({ page }) => {
+  const tint = (li) => li.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await place(page, 2, 'second of Monday');
+  await expect(bulletLi(page, 2, 1)).toHaveClass(/current/);
+  expect(await tint(bulletLi(page, 2, 1))).not.toBe('rgba(0, 0, 0, 0)');
+  expect(await tint(bulletLi(page, 2, 0))).toBe('rgba(0, 0, 0, 0)');
+  await place(page, 2, 'first of Monday');
+  await expect(bulletLi(page, 2, 0)).toHaveClass(/current/);
+  await expect(bulletLi(page, 2, 1)).not.toHaveClass(/current/);
+  await page.evaluate(() => document.activeElement?.blur());
+  expect(await tint(bulletLi(page, 2, 0))).toBe('rgba(0, 0, 0, 0)'); // not while not editing
+});
+
+test('hold, drag up: says "Move up", stops at the threshold, and moves the bullet up one', async ({ page }) => {
   await place(page, 2, 'second of Monday', 3);
-  const li = page.locator('.day').nth(2).locator('li.bullet').nth(1);
+  const li = bulletLi(page, 2, 1);
   const lift = await holdAndDrag(page, bulletText(page, 0, 2), { dy: -120, lift: false });
   await expect(li).toHaveClass(/held/);
-  await expect(li).toHaveClass(/send-ready/);
-  expect(await li.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42)).toBe(-44); // stops at LIFT
+  await expect(li).toHaveClass(/armed/);
+  await expect(li).toHaveAttribute('data-action', '↑ Move up');
+  expect(await shiftY(li)).toBe(-44); // stops at LIFT
+  await lift();
+  expect(await outline(page, 2)).toEqual(['second of Monday', '[ ] first of Monday']);
+  await expect(page.locator('#notice')).toBeHidden();
+  const c = await cursor(page);
+  expect([c.focused, c.text, c.offset]).toEqual([true, 'second of Monday', 3]);
+  await expect(page.locator('li.bullet[data-action], li.bullet.held')).toHaveCount(0);
+});
+
+test('hold, drag down moves the bullet down one; at the edge of a day, on into the next', async ({ page }) => {
+  await place(page, 2, 'first of Monday');
+  await holdAndDrag(page, bulletText(page, 0, 2), { dy: 120 });
+  expect(await outline(page, 2)).toEqual(['second of Monday', '[ ] first of Monday']);
+  await place(page, 2, 'second of Monday');
+  await holdAndDrag(page, bulletText(page, 0, 2), { dy: -120 });
+  expect(await outline(page, 1)).toContain('second of Monday');
+});
+
+test('hold, drag up and keep holding: "Next week"; lifting pushes it to next week', async ({ page }) => {
+  await place(page, 2, 'second of Monday');
+  const li = bulletLi(page, 2, 1);
+  const lift = await holdAndDrag(page, bulletText(page, 0, 2), { dy: -120, wait: ESCALATED, lift: false });
+  await expect(li).toHaveAttribute('data-action', '⇈ Next week');
+  await expect(li).toHaveClass(/sending/);
   await lift();
   await expect(page.locator('#notice')).toHaveText('Moved to next week');
-  await expect(page.locator('#notice')).toBeVisible();
-  await expect(page.locator('li.bullet.held, li.bullet.send-ready')).toHaveCount(0);
   expect(await outline(page, 2)).toEqual(['[ ] first of Monday']);
   expect((await cursor(page)).focused).toBe(true);
-  // It's at the top of next Monday.
   await page.locator('#next-week').tap();
   expect((await outline(page, 0))[0]).toBe('second of Monday');
 });
 
-test('the hold highlights before any movement', async ({ page }) => {
-  await place(page, 2, 'second of Monday');
-  const li = page.locator('.day').nth(2).locator('li.bullet').nth(1);
-  const lift = await holdAndDrag(page, bulletText(page, 0, 0), { steps: 0, lift: false });
-  await expect(li).toHaveClass(/held/);
-  await expect(li).not.toHaveClass(/send-ready/);
-  await lift(); // held and let go without dragging: nothing
-  await expect(page.locator('#notice')).toBeHidden();
-  await expect(li).not.toHaveClass(/held/);
+test('hold, drag down and keep holding: "Bring to today"; lifting brings it to today', async ({ page }) => {
+  await place(page, 2, 'first of Monday');
+  const li = bulletLi(page, 2, 0);
+  const lift = await holdAndDrag(page, bulletText(page, 0, 2), { dy: 120, wait: ESCALATED, lift: false });
+  await expect(li).toHaveAttribute('data-action', '⇊ Bring to today');
+  await lift();
+  await expect(page.locator('#notice')).toHaveText('Moved to today');
+  expect((await outline(page, 0))[0]).toBe('[ ] first of Monday');
+  expect(await outline(page, 2)).toEqual(['second of Monday']);
 });
 
-test('a hold that drags down, sideways or not far enough up sends nothing', async ({ page }) => {
+test('pulling back cancels: the label goes, and nothing happens', async ({ page }) => {
   await place(page, 2, 'second of Monday');
-  await holdAndDrag(page, bulletText(page, 0, 2), { dy: 80 });
+  const li = bulletLi(page, 2, 1);
+  const lift = await holdAndDrag(page, bulletText(page, 0, 2), { dy: -120, wait: ESCALATED, lift: false });
+  await expect(li).toHaveAttribute('data-action', '⇈ Next week');
+  await lift.moveTo(0, -15);
+  await expect(li).not.toHaveAttribute('data-action', /./);
+  await expect(li).not.toHaveClass(/armed|sending/);
+  await lift();
+  await expect(page.locator('#notice')).toBeHidden();
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
+  // Same for a swipe.
+  const swipeLift = await swipe(page, bulletText(page, 0, 0), 80, { lift: false });
+  await expect(li).toHaveAttribute('data-action', 'Indent →');
+  await swipeLift.call(null); // (lifted while armed: applies)
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', '  second of Monday']);
+});
+
+test('pulling back from a send and going again starts with a move', async ({ page }) => {
+  await place(page, 2, 'second of Monday');
+  const li = bulletLi(page, 2, 1);
+  const lift = await holdAndDrag(page, bulletText(page, 0, 2), { dy: -120, wait: ESCALATED, lift: false });
+  await lift.moveTo(0, -10);
+  await lift.moveTo(0, -120);
+  await expect(li).toHaveAttribute('data-action', '↑ Move up');
+  await lift();
+  expect(await outline(page, 2)).toEqual(['second of Monday', '[ ] first of Monday']);
+  await expect(page.locator('#notice')).toBeHidden();
+});
+
+test('a top bullet that can\'t move up still offers next week, once held', async ({ page }) => {
+  await place(page, 0, 'The quick');
+  const li = bulletLi(page, 0, 0);
+  const lift = await holdAndDrag(page, bulletText(page, 0, 3), { dy: -120, lift: false });
+  await expect(li).toHaveAttribute('data-action', '↑ Hold for next week');
+  await expect(li).not.toHaveClass(/armed/);
+  await page.waitForTimeout(ESCALATED);
+  await expect(li).toHaveAttribute('data-action', '⇈ Next week');
+  await lift();
+  await expect(page.locator('#notice')).toHaveText('Moved to next week');
+});
+
+test('nested bullets move up and down, but never to next week / today', async ({ page }) => {
+  await place(page, 2, 'second of Monday');
+  await page.keyboard.press('Tab');
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', '  second of Monday']);
+  const li = page.locator('.day').nth(2).locator('li.bullet li.bullet');
+  const lift = await holdAndDrag(page, bulletText(page, 0, 2), { dy: -120, wait: ESCALATED, lift: false });
+  await expect(li).toHaveAttribute('data-action', '↑ Move up'); // still, after holding
+  await expect(li).not.toHaveClass(/sending/);
+  await lift();
+  await expect(page.locator('#notice')).toBeHidden();
+  expect(await outline(page, 1)).toContain('second of Monday'); // up into Tuesday
+});
+
+test('a direction a held bullet can\'t go only gives a little', async ({ page }) => {
+  await place(page, 0, 'level2'); // nested, nothing above it, no day above
+  const below = page.locator('.day').nth(0).locator('li.bullet p', { hasText: 'level3' });
+  await below.scrollIntoViewIfNeeded();
+  const li = page.locator('.day').nth(0).locator('li.bullet', { has: page.locator(':scope > .body > p', { hasText: 'level2' }) });
+  const lift = await holdAndDrag(page, below, { dy: -120, wait: ESCALATED, lift: false });
+  await expect(li).toHaveClass(/held/);
+  expect(await shiftY(li)).toBeGreaterThanOrEqual(-10);
+  await expect(li).not.toHaveAttribute('data-action', /./);
+  await lift();
+  await expect(page.locator('#notice')).toBeHidden();
+});
+
+test('the hold highlights before any movement; letting go there does nothing', async ({ page }) => {
+  await place(page, 2, 'second of Monday');
+  const li = bulletLi(page, 2, 1);
+  const lift = await holdAndDrag(page, bulletText(page, 0, 0), { steps: 0, lift: false });
+  await expect(li).toHaveClass(/held/);
+  await expect(li).not.toHaveAttribute('data-action', /./);
+  await lift();
+  await expect(page.locator('#notice')).toBeHidden();
+  await expect(li).not.toHaveClass(/held/);
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
+});
+
+test('a hold that drags sideways or not far enough does nothing', async ({ page }) => {
+  await place(page, 2, 'second of Monday');
   await holdAndDrag(page, bulletText(page, 0, 2), { dx: 100 });
-  await holdAndDrag(page, bulletText(page, 0, 2), { dy: -25 });
+  await holdAndDrag(page, bulletText(page, 0, 2), { dy: -25, wait: ESCALATED });
   await expect(page.locator('#notice')).toBeHidden();
   expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
 });
@@ -337,13 +456,7 @@ test('dragging up without holding first is just a scroll', async ({ page }) => {
   await holdAndDrag(page, bulletText(page, 0, 2), { ms: 0, dy: -120 });
   await expect(page.locator('#notice')).toBeHidden();
   await expect(page.locator('li.bullet.held')).toHaveCount(0);
-});
-
-test('hold-to-send is for top-level bullets only', async ({ page }) => {
-  await place(page, 0, 'level1');
-  await holdAndDrag(page, bulletText(page, 0, 0), { dy: -120 });
-  await expect(page.locator('#notice')).toBeHidden();
-  await expect(page.locator('li.bullet.held')).toHaveCount(0);
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
 });
 
 test('pressing on the caret\'s own line is left to the system (precise caret placement)', async ({ page }) => {
@@ -374,7 +487,7 @@ test('pressing elsewhere turns off text selection at once, and restores it after
 
 // iOS's long-press loupe drags the caret along under the finger, even into
 // another day. Simulated here by moving the caret mid-gesture.
-async function gestureWithCaretDrift(page, from, { hold, dx = 0, dy = 0, drift }) {
+async function gestureWithCaretDrift(page, from, { hold, dx = 0, dy = 0, wait = 0, drift }) {
   const box = await from.boundingBox();
   const x = box.x + box.width / 2;
   const y = box.y + Math.min(box.height / 2, 10);
@@ -388,21 +501,21 @@ async function gestureWithCaretDrift(page, from, { hold, dx = 0, dy = 0, drift }
     await touch('touchMove', x + (dx * i) / 6, y + (dy * i) / 6);
     if (i === 3) await drift();
   }
+  if (wait) await page.waitForTimeout(wait);
   await drift();
   await touch('touchEnd');
   await cdp.detach();
 }
 
-test('hold-and-up sends the bullet the caret was in, even if the caret drifts under the finger', async ({ page }) => {
+test('hold-and-send acts on the bullet the caret was in, even if the caret drifts under the finger', async ({ page }) => {
   await place(page, 2, 'second of Monday', 3);
   await gestureWithCaretDrift(page, bulletText(page, 0, 2), {
-    hold: true, dy: -120, drift: () => place(page, 0, 'short'),
+    hold: true, dy: -120, wait: ESCALATED, drift: () => place(page, 0, 'short'),
   });
   await expect(page.locator('#notice')).toHaveText('Moved to next week');
   expect(await outline(page, 2)).toEqual(['[ ] first of Monday']);
   expect(await outline(page, 0)).toContain('[ ] short');
-  const c = await cursor(page);
-  expect(c.focused).toBe(true);
+  expect((await cursor(page)).focused).toBe(true);
 });
 
 test('a swipe indents the bullet the caret was in, even if the caret drifts, and leaves the caret there', async ({ page }) => {

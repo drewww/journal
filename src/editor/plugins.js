@@ -1,6 +1,7 @@
-// Small plugins: unique ids, whole-bullet clipboard.
+// Small plugins: unique ids, whole-bullet clipboard, the caret's bullet.
 
 import { Plugin } from 'prosemirror-state';
+import { Decoration, DecorationSet } from 'prosemirror-view';
 import { schema } from './schema.js';
 import { isBlockSelection, blockRoots } from './blockselect.js';
 import { docToTree, cursorInfo } from './convert.js';
@@ -102,5 +103,23 @@ export const clipboardPlugin = new Plugin({
     },
     handlePaste: paste,
     handleDrop: () => true,
+  },
+});
+
+/**
+ * Marks the bullet with the caret (class "current") so touch styles can
+ * show which bullet a gesture would act on (week/gestures.js). Not for block
+ * selections, which have their own highlight.
+ */
+export const currentBulletPlugin = new Plugin({
+  props: {
+    decorations(state) {
+      if (isBlockSelection(state.selection)) return null;
+      const cur = cursorInfo(state);
+      if (!cur) return null;
+      return DecorationSet.create(state.doc, [
+        Decoration.node(cur.pos, cur.pos + cur.node.nodeSize, { class: 'current' }),
+      ]);
+    },
   },
 });

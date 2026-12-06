@@ -494,27 +494,38 @@ li.bullet {
 
 
 /* Touch gestures on the caret's bullet (week/gestures.js): swipe sideways to
-   indent / outdent; press, hold and drag up to send to next week.
+   indent / outdent; hold and drag up / down to move it, and keep holding to
+   push it to next week / bring it to today.
    Vertical pans stay the browser's; horizontal ones are ours. */
 @media (pointer: coarse) {
   .page { touch-action: pan-y pinch-zoom; }
+  /* The bullet a gesture would act on, always (while editing). */
+  .ProseMirror-focused li.bullet.current { background: rgba(17, 152, 107, 0.07); }
 }
 li.bullet.swiping { background: var(--paper); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
-li.bullet.swipe-armed { background: var(--select); }
+/* Solid (the green mixed into --paper): a lifted bullet covers what's under it. */
 li.bullet.held {
-  background: var(--select);
+  background: #d3eae1;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
   z-index: 1;
 }
-li.bullet.send-ready { background: rgba(17, 152, 107, 0.32); }
-li.bullet.send-ready::after {
-  content: "Next week ↑";
+li.bullet.swiping.armed, li.bullet.held.armed { background: #c0e2d6; }
+li.bullet.held.sending { background: #9cd3c0; }
+/* What lifting the finger now would do. Gone when you pull back. */
+li.bullet[data-action]::after {
+  content: attr(data-action);
   position: absolute;
   right: 6px;
-  top: -1.4em;
+  top: -1.6em;
+  padding: 1px 8px;
+  border-radius: 9px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--green-deep);
+  line-height: 1.5;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--green-deep);
+  pointer-events: none;
 }
 /* No text selection, caret placement or callout from a long press that may
    become ours. (Editable text doesn't inherit user-select, hence the *.) */

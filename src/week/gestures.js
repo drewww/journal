@@ -1,27 +1,29 @@
-// Touch gestures on the week page. Both act on the bullet the caret is in
+// Touch gestures on the week page. All act on the bullet the caret is in
 // (so it doesn't matter where on the page you touch), and only while an
-// editor has focus.
+// editor has focus. That bullet is always lightly tinted on touch screens
+// (editor/plugins.js currentBulletPlugin), so you can see what will move.
 //
-// Swipe sideways: indent (→) or outdent (←). The bullet (with its children)
-// follows the finger until it reaches where the change would put it, one
-// indent step over; there it stops, tints and gives a haptic tick. Lifting
-// then applies the change; sliding back first cancels. A direction the bullet
-// can't go only gives a little. One swipe is one step.
+//   swipe →  / ←              indent / outdent
+//   hold, then drag ↑ / ↓     move up / down (on into the next day at an edge)
+//   hold, drag ↑, keep holding    push to next week     (top-level bullets)
+//   hold, drag ↓, keep holding    bring to today        (top-level bullets)
 //
-// Press and hold, then up: send the bullet to next week. Top-level bullets
-// only. Held still for HOLD ms, the bullet lifts (highlight + tick); dragging
-// up then carries it up to LIFT px, where it's ready (stronger tint, a second
-// tick). Lifting the finger there sends it; lifting anywhere else cancels.
-//
-// A press on the caret's own line is left to the system, so press-and-hold
-// still places the caret precisely there. A press anywhere else that could
-// become a send turns off text selection from the moment the finger lands,
-// so iOS's long-press (caret placement, the loupe, the callout) never starts.
+// The bullet follows the finger until it reaches the threshold, then stops;
+// there a label says what will happen and you get a haptic tick. Keeping the
+// finger there for ESCALATE ms (where allowed) turns a move into a send, with
+// a new label and another tick. Lift to do it; pull back first to cancel.
+// One gesture is one step. A direction the bullet can't go only gives a
+// little.
 //
 // The bullet is the one the caret was in when the finger landed, and the
 // caret is pinned there for the whole gesture: iOS's long-press loupe drags
 // the caret along under the finger (even across days), and without the pin
-// the bullet under the finger on lift would be the one sent.
+// the bullet under the finger on lift would be the one acted on.
+//
+// A press on the caret's own line is left to the system, so press-and-hold
+// still places the caret precisely there. A press anywhere else turns off text
+// selection from the moment the finger lands, so iOS's long-press (caret
+// placement, the loupe, the callout) doesn't start under ours.
 //
 // A touch that moves vertically before the hold is a scroll and is left
 // alone, as is one that starts near the screen's left edge (iOS's back
@@ -34,11 +36,12 @@ import { isBlockSelection } from '../editor/blockselect.js';
 import { haptic } from '../editor/celebrate.js';
 import { closeHistory } from 'prosemirror-history';
 
-const SLOP = 10;   // px before a touch counts as moving
-const EDGE = 24;   // px from the left screen edge left to the system
-const HOLD = 350;  // ms still before a press becomes a hold
-const GIVE = 10;   // px a bullet gives in a direction it can't go
-const LIFT = 44;   // px up a held bullet must be dragged to send it
+const SLOP = 10;        // px before a touch counts as moving
+const EDGE = 24;        // px from the left screen edge left to the system
+const HOLD = 350;       // ms still before a press becomes a hold
+const GIVE = 10;        // px a bullet gives in a direction it can't go
+const LIFT = 44;        // px a held bullet must be dragged up / down
+const ESCALATE = 600;   // ms held past LIFT before a move becomes a send
 
 const op = (dir) => (dir > 0 ? indent : outdent);
 
@@ -72,26 +75,55 @@ function onCaretLine(li, x, y) {
   return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
 }
 
-const CLASSES = ['swiping', 'swipe-armed', 'held', 'send-ready'];
+// What each armed gesture does, and its label.
+const ACTIONS = {
+  indent: 'Indent →',
+  outdent: '← Outdent',
+  up: '↑ Move up',
+  down: '↓ Move down',
+  next: '⇈ Next week',
+  today: '⇊ Bring to today',
+  holdNext: '↑ Hold for next week',
+  holdToday: '↓ Hold to bring to today',
+};
+
+const CLASSES = ['swiping', 'held', 'armed', 'sending'];
 
 /**
  * @param focusedView  () => the day editor with focus, or null
- * @param onSend       (view) => send the caret's bullet to next week
+ * @param canMove      (view, 'up' | 'down') => could the caret's bullet move that way?
+ * @param onMove       (view, 'up' | 'down') => move it
+ * @param onSend       (view, 'next' | 'today') => push it to next week / bring it to today
  * @returns detach()
  */
-export function attachGestures(target, { focusedView, onSend }) {
+export function attachGestures(target, { focusedView, canMove, onMove, onSend }) {
   // The gesture in progress:
   //   mode: 'pending' (finger down, undecided) | 'swipe' | 'held'
+  //   action: what lifting the finger now would do (a key of ACTIONS), or null
   let g = null;
+
+  /** Show what lifting now would do (null: nothing). */
+  const setAction = (action, { sending = false } = {}) => {
+    const doable = action && !action.startsWith('hold');
+    if (action === g.action) return;
+    if (doable || sending) haptic(g.view);
+    g.action = action;
+    g.li.classList.toggle('armed', !!doable);
+    g.li.classList.toggle('sending', sending);
+    if (action) g.li.dataset.action = ACTIONS[action];
+    else delete g.li.dataset.action;
+  };
 
   const release = () => {
     if (!g) return;
     clearTimeout(g.timer);
+    clearTimeout(g.escalate);
     document.documentElement.classList.remove('gesture-hold');
     const { li } = g;
     g = null;
     if (!li) return;
     li.classList.remove(...CLASSES);
+    delete li.dataset.action;
     li.style.transition = 'transform 160ms ease-out';
     li.style.transform = '';
     setTimeout(() => { li.style.transition = ''; }, 200);
@@ -109,10 +141,11 @@ export function attachGestures(target, { focusedView, onSend }) {
 
   const hold = () => {
     pin();
-    const li = g.canSend && caretBullet(g.view);
+    const li = g.canHold && caretBullet(g.view);
     if (!li) return release(); // the system's long-press, as usual
     g.mode = 'held';
     g.li = li;
+    g.can = { up: canMove(g.view, 'up'), down: canMove(g.view, 'down') };
     li.classList.add('held');
     haptic(g.view);
   };
@@ -124,15 +157,50 @@ export function attachGestures(target, { focusedView, onSend }) {
     if (t.clientX < EDGE || e.target.closest?.('button, input, [popover], .dock')) return;
     const view = focusedView();
     if (!view) return;
-    const canSend = caretTopLevel(view) && !onCaretLine(caretBullet(view), t.clientX, t.clientY);
-    g = { view, x: t.clientX, y: t.clientY, mode: 'pending', li: null, armed: false, canSend };
-    // Where the caret is now is what the gesture acts on (see pin).
-    g.sel = view.state.selection;
-    g.doc = view.state.doc;
-    g.cur = cursorInfo(view.state);
+    const li = caretBullet(view);
+    const canHold = !!li && !onCaretLine(li, t.clientX, t.clientY);
+    g = {
+      view, x: t.clientX, y: t.clientY, mode: 'pending', li: null, action: null,
+      canHold, canSend: caretTopLevel(view),
+      // Where the caret is now is what the gesture acts on (see pin).
+      sel: view.state.selection, doc: view.state.doc, cur: cursorInfo(view.state),
+    };
     // Pre-empt iOS's long-press now: it would start before our hold does.
-    if (canSend) document.documentElement.classList.add('gesture-hold');
+    if (canHold) document.documentElement.classList.add('gesture-hold');
     g.timer = setTimeout(hold, HOLD);
+  };
+
+  const swipeMove = (dx) => {
+    const dir = Math.sign(dx);
+    const can = g.can[dir];
+    g.li.style.transform = `translateX(${dir * Math.min(Math.abs(dx), can ? g.step : GIVE)}px)`;
+    setAction(can && Math.abs(dx) >= g.step ? (dir > 0 ? 'indent' : 'outdent') : null);
+  };
+
+  const heldMove = (dx, dy) => {
+    const dir = dy < 0 ? 'up' : 'down';
+    const send = dir === 'up' ? 'next' : 'today';
+    const canMoveThere = g.can[dir];
+    const canSendThere = g.canSend;
+    const limit = canMoveThere || canSendThere ? LIFT : GIVE;
+    g.li.style.transform = `translateY(${Math.sign(dy) * Math.min(Math.abs(dy), limit)}px)`;
+    const past = Math.abs(dy) >= LIFT && Math.abs(dx) < LIFT && limit === LIFT;
+    if (!past) {
+      // Pulled back (or not there yet): nothing happens, and a send starts over.
+      clearTimeout(g.escalate);
+      g.escalate = null;
+      g.escalateDir = null;
+      return setAction(null);
+    }
+    if (g.escalateDir === dir && g.action === send) return; // already a send
+    if (g.escalateDir !== dir) {
+      clearTimeout(g.escalate);
+      g.escalateDir = dir;
+      g.escalate = canSendThere
+        ? setTimeout(() => setAction(send, { sending: true }), ESCALATE)
+        : null;
+    }
+    setAction(canMoveThere ? dir : (dir === 'up' ? 'holdNext' : 'holdToday'));
   };
 
   const move = (e) => {
@@ -156,43 +224,24 @@ export function attachGestures(target, { focusedView, onSend }) {
     }
     if (e.cancelable) e.preventDefault();
     pin();
-
-    if (g.mode === 'swipe') {
-      const dir = Math.sign(dx);
-      const limit = g.can[dir] ? g.step : GIVE;
-      g.li.style.transform = `translateX(${dir * Math.min(Math.abs(dx), limit)}px)`;
-      const armed = g.can[dir] && Math.abs(dx) >= g.step;
-      if (armed !== g.armed) {
-        g.armed = armed;
-        g.dir = dir;
-        g.li.classList.toggle('swipe-armed', armed);
-        if (armed) haptic(g.view);
-      }
-    } else if (g.mode === 'held') {
-      // Only upward travel counts; it stops at LIFT.
-      const up = Math.max(0, Math.min(LIFT, -dy));
-      g.li.style.transform = `translateY(${-up}px)`;
-      const armed = -dy >= LIFT && Math.abs(dx) < LIFT;
-      if (armed !== g.armed) {
-        g.armed = armed;
-        g.li.classList.toggle('send-ready', armed);
-        if (armed) haptic(g.view);
-      }
-    }
+    if (g.mode === 'swipe') swipeMove(dx);
+    else heldMove(dx, dy);
   };
 
   const end = (e) => {
     if (!g) return;
     const done = g.mode === 'pending' ? null : g;
     if (done) pin();
+    const { action, view, li } = done ?? {};
+    const doable = action && !action.startsWith('hold');
     // Drop the transform without animating if the bullet is about to move.
-    if (done?.armed) done.li.style.transform = '';
+    if (doable) li.style.transform = '';
     release();
     if (!done) return;
     if (e.cancelable) e.preventDefault(); // no click / caret placement after a gesture
-    if (!done.armed) return;
-    if (done.mode === 'swipe') shiftBullet(done.view, done.dir);
-    else onSend?.(done.view);
+    if (action === 'indent' || action === 'outdent') shiftBullet(view, action === 'indent' ? 1 : -1);
+    else if (action === 'up' || action === 'down') onMove(view, action);
+    else if (action === 'next' || action === 'today') onSend(view, action);
   };
 
   // iOS may still raise its callout menu on a long press; not during ours.

@@ -19,9 +19,10 @@ import { attachGestures } from './gestures.js';
  * @param today     today's date (PT), which decides the days shown
  * @param onChange  () after every edit (the saver debounces)
  * @param scrollInsets  () => { top, bottom }: px hidden at the window's edges
- * @param onSendToNextWeek  (view) touch gesture: send the caret's bullet to next week
+ * @param onSend    (view, 'next' | 'today') touch gesture: push the caret's bullet
+ *                  to next week / bring it to today
  */
-export function createWeekPage(root, { doc: week, today, onChange, scrollInsets, onSendToNextWeek } = {}) {
+export function createWeekPage(root, { doc: week, today, onChange, scrollInsets, onSend } = {}) {
   root.replaceChildren();
   const ctx = getCtx();
   const days = [];
@@ -234,8 +235,25 @@ export function createWeekPage(root, { doc: week, today, onChange, scrollInsets,
 
   const detachGestures = attachGestures(document, {
     focusedView: () => days.find((d) => d.view.hasFocus())?.view ?? null,
-    onSend: (view) => onSendToNextWeek?.(view),
+    canMove: canMoveBullet,
+    onMove: moveBullet,
+    onSend: (view, where) => onSend?.(view, where),
   });
+
+  /** ⌘⇧↑/↓, the toolbar's arrows, a touch gesture: within the day, or on into the next one. */
+  function moveBullet(view, dir) {
+    const cmd = dir === 'up' ? moveUp : moveDown;
+    return cmd(view.state, view.dispatch, view) || nav.move(view, dir);
+  }
+
+  /** Could moveBullet move the caret's bullet? */
+  function canMoveBullet(view, dir) {
+    if (isBlockSelection(view.state.selection) || !cursorInfo(view.state)) return false;
+    if ((dir === 'up' ? moveUp : moveDown)(view.state, null, view)) return true;
+    const i = days.findIndex((d) => d.view === view);
+    const j = dir === 'up' ? i - 1 : i + 1;
+    return j >= 0 && j < days.length;
+  }
 
   // Touch: double-tap a bullet to put the caret at the start of its text.
   // (Replaces iOS's double-tap word selection inside bullets; long-press
@@ -349,11 +367,7 @@ export function createWeekPage(root, { doc: week, today, onChange, scrollInsets,
     selectedIds,
     moveToTopOf,
     removeBullets,
-    /** ⌘⇧↑/↓ and the toolbar's arrows: within the day, or on into the next one. */
-    moveBullet(view, dir) {
-      const cmd = dir === 'up' ? moveUp : moveDown;
-      return cmd(view.state, view.dispatch, view) || nav.move(view, dir);
-    },
+    moveBullet,
     activeView: () => active,
     snapshot,
     focusDay,
