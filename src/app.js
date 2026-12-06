@@ -9,7 +9,7 @@
 import { createWeekPage } from './week/page.js';
 import { createSaver } from './sync/saver.js';
 import { emptyWeek } from './week/format.js';
-import { todayDate, weekIdOf, shiftWeek, compareWeeks, isWeekId, formatWeekRange } from './week/dates.js';
+import { todayDate, weekIdOf, shiftWeek, compareWeeks, isWeekId, formatWeekRange, mondayOf } from './week/dates.js';
 import { exportAll } from './export/export.js';
 import { createMemoryDrafts, sameDoc } from './sync/drafts.js';
 import { validateWeek } from './week/format.js';
@@ -39,11 +39,15 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
 
   const currentWeek = () => weekIdOf(today);
   const isCurrent = () => weekId === currentWeek();
+  // The future is one week deep: next week can be opened (to see what's been
+  // pushed there, and pull it back), nothing beyond.
+  const nextWeek = () => shiftWeek(currentWeek(), 1);
+  const isOpenable = (id) => compareWeeks(id, nextWeek()) <= 0;
 
-  /** The week the URL asks for; no hash (or anything invalid/future) = this week. */
+  /** The week the URL asks for; no hash (or anything invalid, or past next week) = this week. */
   function weekFromHash() {
     const h = decodeURIComponent(location.hash.slice(1));
-    return isWeekId(h) && compareWeeks(h, currentWeek()) <= 0 ? h : currentWeek();
+    return isWeekId(h) && isOpenable(h) ? h : currentWeek();
   }
 
   // -------------------------------------------------------------------------
@@ -209,7 +213,7 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
   }
 
   async function navigate(target) {
-    if (target === weekId || compareWeeks(target, currentWeek()) > 0) return;
+    if (target === weekId || !isOpenable(target)) return;
     pendingTarget = target;
     setHash(target);
     await open(target);
@@ -218,7 +222,7 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
 
   function renderNav() {
     els.weekLabel.textContent = formatWeekRange(weekId);
-    els.next.disabled = isCurrent();
+    els.next.disabled = weekId === nextWeek();
     els.thisWeek.hidden = isCurrent();
     document.title = isCurrent() ? 'Journal' : `Journal · ${formatWeekRange(weekId)}`;
   }
@@ -235,13 +239,15 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
   //   ⌘[ / ⌘]   previous / next week      ⌘.  this week
   //   ⌘⌥↑ / ⌘⌥↓ day above (newer) / below (older)
   // (⌘⇧[ / ⌘⇧] would be nicer for days, but browsers reserve them for tabs.)
-  //   ⌘⇧.       bring the bullet to the top of today (from any week)
+  //   ⌘⇧← / ⌘⇧→ bring the bullet to the top of today / push it to next week
+  //             (in the editor these replace "select to the start/end of the line")
   listen(document, 'keydown', (e) => {
     if (!(e.metaKey || e.ctrlKey)) return;
-    if (e.shiftKey && !e.altKey && e.code === 'Period') {
+    const send = { ArrowLeft: bringToToday, ArrowRight: pushToNextWeek }[e.code];
+    if (send && e.shiftKey && !e.altKey && !e.target.closest?.('input, textarea')) {
       e.preventDefault();
       e.stopPropagation();
-      bringToToday();
+      send();
       return;
     }
     if (e.shiftKey) return;
@@ -273,13 +279,14 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
     const i = page.activeDayIndex() - dir; // newest is at the top (index 0)
     if (i >= 0 && i < page.days.length) return page.focusDay(i);
     const target = shiftWeek(weekId, dir);
-    if (compareWeeks(target, currentWeek()) > 0) return; // no future weeks
+    if (compareWeeks(target, currentWeek()) > 0) return; // day by day stops at today (› opens next week)
     await navigate(target);
     if (weekId === target) page.focusDay(dir < 0 ? 0 : page.days.length - 1);
   }
 
   // -------------------------------------------------------------------------
-  // "Bring to today" (⌘⇧. or the toolbar)
+  // Moving bullets to another day: ⌘⇧← bring to today, ⌘⇧→ push to next week
+  // (or the toolbar)
 
   let noticeTimer = null;
   function notify(message, ms = 2500) {
@@ -291,46 +298,50 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
   }
 
   let moving = false;
+  const bringToToday = () => moveTo(today, 'today');
+  const pushToNextWeek = () => moveTo(mondayOf(nextWeek()), 'next week');
+
   /**
-   * Within this week the page does it all. From an older week: add the
-   * bullets to this week on the server first, then take them out of the open
-   * week (which saves as usual). If anything fails in between you get a copy
-   * in both weeks, never a lost bullet. The caret stays where it was.
+   * Move the selected bullets (or the one with the caret) to the top of
+   * `date`. On this page, the page does it all. In another week: add them to
+   * that week on the server first, then take them out of the open week (which
+   * saves as usual). If anything fails in between you get a copy in both
+   * weeks, never a lost bullet. The caret stays where it was.
    */
-  async function bringToToday() {
+  async function moveTo(date, label) {
     const view = page?.activeView();
     if (!view || moving) return;
-    if (isCurrent()) {
-      if (page.bringToToday(view) === 'moved') notify('Moved to today');
+    const target = weekIdOf(date);
+    if (target === weekId) {
+      if (page.moveToTopOf(view, date) === 'moved') notify(`Moved to ${label}`);
       return;
     }
     const ids = page.selectedIds(view);
     if (!ids.length) return;
     const fromWeek = weekId;
-    const target = currentWeek();
     const nodes = findBullets(page.snapshot(), ids);
     moving = true;
     try {
       let res = await store.getWeek(target);
       const draft = await drafts.get(target).catch(() => null);
       if (draft && !sameDoc(draft.doc, res.doc ?? emptyWeek(target))) {
-        return notify('Not moved: this week has unsaved changes on this device. Open it first.');
+        return notify('Not moved: that week has unsaved changes on this device. Open it first.');
       }
       for (let tries = 1; ; tries++) {
-        const put = await store.putWeek(target, addToTop(res.doc ?? emptyWeek(target), today, nodes), res.version);
+        const put = await store.putWeek(target, addToTop(res.doc ?? emptyWeek(target), date, nodes), res.version);
         if (put.ok) break;
-        if (tries === 3) throw new Error('this week keeps changing');
-        res = put; // someone else saved this week just now: add to theirs
+        if (tries === 3) throw new Error('that week keeps changing');
+        res = put; // someone else saved that week just now: add to theirs
       }
     } catch (err) {
-      console.warn('[journal] bring to today', err);
+      console.warn('[journal] move to', date, err);
       return notify(navigator.onLine === false ? 'Not moved: offline' : 'Not moved — try again');
     } finally {
       moving = false;
     }
     if (weekId === fromWeek && page) page.removeBullets(ids);
     else await removeFromStoredWeek(fromWeek, ids); // you left the week meanwhile
-    notify(nodes.length > 1 ? `Moved ${nodes.length} to today` : 'Moved to today');
+    notify(nodes.length > 1 ? `Moved ${nodes.length} to ${label}` : `Moved to ${label}`);
   }
 
   async function removeFromStoredWeek(id, ids) {
@@ -342,7 +353,7 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
         res = put;
       }
     } catch (err) {
-      console.warn('[journal] bring to today: the original stays in', id, err);
+      console.warn('[journal] move: the original stays in', id, err);
     }
   }
 
@@ -413,13 +424,14 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
   async function checkRollover() {
     const t = todayDate(now());
     if (t === today) return;
-    if (!isCurrent()) {
-      today = t; // viewing an older week: just update which week counts as "this week"
+    if (!isCurrent() && weekIdOf(t) !== weekId) {
+      today = t; // viewing another week: just update which week counts as "this week"
       return renderNav();
     }
-    // Was on "this week": save, then reopen it (now with today's header), or
-    // move on to the new week if we crossed Sunday night. If the save can't go
-    // through (offline/conflict), change nothing; the next focus tries again.
+    // Was on "this week" (or on next week, which just became this week): save,
+    // then reopen it (now with today's header), or move on to the new week if
+    // we crossed Sunday night. If the save can't go through (offline/conflict),
+    // change nothing; the next focus tries again.
     if (saver && (await saver.flush()) !== 'saved') return;
     const stayOnHashWeek = !!location.hash;
     today = t;
@@ -469,12 +481,8 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
     refresh,
     drafts,
     bringToToday,
+    pushToNextWeek,
     notify,
-    /** "+": a new task at the top of today, switching to this week if needed. */
-    async addToToday() {
-      if (!isCurrent()) await navigate(currentWeek());
-      if (isCurrent()) page?.addToTop();
-    },
     destroy() {
       token++;
       clearTimeout(draftTimer);

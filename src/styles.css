@@ -451,7 +451,6 @@ li.bullet {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-.toolbar button:first-child { font-size: 24px; color: var(--accent); }
 .toolbar button:active { background: var(--faint); }
 
 .has-toolbar .page { padding-top: 8px; } /* the bar above already clears the notch */

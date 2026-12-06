@@ -73,13 +73,6 @@ test('scrolling to the cursor stops below the bar', async ({ page }) => {
   expect(gap).toBeGreaterThanOrEqual(0);
 });
 
-test('"+" starts a new task at the top of today, focused', async ({ page }) => {
-  const before = await outline(page, 0);
-  await page.getByRole('button', { name: 'New task at the top of today' }).tap();
-  await page.keyboard.type('buy milk');
-  expect(await outline(page, 0)).toEqual(['[ ] buy milk', ...before]);
-});
-
 test('tapping a day header starts a task at the top of that day; again reuses the blank one', async ({ page }) => {
   await page.locator('.day-header').nth(2).tap();
   await page.locator('.day-header').nth(2).tap();
@@ -114,17 +107,10 @@ test('toolbar buttons act on the focused bullet', async ({ page }) => {
   await place(page, 2, 'second of Monday', 3);
   await page.getByRole('button', { name: 'Indent' }).tap();
   expect(await outline(page, 2)).toEqual(['[ ] first of Monday', '  second of Monday']);
-  await page.getByRole('button', { name: 'Undo' }).tap();
+  await page.getByRole('button', { name: 'Outdent' }).tap();
   expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
-});
-
-test('"+" while viewing an older week jumps to this week and adds there', async ({ page }) => {
-  await page.locator('#prev-week').tap();
-  await expect(page.locator('#week-label')).toHaveText('Nov 23 – 29, 2026');
-  await page.getByRole('button', { name: 'New task at the top of today' }).tap();
-  await expect(page.locator('#week-label')).toHaveText('Nov 30 – Dec 6, 2026');
-  await page.keyboard.type('from the past');
-  expect((await outline(page, 0))[0]).toBe('[ ] from the past');
+  await page.getByRole('button', { name: 'Task / note' }).tap();
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', '[ ] second of Monday']);
 });
 
 test('checking off on a phone: pop, strike sweep, and a ripple', async ({ page }) => {
@@ -167,19 +153,28 @@ test('iPhone haptic: clicks a hidden switch, leaves nothing behind, keeps the ca
   expect([after.focused, after.id, after.offset]).toEqual([true, before.id, before.offset]);
 });
 
-test('toolbar: ↑ carries a bullet into the day above, ⤒ brings one to today, ↶ undoes', async ({ page }) => {
+test('toolbar: ↑ carries a bullet into the day above, ↤ brings one to today, ↦ pushes one to next week', async ({ page }) => {
   await place(page, 2, 'first of Monday');
   await page.getByRole('button', { name: 'Move up' }).tap();
   expect(await outline(page, 1)).toEqual(['[ ] first of Monday']);
-  await page.getByRole('button', { name: 'Undo' }).tap();
-  expect(await outline(page, 1)).toEqual(['[ ] ']);
-  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
+  expect(await outline(page, 2)).toEqual(['second of Monday']);
 
   await place(page, 2, 'second of Monday');
   await page.getByRole('button', { name: 'Bring to today' }).tap();
   expect((await outline(page, 0))[0]).toBe('second of Monday');
-  expect(await outline(page, 2)).toEqual(['[ ] first of Monday']);
+  expect(await outline(page, 2)).toEqual(['[ ] ']);
   await expect(page.locator('#notice')).toHaveText('Moved to today');
   await expect(page.locator('#notice')).toBeInViewport();
   expect((await cursor(page)).focused).toBe(true);
+
+  await place(page, 1, 'first of Monday');
+  await page.getByRole('button', { name: 'Push to next week' }).tap();
+  await expect(page.locator('#notice')).toHaveText('Moved to next week');
+  expect(await outline(page, 1)).toEqual(['[ ] ']);
+});
+
+test('the toolbar has no new-task, done or undo buttons (the header, checkbox and keyboard cover them)', async ({ page }) => {
+  for (const name of ['New task at the top of today', 'Done', 'Undo']) {
+    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+  }
 });

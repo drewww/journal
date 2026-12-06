@@ -1,5 +1,5 @@
 // Moving bullets between days and weeks: ⌘⇧↑/↓ past the edge of a day, and
-// ⌘⇧. "bring to today". Clock fixed at Wed 2026-12-02; days on the page are
+// ⌘⇧← "bring to today". Clock fixed at Wed 2026-12-02; days on the page are
 // Wed (0, today), Tue (1, empty), Mon (2).
 import { test, expect } from '@playwright/test';
 import { seed, place, outline, cursor, settle, b, WEEK } from './fixture.js';
@@ -68,16 +68,16 @@ test.describe('between days', () => {
     expect(await outline(page, 2)).toEqual(['second of Monday']);
   });
 
-  test('⌘⇧. brings a bullet to the top of today; the caret stays to carry on down the list', async ({ page }) => {
+  test('⌘⇧← brings a bullet to the top of today; the caret stays to carry on down the list', async ({ page }) => {
     await place(page, 2, 'first of Monday');
-    await page.keyboard.press('ControlOrMeta+Shift+Period');
+    await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
     expect((await outline(page, 0)).slice(0, 2)).toEqual(['[ ] first of Monday', TODAY[0]]);
     expect(await outline(page, 2)).toEqual(['second of Monday']);
     expect(await cursor(page)).toMatchObject({ day: 2, text: 'second of Monday', focused: true });
     await expect(notice(page)).toHaveText('Moved to today');
     await expect(notice(page)).toBeHidden({ timeout: 4000 });
 
-    await page.keyboard.press('ControlOrMeta+Shift+Period');
+    await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
     expect((await outline(page, 0)).slice(0, 2)).toEqual(['second of Monday', '[ ] first of Monday']);
     expect(await outline(page, 2)).toEqual(['[ ] ']);
 
@@ -85,9 +85,9 @@ test.describe('between days', () => {
     expect(await outline(page, 2)).toEqual(['second of Monday']);
   });
 
-  test('⌘⇧. within today moves to the top, and the caret follows', async ({ page }) => {
+  test('⌘⇧← within today moves to the top, and the caret follows', async ({ page }) => {
     await place(page, 0, 'short', 2);
-    await page.keyboard.press('ControlOrMeta+Shift+Period');
+    await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
     expect((await outline(page, 0)).slice(0, 2)).toEqual([TODAY[1], TODAY[0]]);
     expect(await cursor(page)).toMatchObject({ day: 0, text: 'short', offset: 2 });
     await expect(notice(page)).toBeHidden();
@@ -95,18 +95,18 @@ test.describe('between days', () => {
     expect((await outline(page, 0)).slice(0, 2)).toEqual(TODAY);
   });
 
-  test('⌘⇧. brings every selected bullet, in order', async ({ page }) => {
+  test('⌘⇧← brings every selected bullet, in order', async ({ page }) => {
     await place(page, 2, 'first of Monday');
     await page.keyboard.press('Shift+ArrowDown');
     expect((await cursor(page)).block).toBe(true);
-    await page.keyboard.press('ControlOrMeta+Shift+Period');
+    await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
     expect((await outline(page, 0)).slice(0, 3)).toEqual(['[ ] first of Monday', 'second of Monday', TODAY[0]]);
     expect(await outline(page, 2)).toEqual(['[ ] ']);
   });
 
-  test('⌘⇧. on a blank bullet does nothing', async ({ page }) => {
+  test('⌘⇧← on a blank bullet does nothing', async ({ page }) => {
     await place(page, 1, '');
-    await page.keyboard.press('ControlOrMeta+Shift+Period');
+    await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
     expect((await outline(page, 0)).slice(0, 2)).toEqual(TODAY);
     expect(await outline(page, 1)).toEqual(['[ ] ']);
   });
@@ -114,7 +114,7 @@ test.describe('between days', () => {
   test('a moved bullet keeps its id, created and updated in the saved week', async ({ page }) => {
     const original = WEEK.days['2026-11-30'][0];
     await place(page, 2, 'first of Monday');
-    await page.keyboard.press('ControlOrMeta+Shift+Period');
+    await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
     await flush(page);
     const doc = await stored(page, '2026-W49');
     expect(doc.days['2026-12-02'][0]).toEqual(original);
@@ -129,10 +129,10 @@ test.describe('from an older week', () => {
     await expect(page.locator('#week-label')).toHaveText('Nov 23 – 29, 2026');
   });
 
-  test('⌘⇧. moves it to the top of today in this week, and out of the old week', async ({ page }) => {
+  test('⌘⇧← moves it to the top of today in this week, and out of the old week', async ({ page }) => {
     const original = LAST_WEEK.days['2026-11-25'][0];
     await place(page, 4, 'from last week');
-    await page.keyboard.press('ControlOrMeta+Shift+Period');
+    await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
     await expect(notice(page)).toHaveText('Moved to today');
     expect(await outline(page, 4)).toEqual(['[ ] stays behind']);
     expect(await cursor(page)).toMatchObject({ day: 4, text: 'stays behind' }); // still here
@@ -153,7 +153,7 @@ test.describe('from an older week', () => {
       store.putWeek = (id, ...rest) => (id === '2026-W49' ? Promise.reject(new Error('offline')) : put(id, ...rest));
     });
     await place(page, 4, 'from last week');
-    await page.keyboard.press('ControlOrMeta+Shift+Period');
+    await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
     await expect(notice(page)).toHaveText(/Not moved/);
     expect(await outline(page, 4)).toEqual(['[ ] from last week', '  its note', '[ ] stays behind']);
     expect((await stored(page, '2026-W49')).days['2026-12-02'][0].text).not.toBe('from last week');
@@ -176,10 +176,61 @@ test.describe('from an older week', () => {
       };
     });
     await place(page, 4, 'from last week');
-    await page.keyboard.press('ControlOrMeta+Shift+Period');
+    await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
     await expect(notice(page)).toHaveText('Moved to today');
     const today = (await stored(page, '2026-W49')).days['2026-12-02'].map((n) => n.text);
     expect(today.slice(0, 3)).toEqual(['from last week', TODAY[0].slice(4), 'edited elsewhere']);
     await settle(page);
+  });
+});
+
+test.describe('next week', () => {
+  const NEXT = { schemaVersion: 1, week: '2026-W50', days: { '2026-12-09': [b('[ ] planned for Wednesday')] } };
+
+  test('⌘⇧→ pushes a bullet to the top of next Monday; the caret stays to carry on', async ({ page }) => {
+    await seed(page);
+    const original = WEEK.days['2026-11-30'][0];
+    await place(page, 2, 'first of Monday');
+    await page.keyboard.press('ControlOrMeta+Shift+ArrowRight');
+    await expect(notice(page)).toHaveText('Moved to next week');
+    expect(await outline(page, 2)).toEqual(['second of Monday']);
+    expect(await cursor(page)).toMatchObject({ day: 2, text: 'second of Monday', focused: true });
+    expect((await stored(page, '2026-W50')).days['2026-12-07']).toEqual([original]);
+  });
+
+  test('next week opens (and no further): just Monday plus days with content; ⌘⇧← brings a bullet back', async ({ page }) => {
+    await seed(page, { weeks: { '2026-W49': WEEK, '2026-W50': NEXT } });
+    await place(page, 0, 'short');
+    await page.keyboard.press('ControlOrMeta+Shift+ArrowRight');
+    await expect(notice(page)).toHaveText('Moved to next week');
+
+    await page.locator('#next-week').click();
+    await expect(page.locator('#week-label')).toHaveText('Dec 7 – 13, 2026');
+    await expect(page.locator('#next-week')).toBeDisabled();
+    await expect(page.locator('#this-week')).toBeVisible();
+    expect(await page.evaluate(() => window.journal.dates())).toEqual(['2026-12-09', '2026-12-07']);
+    expect(await outline(page, 1)).toEqual(['[ ] short']);
+
+    await place(page, 1, 'short');
+    await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
+    await expect(notice(page)).toHaveText('Moved to today');
+    expect(await outline(page, 1)).toEqual(['[ ] ']);
+    await page.keyboard.press('ControlOrMeta+Period');
+    await expect(page.locator('#week-label')).toHaveText('Nov 30 – Dec 6, 2026');
+    expect((await outline(page, 0))[0]).toBe('[ ] short');
+  });
+
+  test('⌘⇧→ while looking at next week moves the bullet to its Monday, on the page', async ({ page }) => {
+    await seed(page, { weeks: { '2026-W49': WEEK, '2026-W50': NEXT }, url: '/#2026-W50' });
+    await expect(page.locator('#week-label')).toHaveText('Dec 7 – 13, 2026');
+    await place(page, 0, 'planned for Wednesday');
+    await page.keyboard.press('ControlOrMeta+Shift+ArrowRight');
+    expect(await outline(page, 1)).toEqual(['[ ] planned for Wednesday']);
+    expect(await outline(page, 0)).toEqual(['[ ] ']);
+  });
+
+  test('a URL two weeks ahead opens this week', async ({ page }) => {
+    await seed(page, { url: '/#2026-W51' });
+    await expect(page.locator('#week-label')).toHaveText('Nov 30 – Dec 6, 2026');
   });
 });

@@ -77,12 +77,14 @@ export function compareWeeks(a, b) {
 /**
  * The days a week page shows, newest first:
  *  - the current week: today back to Monday (no empty future days)
- *  - any other week: all seven days
+ *  - next week: just Monday, where bullets pushed to next week land
+ *  - any past week: all seven days
  *  - plus any day that has content, wherever it falls.
  */
 export function daysToShow(weekId, today, datesWithContent = []) {
   const all = weekDates(weekId);
-  const base = weekIdOf(today) === weekId ? all.filter((d) => d <= today) : all;
+  const order = compareWeeks(weekId, weekIdOf(today));
+  const base = order === 0 ? all.filter((d) => d <= today) : order > 0 ? [all[0]] : all;
   const shown = new Set([...base, ...datesWithContent.filter((d) => all.includes(d))]);
   return [...shown].sort().reverse();
 }

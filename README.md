@@ -22,7 +22,7 @@ A personal weekly journal that works like a paper notebook. Each week is a page,
 - **Moving things.**
   - Tab and ⇧Tab indent and outdent.
   - ⌘⇧↑ and ⌘⇧↓ move a bullet, and carry it on into the next day at a day's edge.
-  - ⌘⇧. brings a task to the top of today, from any day or week.
+  - ⌘⇧← brings a task to the top of today, from any day or week; ⌘⇧→ pushes it to next week (it waits at the top of next Monday).
   - Whole-bullet selection, cut and paste.
 - **Saving and sync.**
   - Saves automatically and works across devices using the Cloudflare free tier.
@@ -67,9 +67,9 @@ npm run deploy         # build and deploy to Cloudflare
 ```
 
 More in `docs/`:
-- [deploy.md](docs/deploy.md): hosting and the domain.
+- [self-host.md](docs/self-host.md): running your own copy.
 - [backup.md](docs/backup.md): backups and restoring.
 - [design.md](docs/design.md): decisions and why.
 - [roadmap.md](docs/roadmap.md): milestones.
 
-To regenerate the screenshots: `npm run build && node tools/screenshots.mjs`.
+To regenerate the screenshots: `node tools/screenshots.mjs`.

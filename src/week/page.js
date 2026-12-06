@@ -3,7 +3,6 @@
 // bullets from one day to another).
 
 import { Selection, TextSelection } from 'prosemirror-state';
-import { undo as historyUndo, redo as historyRedo } from 'prosemirror-history';
 import { createDayEditor, setSelection } from '../editor/editor.js';
 import { docToTree, treeToDoc, replaceDocTr, selectCursor, cursorInfo } from '../editor/convert.js';
 import { getCtx, prependBullet, applyTreeResult, moveUp, moveDown } from '../editor/commands.js';
@@ -304,15 +303,15 @@ export function createWeekPage(root, { doc: week, today, onChange, scrollInsets 
   }
 
   /**
-   * ⌘⇧. "Bring to today": the selected bullets (or the one with the caret)
-   * go to the top of today. From another day the caret stays put, so you can
-   * work down a list; within today it's a move to the top, and the caret
-   * follows. Returns 'moved', 'top' (within today), or null (nothing to move,
-   * or today isn't on this page).
+   * ⌘⇧← / ⌘⇧→ when the target day is on this page: the selected bullets (or
+   * the one with the caret) go to the top of `date`. From another day the
+   * caret stays put, so you can work down a list; within the same day it's a
+   * move to the top, and the caret follows. Returns 'moved', 'top' (within
+   * the day), or null (nothing to move, or that day isn't on this page).
    */
-  function bringToToday(view) {
+  function moveToTopOf(view, date) {
     const from = days.find((d) => d.view === view);
-    const to = days.find((d) => d.date === today);
+    const to = days.find((d) => d.date === date);
     const ids = from ? selectedIds(view) : [];
     if (!to || !ids.length) return null;
     if (from !== to) return moveBetween(from, to, ids, 'top', { follow: false }) ? 'moved' : null;
@@ -341,22 +340,18 @@ export function createWeekPage(root, { doc: week, today, onChange, scrollInsets 
     days,
     weekId: week.week,
     selectedIds,
-    bringToToday,
+    moveToTopOf,
     removeBullets,
     /** ⌘⇧↑/↓ and the toolbar's arrows: within the day, or on into the next one. */
     moveBullet(view, dir) {
       const cmd = dir === 'up' ? moveUp : moveDown;
       return cmd(view.state, view.dispatch, view) || nav.move(view, dir);
     },
-    /** Undo / redo, including a move between days (toolbar). */
-    undo: (view) => undoMove() || historyUndo(view.state, view.dispatch),
-    redo: (view) => redoMove() || historyRedo(view.state, view.dispatch),
     activeView: () => active,
     snapshot,
     focusDay,
     activeDayIndex,
     applyRemote,
-    addToTop: () => days[0] && addToTop(days[0]),
     destroy() {
       for (const d of days) d.view.destroy();
       root.replaceChildren();

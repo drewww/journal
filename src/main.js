@@ -146,8 +146,8 @@ if (matchMedia('(pointer: coarse)').matches || params.has('toolbar')) {
   const toolbar = createToolbar({
     getView: () => app.page?.activeView(),
     getPage: () => app.page,
-    addToday: () => app.addToToday(),
     bringToToday: () => app.bringToToday(),
+    pushToNextWeek: () => app.pushToNextWeek(),
   });
   dock.prepend(toolbar);
   document.body.prepend(dock);

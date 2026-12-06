@@ -1,6 +1,13 @@
 # Sending a bullet into the future (design notes)
 
-Status: proposal, not built.
+Status: **built** (Dec 2026), as "push to next week":
+- **⌘⇧→** pushes to next week, and **⌘⇧←** brings to today (replacing ⌘⇧.);
+  in the editor they replace "select to the start/end of the line";
+- **›** opens next week, and nothing further;
+- the phone toolbar has ↤ and ↦, and no longer has +, ✓ or ↶.
+
+The notes below are the design as proposed; the keystroke section was
+settled as above.
 
 ## The want
 

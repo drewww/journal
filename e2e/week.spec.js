@@ -17,7 +17,7 @@ test.describe('opening and navigating', () => {
     expect(await dates(page)).toEqual(['2026-12-02', '2026-12-01', '2026-11-30']);
     await expect(page.locator('#week-label')).toHaveText('Nov 30 – Dec 6, 2026');
     await expect(page.locator('.day-header').first()).toHaveAttribute('data-today', '');
-    await expect(page.locator('#next-week')).toBeDisabled();
+    await expect(page.locator('#next-week')).toBeEnabled(); // next week, and no further
     await expect(page.locator('#this-week')).toBeHidden();
     expect(new URL(page.url()).hash).toBe('');
   });
@@ -54,7 +54,7 @@ test.describe('opening and navigating', () => {
   });
 
   test('a future or malformed week in the URL opens this week', async ({ page }) => {
-    for (const hash of ['#2026-W52', '#nonsense']) {
+    for (const hash of ['#2026-W51', '#nonsense']) { // past next week, or not a week
       await page.goto(`/${hash}`);
       await page.waitForFunction(() => window.journal?.page);
       await expect(page.locator('#week-label')).toHaveText('Nov 30 – Dec 6, 2026');
@@ -71,8 +71,11 @@ test.describe('opening and navigating', () => {
     await expect(page.locator('#week-label')).toHaveText('Nov 23 – 29, 2026');
     await page.keyboard.press('ControlOrMeta+Period');
     await expect(page.locator('#week-label')).toHaveText('Nov 30 – Dec 6, 2026');
-    await page.keyboard.press('ControlOrMeta+BracketRight'); // no future weeks
-    await expect(page.locator('#week-label')).toHaveText('Nov 30 – Dec 6, 2026');
+    await page.keyboard.press('ControlOrMeta+BracketRight'); // next week…
+    await expect(page.locator('#week-label')).toHaveText('Dec 7 – 13, 2026');
+    await page.keyboard.press('ControlOrMeta+BracketRight'); // …and no further
+    await expect(page.locator('#week-label')).toHaveText('Dec 7 – 13, 2026');
+    await expect(page.locator('#next-week')).toBeDisabled();
   });
 
   test('edits are saved when navigating away, and are there on return', async ({ page }) => {

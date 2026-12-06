@@ -18,7 +18,8 @@ const SHORTCUTS = [
   ['Moving bullets', [
     ['Mod Shift ↑', 'Move bullet up (with its children), on into the day above'],
     ['Mod Shift ↓', 'Move bullet down, on into the day below'],
-    ['Mod Shift .', 'Bring to the top of today (from any day or week)'],
+    ['Mod Shift ←', 'Bring to the top of today (from any day or week)'],
+    ['Mod Shift →', 'Push to next week (the top of next Monday)'],
     ['Shift ↑ / ↓', 'Select whole bullets, then Mod X / Mod V to move them'],
   ]],
   ['Getting around', [

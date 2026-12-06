@@ -121,6 +121,11 @@ describe('daysToShow', () => {
     expect(daysToShow('2026-W48', '2026-12-03')[0]).toBe('2026-11-29'); // Sunday first
   });
 
+  it('next week: just Monday (where pushed bullets land), plus days with content', () => {
+    expect(daysToShow('2026-W50', '2026-12-03')).toEqual(['2026-12-07']);
+    expect(daysToShow('2026-W50', '2026-12-03', ['2026-12-09'])).toEqual(['2026-12-09', '2026-12-07']);
+  });
+
   it('always shows a day that has content, even a "future" one', () => {
     expect(daysToShow('2026-W49', '2026-12-01', ['2026-12-04'])).toEqual(['2026-12-04', '2026-12-01', '2026-11-30']);
   });

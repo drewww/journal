@@ -4,12 +4,15 @@
 import * as C from '../editor/commands.js';
 
 /**
+ * No "new task", "done" or "undo" buttons: tapping a day's header, the
+ * checkbox, and the keyboard's own undo cover those.
+ *
  * @param getView   () => the day editor the commands act on
- * @param getPage   () => the week page (moves between days, undo)
- * @param addToday  () => start a new task at the top of today
- * @param bringToToday  () => move the bullet to the top of today
+ * @param getPage   () => the week page (moving between days)
+ * @param bringToToday    () => move the bullet to the top of today
+ * @param pushToNextWeek  () => move the bullet to next Monday
  */
-export function createToolbar({ getView, getPage, addToday, bringToToday }) {
+export function createToolbar({ getView, getPage, bringToToday, pushToNextWeek }) {
   const onView = (cmd) => () => {
     const view = getView();
     if (!view) return;
@@ -18,15 +21,13 @@ export function createToolbar({ getView, getPage, addToday, bringToToday }) {
   };
   const onPage = (fn) => onView((state, dispatch, view) => getPage() && fn(getPage(), view));
   const actions = [
-    ['+', 'New task at the top of today', addToday],
     ['⇤', 'Outdent', onView(C.outdent)],
     ['⇥', 'Indent', onView(C.indent)],
     ['☐', 'Task / note', onView(C.toggleTask)],
-    ['✓', 'Done', onView(C.toggleDone)],
     ['↑', 'Move up', onPage((page, view) => page.moveBullet(view, 'up'))],
     ['↓', 'Move down', onPage((page, view) => page.moveBullet(view, 'down'))],
-    ['⤒', 'Bring to today', bringToToday],
-    ['↶', 'Undo', onPage((page, view) => page.undo(view))],
+    ['↤', 'Bring to today', bringToToday],
+    ['↦', 'Push to next week', pushToNextWeek],
   ];
 
   const bar = document.createElement('div');
