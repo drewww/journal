@@ -1,8 +1,8 @@
 # Journal
 
-A personal weekly journal that works like a paper notebook. Each week is a page, sorted reverse chronologically.
+<a href="docs/screenshots/desktop-week.png"><img src="docs/screenshots/demo.gif" alt="On a phone: typing a task, adding two sub-bullets with a swipe to indent, then swiping and holding to send it to next week (click for the full window)" width="320"></a>
 
-<a href="docs/screenshots/desktop-week.png"><img src="docs/screenshots/desktop-week-crop.png" alt="This week (detail; click for the full window)" width="320"></a>
+A personal weekly journal that works like a paper notebook. Each week is a page, sorted reverse chronologically.
 
 ## Design philosophy
 
