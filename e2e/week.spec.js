@@ -140,6 +140,7 @@ test.describe('shortcut list', () => {
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText('Day below (older)');
     await expect(dialog).toContainText('Back to this week');
+    await expect(dialog.locator('h3').last()).toHaveText('Touch gestures'); // last on a laptop
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
   });

@@ -5,29 +5,25 @@ import * as C from '../editor/commands.js';
 
 /**
  * No "new task", "done" or "undo" buttons: tapping a day's header, the
- * checkbox, and the keyboard's own undo cover those.
+ * checkbox, and the keyboard's own undo cover those. No indent / outdent,
+ * next week or today buttons either: the swipe gestures do those
+ * (week/gestures.js).
  *
  * @param getView   () => the day editor the commands act on
  * @param getPage   () => the week page (moving between days)
- * @param bringToToday    () => move the bullet to the top of today
- * @param pushToNextWeek  () => move the bullet to next Monday
  */
-export function createToolbar({ getView, getPage, bringToToday, pushToNextWeek }) {
+export function createToolbar({ getView, getPage }) {
   const onView = (cmd) => () => {
     const view = getView();
     if (!view) return;
     cmd(view.state, view.dispatch, view);
-    view.focus();
+    (getView() ?? view).focus(); // where the caret is now: a move can carry it into another day
   };
   const onPage = (fn) => onView((state, dispatch, view) => getPage() && fn(getPage(), view));
   const actions = [
-    ['⇤', 'Outdent', onView(C.outdent)],
-    ['⇥', 'Indent', onView(C.indent)],
     ['☐', 'Task / note', onView(C.toggleTask)],
     ['↑', 'Move up', onPage((page, view) => page.moveBullet(view, 'up'))],
     ['↓', 'Move down', onPage((page, view) => page.moveBullet(view, 'down'))],
-    ['↤', 'Bring to today', bringToToday],
-    ['↦', 'Push to next week', pushToNextWeek],
   ];
 
   const bar = document.createElement('div');

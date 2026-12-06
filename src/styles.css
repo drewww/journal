@@ -248,7 +248,7 @@ html, body {
   cursor: pointer;
 }
 
-.has-toolbar #shortcuts-link, .has-toolbar #shortcuts-toggle { display: none; } /* no keyboard on phones */
+.has-toolbar #shortcuts-toggle { display: none; } /* phones: the menu's "Gestures & shortcuts" instead */
 
 .icon-button {
   width: 26px; height: 26px;
@@ -287,6 +287,9 @@ dialog.shortcuts::backdrop { background: rgba(30, 28, 24, .25); }
 .shortcuts table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .shortcuts td { padding: 4px 0; vertical-align: top; }
 .shortcuts td:first-child { width: 190px; white-space: nowrap; color: var(--muted); }
+@media (max-width: 600px) {
+  .shortcuts td:first-child { width: 38%; white-space: normal; padding-right: 12px; }
+}
 kbd {
   display: inline-block;
   min-width: 20px;

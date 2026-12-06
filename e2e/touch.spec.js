@@ -105,10 +105,6 @@ test('a single tap still places the caret where you tap', async ({ page }) => {
 
 test('toolbar buttons act on the focused bullet', async ({ page }) => {
   await place(page, 2, 'second of Monday', 3);
-  await page.getByRole('button', { name: 'Indent' }).tap();
-  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', '  second of Monday']);
-  await page.getByRole('button', { name: 'Outdent' }).tap();
-  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
   await page.getByRole('button', { name: 'Task / note' }).tap();
   expect(await outline(page, 2)).toEqual(['[ ] first of Monday', '[ ] second of Monday']);
 });
@@ -153,30 +149,33 @@ test('iPhone haptic: clicks a hidden switch, leaves nothing behind, keeps the ca
   expect([after.focused, after.id, after.offset]).toEqual([true, before.id, before.offset]);
 });
 
-test('toolbar: ↑ carries a bullet into the day above, ↤ brings one to today, ↦ pushes one to next week', async ({ page }) => {
+test('toolbar: ↑ carries a bullet into the day above, ↓ back down', async ({ page }) => {
   await place(page, 2, 'first of Monday');
   await page.getByRole('button', { name: 'Move up' }).tap();
   expect(await outline(page, 1)).toEqual(['[ ] first of Monday']);
   expect(await outline(page, 2)).toEqual(['second of Monday']);
-
-  await place(page, 2, 'second of Monday');
-  await page.getByRole('button', { name: 'Bring to today' }).tap();
-  expect((await outline(page, 0))[0]).toBe('second of Monday');
-  expect(await outline(page, 2)).toEqual(['[ ] ']);
-  await expect(page.locator('#notice')).toHaveText('Moved to today');
-  await expect(page.locator('#notice')).toBeInViewport();
+  await page.getByRole('button', { name: 'Move down' }).tap();
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
   expect((await cursor(page)).focused).toBe(true);
-
-  await place(page, 1, 'first of Monday');
-  await page.getByRole('button', { name: 'Push to next week' }).tap();
-  await expect(page.locator('#notice')).toHaveText('Moved to next week');
-  expect(await outline(page, 1)).toEqual(['[ ] ']);
 });
 
-test('the toolbar has no new-task, done or undo buttons (the header, checkbox and keyboard cover them)', async ({ page }) => {
-  for (const name of ['New task at the top of today', 'Done', 'Undo']) {
-    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+test('the toolbar is just task / note, ↑ and ↓ (the header, checkbox, keyboard and gestures cover the rest)', async ({ page }) => {
+  const names = await page.locator('.toolbar button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')));
+  expect(names).toEqual(['Task / note', 'Move up', 'Move down']);
+});
+
+test('the menu\'s "Gestures & shortcuts" lists the touch gestures first', async ({ page }) => {
+  await page.locator('#menu-toggle').tap();
+  await page.getByRole('menuitem', { name: 'Gestures & shortcuts' }).tap();
+  const dialog = page.getByRole('dialog', { name: 'Gestures & shortcuts' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('h3').first()).toHaveText('Touch gestures');
+  for (const text of ['Swipe → / ←', 'Swipe →, keep holding', 'Push to next week', 'Swipe ←, keep holding',
+    'Bring to today', 'Hold, then drag ↑ / ↓', 'Pull back']) {
+    await expect(dialog).toContainText(text);
   }
+  await dialog.getByRole('button', { name: 'Close' }).tap();
+  await expect(dialog).toBeHidden();
 });
 
 // A real (CDP) one-finger drag starting at `from` (a locator's center).
@@ -339,6 +338,8 @@ test('hold, drag down moves the bullet down one; at the edge of a day, on into t
   await place(page, 2, 'second of Monday');
   await holdAndDrag(page, bulletText(page, 0, 2), { dy: -120 });
   expect(await outline(page, 1)).toContain('second of Monday');
+  const c = await cursor(page); // the caret went with it
+  expect([c.day, c.text, c.focused]).toEqual([1, 'second of Monday', true]);
 });
 
 // A swipe that stays at its end for `wait` ms (no hold first).

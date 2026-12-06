@@ -1,6 +1,16 @@
-// The keyboard shortcut list (⌘/ or the "?" button). This table is the
-// documentation; keep it in step with editor/editor.js (buildKeymap) and
-// app.js (week/day navigation). "Mod" is ⌘ on a Mac and Ctrl elsewhere.
+// The keyboard shortcut list (⌘/ or the "?" button), and the touch gestures
+// (on phones: the menu's "Gestures & shortcuts", with the gestures first).
+// These tables are the documentation; keep them in step with
+// editor/editor.js (buildKeymap), app.js (week/day navigation) and
+// week/gestures.js. "Mod" is ⌘ on a Mac and Ctrl elsewhere.
+
+const GESTURES = ['Touch gestures', [
+  ['Swipe → / ←', 'Indent / outdent the bullet you’re in (tinted green), from anywhere on the page'],
+  ['Swipe →, keep holding', 'Push to next week (top-level bullets)'],
+  ['Swipe ←, keep holding', 'Bring to today (top-level bullets)'],
+  ['Hold, then drag ↑ / ↓', 'Move up / down, on into the next day'],
+  ['Pull back', 'Cancel (the label above the bullet says what letting go will do)'],
+]];
 
 const SHORTCUTS = [
   ['Writing', [
@@ -51,15 +61,17 @@ function keysFor(combo) {
   });
 }
 
-export function createShortcutsDialog() {
+/** @param touch  a touch device: title it "Gestures & shortcuts", gestures first */
+export function createShortcutsDialog({ touch = false } = {}) {
+  const name = touch ? 'Gestures & shortcuts' : 'Keyboard shortcuts';
   const dialog = document.createElement('dialog');
   dialog.className = 'shortcuts';
-  dialog.setAttribute('aria-label', 'Keyboard shortcuts');
+  dialog.setAttribute('aria-label', name);
 
   const head = document.createElement('div');
   head.className = 'shortcuts-head';
   const title = document.createElement('h2');
-  title.textContent = 'Keyboard shortcuts';
+  title.textContent = name;
   const close = document.createElement('button');
   close.type = 'button';
   close.textContent = 'Close';
@@ -67,7 +79,7 @@ export function createShortcutsDialog() {
   head.append(title, close);
   dialog.append(head);
 
-  for (const [group, rows] of SHORTCUTS) {
+  for (const [group, rows] of touch ? [GESTURES, ...SHORTCUTS] : [...SHORTCUTS, GESTURES]) {
     const h = document.createElement('h3');
     h.textContent = group;
     const table = document.createElement('table');

@@ -100,7 +100,10 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && menu.matches(':popover-open')) menu.hidePopover();
 });
 
-const shortcuts = createShortcutsDialog();
+// Touch devices (or ?toolbar to force it): see the toolbar, below.
+const touch = matchMedia('(pointer: coarse)').matches || params.has('toolbar');
+const shortcuts = createShortcutsDialog({ touch });
+if (touch) $('shortcuts-link').textContent = 'Gestures & shortcuts';
 $('shortcuts-toggle').addEventListener('click', shortcuts.toggle);
 $('shortcuts-link').addEventListener('click', shortcuts.toggle);
 
@@ -142,14 +145,12 @@ if (import.meta.env.PROD && !window.__JOURNAL_SEED__) {
 
 // Touch devices (or ?toolbar to force it): the dock becomes a bar stuck to
 // the top of the page, with the toolbar at its start.
-if (matchMedia('(pointer: coarse)').matches || params.has('toolbar')) {
+if (touch) {
   document.body.classList.add('has-toolbar');
   const dock = document.querySelector('.dock');
   const toolbar = createToolbar({
     getView: () => app.page?.activeView(),
     getPage: () => app.page,
-    bringToToday: () => app.bringToToday(),
-    pushToNextWeek: () => app.pushToNextWeek(),
   });
   dock.prepend(toolbar);
   document.body.prepend(dock);

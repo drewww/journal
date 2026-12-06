@@ -4,7 +4,8 @@ Status: **built** (Dec 2026), as "push to next week":
 - **⌘⇧→** pushes to next week, and **⌘⇧←** brings to today (replacing ⌘⇧.);
   in the editor they replace "select to the start/end of the line";
 - **›** opens next week, and nothing further;
-- the phone toolbar has ↤ and ↦, and no longer has +, ✓ or ↶.
+- on a phone: swipe → or ← and keep holding (week/gestures.js); the
+  toolbar briefly had ↤ and ↦ buttons, since replaced by the gestures.
 
 The notes below are the design as proposed; the keystroke section was
 settled as above.
