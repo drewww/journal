@@ -431,6 +431,7 @@ test('hold, drag up and keep holding: "Bring to today"; lifting brings it to tod
 });
 
 test('a top-level bullet that can\'t move up still offers today', async ({ page }) => {
+  await page.evaluate(() => window.dispatchEvent(new Event('blur'))); // drops the blank task from opening
   await place(page, 0, 'short');
   await page.keyboard.press('ControlOrMeta+Shift+ArrowUp'); // first of today: nothing above it
   const li = bulletLi(page, 0, 0);
