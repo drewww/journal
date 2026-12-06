@@ -1,6 +1,6 @@
 // The animated README headline, on an emulated phone: the app opens in a
 // blank task; type a task, add two sub-bullets (indenting with a swipe),
-// swipe-and-hold the task off to next week, then hold, drag up and hold to
+// tap the arrow to collapse them, swipe-and-hold the task off to next week, then hold, drag up and hold to
 // bring a task from an earlier day to today. Writes docs/screenshots/demo.gif.
 //
 //   node tools/demo-gif.mjs        (builds the app first; needs ImageMagick)
@@ -54,12 +54,15 @@ try {
     await pause(300);
     await type('Draft the agenda');
     await pause(900);
-    // 3. Back up to the task, then swipe right and hold: off to next week.
+    // 3. Tap the arrow beside the task: its sub-bullets fold away.
+    await tap(day(0).locator('li.bullet[data-parent="true"] > .disclosure').first());
+    await pause(1300);
+    // 4. Back up to the task, then swipe right and hold: off to next week.
     await tap(bulletP('Plan the team offsite'));
     await pause(700);
     await drag(bulletP('Plan the team offsite'), { dx: 90, hold: 1100 });
     await pause(1500);
-    // 4. A task from Wednesday: tap into it, then (pressing on another line)
+    // 5. A task from Wednesday: tap into it, then (pressing on another line)
     // hold, drag up and keep holding: it comes to the top of today.
     const wednesday = bulletP('consider how to resolve auth');
     await tap(wednesday);

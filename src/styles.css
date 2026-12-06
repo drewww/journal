@@ -560,7 +560,8 @@ ul.bullets { list-style: none; margin: 0; padding: 0; }
 .bullet ul.bullets { padding-left: 0; }
 @media (max-width: 600px) {
   :root { --indent: 22px; }
-  .page { padding-left: 12px; padding-right: 14px; }
+  /* Room on the left for the disclosure arrows. */
+  .page { padding-left: 18px; padding-right: 14px; }
 }
 
 li.bullet {
@@ -610,8 +611,53 @@ li.bullet {
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
+/* Collapsed bullets: the children stay in the document, just not shown. */
+.bullet[data-collapsed="true"] > .body > ul.bullets { display: none; }
+
+/* The disclosure arrow, in the gutter left of the marker (under the parent's
+   marker column for nested bullets, which is empty there). Shown on hover
+   for bullets with children, and always while collapsed. */
+.disclosure {
+  position: absolute;
+  left: -18px;
+  top: 0;
+  width: 18px;
+  height: calc(var(--line) * 1em);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.bullet[data-parent="true"] > .disclosure { display: flex; }
+.disclosure::before {
+  content: "";
+  width: 0; height: 0;
+  border-style: solid;
+  border-width: 5px 0 5px 8px;
+  border-color: transparent transparent transparent var(--muted);
+  transform: rotate(90deg);
+  transition: transform 120ms ease, opacity 120ms ease;
+  opacity: 0;
+}
+.bullet[data-collapsed="true"] > .disclosure::before { transform: none; opacity: 1; }
+/* Hovering the bullet's own row (not its children's) shows its arrow. */
+@media (hover: hover) {
+  .bullet[data-parent="true"]:has(> .body > p:hover, > .marker:hover) > .disclosure::before { opacity: 0.7; }
+  .bullet[data-parent="true"] > .disclosure:hover::before { opacity: 1; }
+}
+/* A collapsed bullet's marker gets a soft halo: there's more inside. */
+.bullet[data-collapsed="true"] > .marker::before {
+  box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--muted) 30%, transparent);
+}
+
 /* Bigger tap targets on touch screens (thumbs: ~44px). */
 @media (pointer: coarse) {
+  /* No hover: arrows are always shown, faintly while expanded. */
+  .bullet[data-parent="true"] > .disclosure::before { opacity: 0.45; }
+  .bullet[data-collapsed="true"] > .disclosure::before { opacity: 1; }
+  .disclosure { z-index: 1; } /* over the widened checkbox's edge */
   .weeknav button { min-width: 36px; height: 30px; font-size: 17px; }
   .weeknav .this-week { font-size: 13px; }
   .bullet[data-kind="open"] > .marker,

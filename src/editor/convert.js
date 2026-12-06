@@ -12,7 +12,7 @@ export function docToTree(doc) {
 function listToTree(list) {
   const out = [];
   list.forEach((bullet) => {
-    const { id, kind, created, completed } = bullet.attrs;
+    const { id, kind, created, completed, collapsed } = bullet.attrs;
     const para = bullet.firstChild;
     const b = {
       id,
@@ -26,6 +26,7 @@ function listToTree(list) {
     if (links.length) b.links = links;
     const marks = paragraphMarks(para);
     if (marks.length) b.marks = marks;
+    if (collapsed && b.children.length) b.collapsed = true;
     out.push(b);
   });
   return out;
@@ -87,7 +88,8 @@ function bulletNode(b) {
   const content = [paragraph.create(null, textNodes(text, b.links, b.marks))];
   if (b.children.length) content.push(bullet_list.create(null, b.children.map(bulletNode)));
   const { id, kind, created, completed } = b;
-  return bullet.create({ id, kind, created, completed }, content);
+  const collapsed = !!b.collapsed && b.children.length > 0;
+  return bullet.create({ id, kind, created, completed, collapsed }, content);
 }
 
 /** The bullet containing the selection head: { id, offset, pos, node } or null. */

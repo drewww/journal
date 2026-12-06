@@ -1,7 +1,7 @@
 // Week JSON (the stored format, design.md Decision B) ↔ in-memory day trees.
 //
 // Stored node:
-//   { id, kind, text, created, updated, completed, children }
+//   { id, kind, text, created, updated, completed, collapsed?, children }
 // where `text` is an HTML-subset string: escaped plain text, plus
 // <a href="…">…</a> for links and <strong> / <em> for bold / italic (nested
 // in that order). In the tree, links are { from, to, href } and bold / italic
@@ -143,6 +143,7 @@ function nodesToTree(nodes) {
     };
     if (links.length) b.links = links;
     if (marks.length) b.marks = marks;
+    if (n.collapsed === true && b.children.length) b.collapsed = true;
     return b;
   });
 }
@@ -159,15 +160,17 @@ export function dayToJSON(tree, prevNodes, now) {
       const text = textToHTML(b.text, b.links, b.marks);
       const p = prev.get(b.id);
       const unchanged = p && p.text === text && p.kind === b.kind;
-      return {
+      const node = {
         id: b.id,
         kind: b.kind,
         text,
         created: b.created,
         updated: unchanged ? p.updated : now,
         completed: b.completed,
-        children: toNodes(b.children),
       };
+      if (b.collapsed && b.children.length) node.collapsed = true;
+      node.children = toNodes(b.children);
+      return node;
     });
   return toNodes(tree);
 }

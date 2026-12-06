@@ -74,7 +74,8 @@ Possible refinements, not yet prioritised. Effort: **S** = under an hour,
     shake-to-undo may not reach the editor (untested). Options: a
     two-finger tap, or a long-press on the status dot.
 
-13. **Collapse and expand nested bullets (M).** Matters when days get long.
+13. **Collapse and expand nested bullets (M).** Done: the arrow beside a
+    bullet with children, or ⌘;. Stored as `collapsed: true` on the bullet.
 
 14. **"A year ago this week" (S).** A small link in the menu, for looking back.
 

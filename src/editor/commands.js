@@ -177,24 +177,124 @@ export const startOfDay = (state, dispatch) => {
 };
 
 export const endOfDay = (state, dispatch) => {
-  dispatch?.(state.tr.setSelection(Selection.atEnd(state.doc)).scrollIntoView());
+  dispatch?.(state.tr.setSelection(visibleEnd(state.doc)).scrollIntoView());
   return true;
 };
 
-/** Is $pos's textblock the first / last one in the doc? */
+/** Is $pos's textblock the first / last one on screen? */
 export const inFirstTextblock = (state) =>
   Selection.atStart(state.doc).$head.start() === state.selection.$head.start();
 export const inLastTextblock = (state) =>
-  Selection.atEnd(state.doc).$head.start() === state.selection.$head.start();
+  visibleEnd(state.doc).$head.start() === state.selection.$head.start();
 
-/** Start of the next textblock / end of the previous one, or null. */
+/** Start of the next textblock / end of the previous one on screen, or null. */
 export function adjacentTextblock(state, dir) {
   const $head = state.selection.$head;
   if (!$head.parent.isTextblock) return null;
-  const from = state.doc.resolve(dir > 0 ? $head.after() : $head.before());
-  const found = Selection.findFrom(from, dir, true);
-  return found instanceof TextSelection ? found : null;
+  return visibleTextblock(state.doc.resolve(dir > 0 ? $head.after() : $head.before()), dir);
 }
+
+// ---------------------------------------------------------------------------
+// Collapsed bullets. Their children stay in the document, hidden by CSS, so
+// anything that walks textblocks (arrows at a bullet's edge, ⌘↓, entering a
+// day from below) has to skip them.
+
+/**
+ * Depth of the outermost collapsed bullet whose (hidden) children contain
+ * $pos, or -1 if $pos is on screen.
+ */
+export function hiddenDepth($pos) {
+  for (let d = 1; d < $pos.depth; d++) {
+    const node = $pos.node(d);
+    if (node.type === schema.nodes.bullet && node.attrs.collapsed && $pos.index(d) > 0) return d;
+  }
+  return -1;
+}
+
+/** The first textblock on screen from $from in direction dir, as a caret at its near end; or null. */
+export function visibleTextblock($from, dir) {
+  const doc = $from.doc;
+  let sel = Selection.findFrom($from, dir, true);
+  while (sel instanceof TextSelection) {
+    const d = hiddenDepth(sel.$head);
+    if (d < 0) return sel;
+    // Jump over the collapsed bullet's whole child list.
+    const $h = sel.$head;
+    sel = Selection.findFrom(doc.resolve(dir > 0 ? $h.after(d + 1) : $h.before(d + 1)), dir, true);
+  }
+  return null;
+}
+
+/** A caret at the end of the last bullet on screen. */
+export const visibleEnd = (doc) => visibleTextblock(doc.resolve(doc.content.size), -1) ?? Selection.atEnd(doc);
+
+/** A position moved out of hidden children: to the end of the collapsed bullet's text. */
+function onScreen(doc, pos) {
+  const $pos = doc.resolve(pos);
+  const d = hiddenDepth($pos);
+  if (d < 0) return pos;
+  return $pos.start(d) + 1 + $pos.node(d).firstChild.content.size;
+}
+
+/** Keep a text selection on screen (after collapsing): hidden ends move up to their collapsed bullet. */
+export function selectionOnScreen(tr) {
+  const sel = tr.selection;
+  if (!(sel instanceof TextSelection)) return tr;
+  const anchor = onScreen(tr.doc, sel.anchor);
+  const head = onScreen(tr.doc, sel.head);
+  if (anchor !== sel.anchor || head !== sel.head) tr.setSelection(TextSelection.create(tr.doc, anchor, head));
+  return tr;
+}
+
+/**
+ * Collapse (or expand) bullets, given as [{ pos, node }]. Bullets without
+ * children are skipped. Not an undo step: folding isn't an edit.
+ */
+function setCollapsed(state, dispatch, targets, collapsed) {
+  const tr = state.tr;
+  for (const { pos, node } of targets) {
+    if (node.childCount < 2 || node.attrs.collapsed === collapsed) continue;
+    tr.setNodeMarkup(pos, null, { ...node.attrs, collapsed });
+  }
+  if (!tr.docChanged) return false;
+  if (dispatch) dispatch(selectionOnScreen(tr).setMeta('addToHistory', false).scrollIntoView());
+  return true;
+}
+
+/** The disclosure arrow: fold or unfold one bullet. */
+export const toggleCollapsedById = (id) => (state, dispatch) => {
+  let target = null;
+  state.doc.descendants((node, pos) => {
+    if (target) return false;
+    if (node.type === schema.nodes.bullet && node.attrs.id === id) target = { pos, node };
+  });
+  return !!target && setCollapsed(state, dispatch, [target], !target.node.attrs.collapsed);
+};
+
+/**
+ * ⌘; : fold or unfold the caret's bullet. On a bullet without children,
+ * folds its parent (the caret moves up to it). With whole bullets selected:
+ * folds them all, or unfolds them all if they're all already folded.
+ */
+export const toggleCollapse = (state, dispatch) => {
+  if (isBlockSelection(state.selection)) {
+    const roots = blockRoots(state).filter((r) => r.node.childCount > 1);
+    if (!roots.length) return true;
+    const collapse = roots.some((r) => !r.node.attrs.collapsed);
+    setCollapsed(state, dispatch, roots, collapse);
+    return true;
+  }
+  const $head = state.selection.$head;
+  const bullets = [];
+  for (let d = $head.depth; d > 0; d--) {
+    if ($head.node(d).type === schema.nodes.bullet) bullets.push({ pos: $head.before(d), node: $head.node(d) });
+  }
+  if (!bullets.length) return false;
+  const [own, parent] = bullets;
+  if (own.node.childCount > 1) setCollapsed(state, dispatch, [own], !own.node.attrs.collapsed);
+  else if (parent) setCollapsed(state, dispatch, [parent], true);
+  return true;
+};
 
 /**
  * Shift-↓ / Shift-↑. Within a bullet, the browser extends by lines. At the

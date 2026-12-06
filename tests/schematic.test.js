@@ -34,6 +34,13 @@ describe('schematic', () => {
     expect(lines[4].width).toBe(0.08);
   });
 
+  it('leaves out a collapsed bullet\'s children, as the page does', () => {
+    const doc = { schemaVersion: 1, week: '2026-W49', days: {
+      '2026-12-02': [{ ...node('open', 'folded', [node('note', 'hidden', [node('note', 'deeper')])]), collapsed: true }, node('note', 'after')],
+    } };
+    expect(schematic('2026-W49', doc, TODAY)[0].lines.map((l) => l.depth)).toEqual([0, 0]);
+  });
+
   it('counts text, not markup', () => {
     expect(textLength('<a href="https://example.com/long/path">link</a> &amp; more')).toBe(11);
   });

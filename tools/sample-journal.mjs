@@ -8,9 +8,10 @@ let n = 0;
 const T = '2026-12-01T00:00:00.000Z';
 /**
  * "[ ] task", "[x] done", or a plain note; children as an array. The text
- * may have **bold**, _italic_ and [links](https://…).
+ * may have **bold**, _italic_ and [links](https://…). `collapsed` folds the
+ * children away.
  */
-function b(label, children = []) {
+function b(label, children = [], { collapsed = false } = {}) {
   let kind = 'note';
   let text = label;
   if (label.startsWith('[ ] ')) { kind = 'open'; text = label.slice(4); }
@@ -19,7 +20,9 @@ function b(label, children = []) {
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[\s(])_(.+?)_(?=[\s).,!?]|$)/g, '$1<em>$2</em>');
-  return { id: `s${++n}`, kind, text: esc, created: T, updated: T, completed: kind === 'done' ? T : null, children };
+  const node = { id: `s${++n}`, kind, text: esc, created: T, updated: T, completed: kind === 'done' ? T : null };
+  if (collapsed) node.collapsed = true;
+  return { ...node, children };
 }
 
 export const THIS_WEEK = {
@@ -44,7 +47,7 @@ export const THIS_WEEK = {
       b('Meet with Ella', [
         b('Share feedback from finance about forecasting updates'),
         b('brainstorm potential projects'),
-      ]),
+      ], { collapsed: true }),
       b('[x] Order groceries'),
       b('[x] School pickup today'),
       b('[ ] reschedule haircut'),

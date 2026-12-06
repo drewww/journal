@@ -5,7 +5,7 @@
 import { Selection, TextSelection } from 'prosemirror-state';
 import { createDayEditor, setSelection } from '../editor/editor.js';
 import { docToTree, treeToDoc, replaceDocTr, selectCursor, cursorInfo } from '../editor/convert.js';
-import { getCtx, prependBullet, applyTreeResult, moveUp, moveDown } from '../editor/commands.js';
+import { getCtx, prependBullet, applyTreeResult, moveUp, moveDown, visibleEnd } from '../editor/commands.js';
 import { isBlockSelection, blockRoots } from '../editor/blockselect.js';
 import { takeBullets, placeBullets, locate } from '../editor/tree.js';
 import { nowISO } from '../editor/ids.js';
@@ -157,11 +157,11 @@ export function createWeekPage(root, { doc: week, today, onChange, scrollInsets,
   function enter(target, dir) {
     target.focus();
     const { doc } = target.state;
-    if (dir === 'left') return setSelection(target, Selection.atEnd(doc));
+    if (dir === 'left') return setSelection(target, visibleEnd(doc));
     if (dir === 'right') return setSelection(target, Selection.atStart(doc));
 
     // Coming from below → last line; from above → first line. Land at goalX.
-    const edge = dir === 'up' ? Selection.atEnd(doc) : Selection.atStart(doc);
+    const edge = dir === 'up' ? visibleEnd(doc) : Selection.atStart(doc);
     setSelection(target, edge); // also scrolls it into view
     if (goalX == null) return;
     const line = target.coordsAtPos(edge.head);
@@ -271,7 +271,7 @@ export function createWeekPage(root, { doc: week, today, onChange, scrollInsets,
     touchStart = null;
     const day = days.find((d) => d.view.dom.contains(e.target));
     const isTap = start && Math.hypot(t.clientX - start.x, t.clientY - start.y) < 10;
-    if (!day || !isTap || e.target.closest('.marker, a[href]')) {
+    if (!day || !isTap || e.target.closest('.marker, .disclosure, a[href]')) {
       lastTap = null;
       return;
     }

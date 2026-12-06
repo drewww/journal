@@ -33,6 +33,8 @@ export const schema = new Schema({
         kind: { default: 'note' },
         created: { default: null },
         completed: { default: null },
+        // Children hidden (see tree.js). Only meaningful with children.
+        collapsed: { default: false },
       },
       toDOM: (node) => ['li', { class: 'bullet', 'data-kind': node.attrs.kind }, 0],
       parseDOM: [

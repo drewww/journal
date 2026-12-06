@@ -5,8 +5,12 @@
 //     week: '2026-W49',
 //     days: { '2026-12-02': [node, …], … }
 //   }
-//   node = { id, kind: 'note'|'open'|'done', text, created, updated, completed|null, children: [node] }
+//   node = { id, kind: 'note'|'open'|'done', text, created, updated, completed|null, collapsed?, children: [node] }
 //
+// `collapsed: true` (optional, only on a bullet with children) means its
+// children are folded away. Older versions of the app ignore it and drop it
+// when they save, which just expands the bullet again, so it didn't need a
+// new schemaVersion.
 // `text` is an HTML-subset string: escaped plain text plus <a href> links and
 // <strong> / <em> (bold / italic; older versions drop them on load). This format is
 // permanent: any change bumps schemaVersion and comes with a migration.
@@ -65,6 +69,7 @@ function checkNodes(nodes, path, depth, ids, problems) {
     if (!isStr(n.created)) problems.push(`${at}: created must be a string`);
     if (!isStr(n.updated)) problems.push(`${at}: updated must be a string`);
     if (!(n.completed === null || isStr(n.completed))) problems.push(`${at}: completed must be null or a string`);
+    if (n.collapsed !== undefined && typeof n.collapsed !== 'boolean') problems.push(`${at}: collapsed must be a boolean`);
     if (!Array.isArray(n.children)) problems.push(`${at}: children must be an array`);
     else checkNodes(n.children, at, depth + 1, ids, problems);
   });

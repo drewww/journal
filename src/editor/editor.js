@@ -12,7 +12,7 @@ import { baseKeymap } from 'prosemirror-commands';
 import { history, undo, redo } from 'prosemirror-history';
 import { treeToDoc } from './convert.js';
 import { blockSelectPlugin } from './blockselect.js';
-import { idsPlugin, clipboardPlugin, currentBulletPlugin } from './plugins.js';
+import { idsPlugin, clipboardPlugin, currentBulletPlugin, revealPlugin } from './plugins.js';
 import { BulletView } from './bulletview.js';
 import * as C from './commands.js';
 
@@ -71,6 +71,7 @@ export function buildKeymap(nav) {
     'Mod-Shift-ArrowDown': (state, dispatch, view) => C.moveDown(state, dispatch, view) || nav.move?.(view, 'down') || true,
     'Mod-Enter': C.toggleTask,
     'Mod-Shift-Enter': C.toggleDone,
+    'Mod-;': C.toggleCollapse,
     'Mod-b': C.toggleStyle('bold'),
     'Mod-i': C.toggleStyle('italic'),
 
@@ -100,6 +101,7 @@ export function createDayState(tree, nav) {
       blockSelectPlugin,
       clipboardPlugin,
       currentBulletPlugin,
+      revealPlugin,
     ],
   });
 }

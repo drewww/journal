@@ -52,3 +52,19 @@ test('far-future cards do nothing; ✕ closes and stays on the week', async ({ p
   await expect(strip(page)).toBeHidden();
   await expect(page.locator('#week-label')).toHaveText('Nov 30 – Dec 6, 2026');
 });
+
+test('a collapsed bullet\'s children are left out of its week\'s card, as on the page', async ({ page }) => {
+  const todayLines = () => card(page, '2026-W49').locator('.ws-day').first().locator('.ws-l');
+  await page.locator('#week-label').tap();
+  await expect(todayLines()).not.toHaveCount(0);
+  const before = await todayLines().count();
+  await page.locator('.ws-close').tap();
+  await expect(strip(page)).toBeHidden();
+
+  // level0 has five levels of children under it.
+  const level0 = page.locator('li.bullet', { has: page.locator(':scope > .body > p', { hasText: /^level0$/ }) });
+  await level0.locator(':scope > .disclosure').tap();
+  await expect(level0).toHaveAttribute('data-collapsed', 'true');
+  await page.locator('#week-label').tap();
+  await expect(todayLines()).toHaveCount(before - 5);
+});

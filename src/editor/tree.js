@@ -1,9 +1,12 @@
 // Pure outline operations on a plain-JS tree.
 //
 // A day is an array of bullets:
-//   { id, kind: 'note'|'open'|'done', text, links?, marks?, created, completed, children: [] }
+//   { id, kind: 'note'|'open'|'done', text, links?, marks?, collapsed?, created, completed, children: [] }
 // `links` ([{ from, to, href }]) and `marks` ([{ from, to, type: 'bold'|'italic' }],
 // see normalizeMarks) are offsets into text, only there when non-empty.
+// `collapsed: true` hides a bullet's children; only there when it has some.
+// Ops never leave the cursor on a hidden bullet, and anything that puts a
+// bullet into a collapsed one's children (indent, a move) expands it.
 //
 // Every structural edit in the editor (split, merge, indent, outdent, move,
 // delete, paste) is one of these functions. The editor converts its document
@@ -79,16 +82,29 @@ export function locate(tree, id) {
   return walk(tree, null, 0);
 }
 
-/** Pre-order (= visual top-to-bottom) list of { node, depth }. */
-export function flatten(tree) {
+/**
+ * Pre-order (= visual top-to-bottom) list of { node, depth }. With
+ * `visible`, the children of collapsed bullets are left out.
+ */
+export function flatten(tree, { visible = false } = {}) {
   const out = [];
   (function walk(list, depth) {
     for (const node of list) {
       out.push({ node, depth });
-      walk(node.children, depth + 1);
+      if (!(visible && isCollapsed(node))) walk(node.children, depth + 1);
     }
   })(tree, 0);
   return out;
+}
+
+/** Bullets on screen, top to bottom (collapsed bullets' children left out). */
+export const visibleBullets = (tree) => flatten(tree, { visible: true });
+
+/** Does this bullet hide its children? */
+export const isCollapsed = (b) => !!b.collapsed && b.children.length > 0;
+
+function expand(b) {
+  delete b.collapsed;
 }
 
 // ---------------------------------------------------------------------------
@@ -118,9 +134,9 @@ export function splitBullet(tree, cursor, ctx) {
   b.text = b.text.slice(0, cursor.offset);
 
   // A bullet with children: the new one becomes its first child (the outliner
-  // convention); otherwise it's the next sibling.
+  // convention); otherwise, or if they're collapsed, it's the next sibling.
   let created;
-  if (b.children.length > 0) {
+  if (b.children.length > 0 && !isCollapsed(b)) {
     created = newBullet(ctx, loc.depth + 1, after);
     b.children.unshift(created);
   } else {
@@ -150,7 +166,8 @@ export function prependBullet(tree, ctx) {
 
 export function mergeBackward(tree, cursor, ctx) {
   tree = clone(tree);
-  const flat = flatten(tree);
+  // The bullet above on screen: a collapsed bullet, not its hidden last child.
+  const flat = visibleBullets(tree);
   const i = flat.findIndex((f) => f.node.id === cursor.id);
   if (i < 0) return null;
   const loc = locate(tree, cursor.id);
@@ -179,14 +196,16 @@ export function mergeBackward(tree, cursor, ctx) {
     } else {
       // prev is inside our previous sibling's subtree (or is that sibling):
       // our children join the end of that sibling's children, keeping depth.
-      loc.list[loc.index - 1].children.push(...b.children);
+      const sibling = loc.list[loc.index - 1];
+      expand(sibling);
+      sibling.children.push(...b.children);
     }
   }
   return { tree, cursor: { id: prev.id, offset } };
 }
 
 export function mergeForward(tree, cursor, ctx) {
-  const flat = flatten(tree);
+  const flat = visibleBullets(tree);
   const i = flat.findIndex((f) => f.node.id === cursor.id);
   if (i < 0 || i === flat.length - 1) return null;
   const next = flat[i + 1].node;
@@ -211,6 +230,7 @@ export function indent(tree, cursor, ctx) {
   const b = loc.node;
   const prevSibling = loc.list[loc.index - 1];
   loc.list.splice(loc.index, 1);
+  expand(prevSibling);
   prevSibling.children.push(b);
   // A fresh empty bullet takes on the default kind for its new depth, so
   // "Enter, Tab, type" under a task gives you a note.
@@ -230,6 +250,7 @@ export function outdent(tree, cursor, ctx) {
   // jumps above it).
   const following = loc.list.splice(loc.index + 1);
   loc.list.splice(loc.index, 1);
+  if (following.length) expand(b);
   b.children.push(...following);
   parentLoc.list.splice(parentLoc.index + 1, 0, b);
   if (wasBlank) b.kind = defaultKind(parentLoc.depth);
@@ -254,7 +275,9 @@ export function moveUp(tree, cursor, ctx) {
   const parentLoc = locate(tree, loc.parent.id);
   if (parentLoc.index === 0) return null;
   list.splice(index, 1);
-  parentLoc.list[parentLoc.index - 1].children.push(node);
+  const into = parentLoc.list[parentLoc.index - 1];
+  expand(into);
+  into.children.push(node);
   return { tree, cursor };
 }
 
@@ -271,7 +294,9 @@ export function moveDown(tree, cursor, ctx) {
   const parentLoc = locate(tree, loc.parent.id);
   if (parentLoc.index === parentLoc.list.length - 1) return null;
   list.splice(index, 1);
-  parentLoc.list[parentLoc.index + 1].children.unshift(node);
+  const into = parentLoc.list[parentLoc.index + 1];
+  expand(into);
+  into.children.unshift(node);
   return { tree, cursor };
 }
 
@@ -295,7 +320,7 @@ export function withKind(bullet, kind, now) {
 /** Remove bullets (each with its subtree). `ids` are the selected roots. */
 export function deleteBullets(tree, ids, ctx) {
   tree = clone(tree);
-  const flat = flatten(tree);
+  const flat = visibleBullets(tree);
   const first = flat.findIndex((f) => ids.includes(f.node.id));
   if (first < 0) return null;
   const prev = first > 0 ? flat[first - 1].node : null;
@@ -345,7 +370,7 @@ export function insertBullets(tree, { afterId, replaceIds }, forest, ctx) {
   }
   list.splice(index, 0, ...forest);
 
-  const inserted = flatten(forest);
+  const inserted = visibleBullets(forest);
   const last = inserted[inserted.length - 1].node;
   return { tree, cursor: { id: last.id, offset: last.text.length } };
 }
@@ -369,7 +394,7 @@ function reId(forest, ctx) {
  */
 export function takeBullets(tree, ids, ctx) {
   tree = clone(tree);
-  const flat = flatten(tree).map((f) => f.node);
+  const flat = visibleBullets(tree).map((f) => f.node);
   const taken = [];
   const gone = new Set();
   (function walk(list) {
