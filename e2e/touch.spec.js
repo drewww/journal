@@ -224,8 +224,8 @@ test('the menu\'s "Gestures & shortcuts" lists the touch gestures first', async 
   const dialog = page.getByRole('dialog', { name: 'Gestures & shortcuts' });
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('h3').first()).toHaveText('Touch gestures');
-  for (const text of ['Swipe → / ←', 'Swipe →, keep holding', 'Push to next week', 'Swipe ←, keep holding',
-    'Bring to today', 'Hold, then drag ↑ / ↓', 'Pull back']) {
+  for (const text of ['Swipe → / ←', 'Swipe →, keep holding', 'Push to next week', 'Hold, then drag ↑ / ↓',
+    'Hold, drag ↑, keep holding', 'Bring to today', 'Pull back']) {
     await expect(dialog).toContainText(text);
   }
   await dialog.getByRole('button', { name: 'Close' }).tap();
@@ -415,19 +415,43 @@ test('swipe right and keep holding: "Next week"; lifting pushes it to next week'
   expect((await outline(page, 0))[0]).toBe('second of Monday');
 });
 
-test('swipe left and keep holding: "Bring to today"; lifting brings it to today', async ({ page }) => {
-  await place(page, 2, 'first of Monday');
-  const li = bulletLi(page, 2, 0);
-  // A top-level bullet can't outdent, so the label says to hold.
-  const lift = await swipeAndHold(page, bulletText(page, 0, 2), -80, { lift: false });
-  await expect(li).toHaveAttribute('data-action', '↤ Hold to bring to today');
-  await expect(li).not.toHaveClass(/armed/);
+test('hold, drag up and keep holding: "Bring to today"; lifting brings it to today', async ({ page }) => {
+  await place(page, 2, 'second of Monday');
+  const li = bulletLi(page, 2, 1);
+  const lift = await holdAndDrag(page, bulletText(page, 0, 2), { dy: -120, lift: false });
+  await expect(li).toHaveAttribute('data-action', '↑ Move up');
   await page.waitForTimeout(ESCALATED);
-  await expect(li).toHaveAttribute('data-action', '↤ Bring to today');
+  await expect(li).toHaveAttribute('data-action', '⇈ Bring to today');
+  await expect(li).toHaveClass(/sending/);
   await lift();
   await expect(page.locator('#notice')).toHaveText('Moved to today');
-  expect((await outline(page, 0))[0]).toBe('[ ] first of Monday');
-  expect(await outline(page, 2)).toEqual(['second of Monday']);
+  expect((await outline(page, 0))[0]).toBe('second of Monday');
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday']); // brought, not moved up
+  expect((await cursor(page)).focused).toBe(true);
+});
+
+test('a top-level bullet that can\'t move up still offers today', async ({ page }) => {
+  await place(page, 0, 'short');
+  await page.keyboard.press('ControlOrMeta+Shift+ArrowUp'); // first of today: nothing above it
+  const li = bulletLi(page, 0, 0);
+  await expect(li).toContainText('short');
+  const lift = await holdAndDrag(page, bulletText(page, 0, 2), { dy: -120, lift: false });
+  await expect(li).toHaveAttribute('data-action', '↑ Hold to bring to today');
+  await expect(li).not.toHaveClass(/armed/);
+  await page.waitForTimeout(ESCALATED);
+  await expect(li).toHaveAttribute('data-action', '⇈ Bring to today');
+  await lift();
+  expect((await outline(page, 0))[0]).toBe('[ ] short'); // already there
+});
+
+test('swipe left and keep holding only outdents (or does nothing): no send', async ({ page }) => {
+  await place(page, 2, 'first of Monday');
+  const li = bulletLi(page, 2, 0);
+  const lift = await swipeAndHold(page, bulletText(page, 0, 2), -80, { wait: ESCALATED, lift: false });
+  await expect(li).not.toHaveAttribute('data-action', /./);
+  await lift();
+  await expect(page.locator('#notice')).toBeHidden();
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
 });
 
 test('a bullet that can\'t indent still offers next week; lifting before it turns does nothing', async ({ page }) => {
@@ -476,11 +500,11 @@ test('pulling back from a send and going again starts with an indent', async ({ 
   await expect(page.locator('#notice')).toBeHidden();
 });
 
-test('holding up / down only moves: no send, however long', async ({ page }) => {
-  await place(page, 2, 'second of Monday');
-  const li = bulletLi(page, 2, 1);
-  const lift = await holdAndDrag(page, bulletText(page, 0, 2), { dy: -120, wait: ESCALATED, lift: false });
-  await expect(li).toHaveAttribute('data-action', '↑ Move up');
+test('holding down only moves: no send, however long', async ({ page }) => {
+  await place(page, 2, 'first of Monday');
+  const li = bulletLi(page, 2, 0);
+  const lift = await holdAndDrag(page, bulletText(page, 0, 2), { dy: 120, wait: ESCALATED, lift: false });
+  await expect(li).toHaveAttribute('data-action', '↓ Move down');
   await expect(li).not.toHaveClass(/sending/);
   await lift();
   await expect(page.locator('#notice')).toBeHidden();

@@ -9,7 +9,7 @@ const TRASH = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" strok
 /**
  * No "new task", "done" or "undo" buttons: tapping a day's header, the
  * checkbox, and the keyboard's own undo cover those. No indent / outdent,
- * next week or today buttons either: the swipe gestures do those
+ * next week or today buttons either: the touch gestures do those
  * (week/gestures.js).
  *
  * @param getView   () => the day editor the commands act on

@@ -8,7 +8,7 @@ A personal weekly journal that works like a paper notebook. Each week is a page,
 
 - **Minimize entry friction.** No naming notes, saving, or formatting. Loads fast, no fluff.
 - **Tasks don't follow you.** Easy to add, but if the task doesn't remain relevant it falls off naturally. 
-- **Keyboard first, phone friendly.** Everything has a shortcut on a laptop. While editing, gestures anywhere on the page act on the bullet you're in (it's lightly tinted): swipe sideways to indent or outdent, and keep holding at the end of the swipe to push it to next week (right) or bring it to today (left); press, hold and drag up or down to move it.
+- **Keyboard first, phone friendly.** Everything has a shortcut on a laptop. While editing, gestures anywhere on the page act on the bullet you're in (it's lightly tinted): swipe sideways to indent or outdent, and keep holding at the end of a swipe right to push it to next week; press, hold and drag up or down to move it, and keep holding at the top of a drag up to bring it to today.
 - **Your data stays yours.** Everything exports as JSON or Markdown, a nightly backup goes to a private GitHub repo, and the stored format is simple and documented.
 
 ## What it does

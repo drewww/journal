@@ -4,14 +4,15 @@
 // (editor/plugins.js currentBulletPlugin), so you can see what will move.
 //
 //   swipe → / ←                    indent / outdent
-//   swipe → / ←, keep holding      push to next week / bring to today
-//                                  (top-level bullets; weeks are pages, side by side)
+//   swipe →, keep holding          push to next week (top-level bullets)
 //   hold, then drag ↑ / ↓          move up / down (on into the next day at an edge)
+//   hold, drag ↑, keep holding     bring to today (top-level bullets; today is
+//                                  at the top of the week)
 //
 // The bullet follows the finger until it reaches the threshold, then stops;
 // there a label says what will happen and you get a haptic tick. Keeping the
-// finger at the end of a swipe for ESCALATE ms (where allowed) turns it into
-// a send, with a new label and another tick. Lift to do it; pull back first
+// finger at the end of a swipe → or a drag ↑ for ESCALATE ms (where allowed)
+// turns it into a send, with a new label and another tick. Lift to do it; pull back first
 // to cancel. One gesture is one step. A direction the bullet can't go only
 // gives a little.
 //
@@ -94,9 +95,9 @@ const ACTIONS = {
   up: '↑ Move up',
   down: '↓ Move down',
   next: 'Next week ↦',
-  today: '↤ Bring to today',
+  today: '⇈ Bring to today',
   holdNext: 'Hold for next week ↦',
-  holdToday: '↤ Hold to bring to today',
+  holdToday: '↑ Hold to bring to today',
 };
 
 const CLASSES = ['swiping', 'held', 'armed', 'sending'];
@@ -201,7 +202,7 @@ export function attachGestures(target, { focusedView, canMove, onMove, onSend })
     g.timer = setTimeout(hold, HOLD);
   };
 
-  /** At the end of a swipe in direction `dir`: after ESCALATE ms, `send` (if any). */
+  /** At the end of a swipe / drag in direction `dir`: after ESCALATE ms, `send` (if any). */
   const escalateTo = (dir, send) => {
     if (g.escalateDir === dir) return; // already counting (or sent)
     clearTimeout(g.escalate);
@@ -217,7 +218,7 @@ export function attachGestures(target, { focusedView, canMove, onMove, onSend })
   const swipeMove = (dx) => {
     const dir = Math.sign(dx);
     const can = g.can[dir];
-    const send = g.canSend && dir ? (dir > 0 ? 'next' : 'today') : null;
+    const send = g.canSend && dir > 0 ? 'next' : null;
     const limit = can || send ? g.step : GIVE;
     g.li.style.transform = `translateX(${dir * Math.min(Math.abs(dx), limit)}px)`;
     if (limit !== g.step || Math.abs(dx) < g.step) {
@@ -227,7 +228,7 @@ export function attachGestures(target, { focusedView, canMove, onMove, onSend })
     }
     escalateTo(dir, send);
     if (g.action === send && send) return; // already a send
-    setAction(can ? (dir > 0 ? 'indent' : 'outdent') : (dir > 0 ? 'holdNext' : 'holdToday'));
+    setAction(can ? (dir > 0 ? 'indent' : 'outdent') : 'holdNext');
   };
 
   const startSwipe = (li) => {
@@ -252,8 +253,17 @@ export function attachGestures(target, { focusedView, canMove, onMove, onSend })
     }
     const dir = dy < 0 ? 'up' : 'down';
     const can = g.can[dir];
-    g.li.style.transform = `translateY(${Math.sign(dy) * Math.min(Math.abs(dy), can ? LIFT : GIVE)}px)`;
-    setAction(can && Math.abs(dy) >= LIFT && Math.abs(dx) < LIFT ? dir : null);
+    const send = g.canSend && dir === 'up' ? 'today' : null;
+    const limit = can || send ? LIFT : GIVE;
+    g.li.style.transform = `translateY(${Math.sign(dy) * Math.min(Math.abs(dy), limit)}px)`;
+    if (limit !== LIFT || Math.abs(dy) < LIFT || Math.abs(dx) >= LIFT) {
+      // Pulled back (or not there yet): nothing happens, and a send starts over.
+      calm();
+      return setAction(null);
+    }
+    escalateTo(dir, send);
+    if (g.action === send && send) return; // already a send
+    setAction(can ? dir : 'holdToday');
   };
 
   const move = (e) => {

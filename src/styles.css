@@ -574,8 +574,8 @@ li.bullet {
 
 
 /* Touch gestures on the caret's bullet (week/gestures.js): swipe sideways to
-   indent / outdent, and keep holding to push it to next week / bring it to
-   today; hold and drag up / down to move it.
+   indent / outdent (keep holding → to push it to next week); hold and drag
+   up / down to move it (keep holding ↑ to bring it to today).
    Vertical pans stay the browser's; horizontal ones are ours. */
 @media (pointer: coarse) {
   .page { touch-action: pan-y pinch-zoom; }
