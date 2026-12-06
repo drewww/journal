@@ -76,4 +76,4 @@ More in `docs/`:
 - [design.md](docs/design.md): decisions and why.
 - [roadmap.md](docs/roadmap.md): milestones.
 
-To regenerate the screenshots: `node tools/screenshots.mjs`.
+To regenerate the screenshots: `node tools/screenshots.mjs`; the GIFs: `node tools/demo-gif.mjs` and `node tools/calendar-gifs.mjs` (need ImageMagick).
