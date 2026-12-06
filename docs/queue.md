@@ -1,7 +1,9 @@
 Future notes while we're on a 5 hour rate-limit.
 
-* consider other names. journal-focused, since time orientation is the main metaphor.
-* consider more interesting visual designs.
-  * could use the gutters to show hints of other pages? could animate between them when moving?
-* might want a simpler mobile mode
-* 
+* finish swipes
+* finish font
+* add link pasting and rendering
+* fix screenshots in readme to be more zoomed in for desktop version
+* animate moving to next week or last week / left-right as appropriate
+* calendar design -- zooming out to see all the pages. big animation?? 
+* on mobile hitting delete on an empty node indents it? hitting again deletes it? weird.
