@@ -259,7 +259,7 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
   listen(els.next, 'click', () => navigate(shiftWeek(weekId, 1)));
   listen(els.thisWeek, 'click', () => navigate(currentWeek()));
 
-  // The calendar: ⌘J or the week label (docs/calendar.md).
+  // The calendar: ⌘J or the week label (docs/thinking/calendar.md).
   const calendar = els.calendar && createCalendar({
     panel: els.calendar,
     invoker: els.weekLabel,

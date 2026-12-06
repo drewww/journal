@@ -1,4 +1,4 @@
-// The calendar (⌘J or the week label; docs/calendar.md). Clock: Wed 2026-12-02.
+// The calendar (⌘J or the week label; docs/thinking/calendar.md). Clock: Wed 2026-12-02.
 import { test, expect } from '@playwright/test';
 import { seed, click, b, WEEK } from './fixture.js';
 

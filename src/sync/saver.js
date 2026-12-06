@@ -1,4 +1,4 @@
-// The save loop for one week (design.md C2).
+// The save loop for one week (docs/thinking/design.md C2).
 //
 //   changed()   – the week was edited: save ~1.5 s after the last change
 //   flush()     – save now (on blur, tab switch, week navigation); resolves

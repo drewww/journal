@@ -76,7 +76,7 @@ npm run deploy         # build and deploy to Cloudflare
 More in `docs/`:
 - [self-host.md](docs/self-host.md): running your own copy.
 - [backup.md](docs/backup.md): backups and restoring.
-- [design.md](docs/design.md): decisions and why.
-- [roadmap.md](docs/roadmap.md): milestones.
+
+Design notes, plans and ideas are in [`docs/thinking/`](docs/thinking/): [design.md](docs/thinking/design.md) (decisions and why), [roadmap.md](docs/thinking/roadmap.md) (milestones), [ideas.md](docs/thinking/ideas.md) (what might come next), and notes on individual features.
 
 To regenerate the screenshots: `node tools/screenshots.mjs`; the GIFs: `node tools/demo-gif.mjs` and `node tools/calendar-gifs.mjs` (need ImageMagick).

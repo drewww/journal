@@ -1,4 +1,4 @@
-// The week strip: the calendar on phones (docs/calendar.md, "Phone: the
+// The week strip: the calendar on phones (docs/thinking/calendar.md, "Phone: the
 // week strip"). Tap the dates at the top and the page shrinks into a card
 // in a row of week cards; swipe through them (the browser's own momentum
 // scrolling, snapping to a card) and tap one to open it.
