@@ -1,7 +1,8 @@
 // A week page as a schematic (docs/calendar.md, "Phone: the week strip"):
 // for each day shown, newest first, the bars a card draws. No text, just
 // the shape: a bar per bullet line, indented like the bullet, as long as the
-// text on that line. Pure; ui/weekstrip.js draws it.
+// text on that line. A collapsed bullet's children aren't drawn, as on the
+// page. Pure; ui/weekstrip.js draws it.
 
 import { daysToShow, weekday } from './dates.js';
 
@@ -29,7 +30,7 @@ export function schematic(weekId, doc, today) {
           const width = rest >= CHARS_PER_LINE ? 1 : Math.max(0.08, rest / CHARS_PER_LINE);
           lines.push({ depth, kind: i === 0 ? n.kind : null, width: round(width) });
         }
-        walk(n.children ?? [], depth + 1);
+        if (!n.collapsed) walk(n.children ?? [], depth + 1);
       }
     };
     walk(doc?.days[date] ?? [], 0);

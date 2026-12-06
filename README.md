@@ -1,7 +1,7 @@
 # Journal
 A personal weekly journal that works like a paper notebook. Each week is a page, sorted reverse chronologically.
 
-<a href="docs/screenshots/desktop-week.png"><img src="docs/screenshots/demo.gif" alt="On a phone: typing a task, adding two sub-bullets with a swipe to indent, swiping and holding to send it to next week, then holding, dragging up and holding to bring a task from Wednesday to today (click for the full window)" width="320"></a>
+<a href="docs/screenshots/desktop-week.png"><img src="docs/screenshots/demo.gif" alt="On a phone: typing a task, adding two sub-bullets with a swipe to indent, tapping the arrow to collapse them, swiping and holding to send it to next week, then holding, dragging up and holding to bring a task from Wednesday to today (click for the full window)" width="320"></a>
 
 ## Design philosophy
 
@@ -17,6 +17,8 @@ A personal weekly journal that works like a paper notebook. Each week is a page,
   - Toggle task ↔ note with ⌘↵, and done ↔ not done with ⌘⇧↵.
   - Checking a task off gets a small animation.
   - ⌘B and ⌘I for bold and italic, and paste a URL over text to link it.
+  - Collapse a bullet's children with the arrow beside it, or ⌘;. Collapsed
+    bullets stay collapsed on every device.
 - **Moving things.**
   - Tab and ⇧Tab indent and outdent.
   - ⌘⇧↑ and ⌘⇧↓ move a bullet, and carry it on into the next day at a day's edge.

@@ -1,12 +1,12 @@
 // Small plugins: unique ids, whole-bullet clipboard, the caret's bullet.
 
-import { Plugin } from 'prosemirror-state';
+import { Plugin, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { schema, linkHref } from './schema.js';
 import { isBlockSelection, blockRoots } from './blockselect.js';
 import { docToTree, cursorInfo } from './convert.js';
 import { locate, insertBullets } from './tree.js';
-import { applyTreeResult, deleteBlock, getCtx } from './commands.js';
+import { applyTreeResult, deleteBlock, getCtx, hiddenDepth, selectionOnScreen } from './commands.js';
 import { forestToText, textToForest } from '../week/plaintext.js';
 
 /**
@@ -38,6 +38,32 @@ export const idsPlugin = new Plugin({
       return true;
     });
     return tr;
+  },
+});
+
+/**
+ * The caret never sits in a collapsed bullet's hidden children. Our own
+ * commands avoid that, so this catches the rest (undo, browser quirks): the
+ * bullets hiding it are expanded. Except after a change from another device
+ * (which may just have folded them): then the caret moves up instead, so
+ * the fold isn't undone and saved straight back.
+ */
+export const revealPlugin = new Plugin({
+  appendTransaction(trs, _old, state) {
+    const sel = state.selection;
+    if (!(sel instanceof TextSelection) || !trs.some((t) => t.docChanged || t.selectionSet)) return null;
+    if (hiddenDepth(sel.$anchor) < 0 && hiddenDepth(sel.$head) < 0) return null;
+    if (trs.some((t) => t.getMeta('remote'))) return selectionOnScreen(state.tr);
+    const tr = state.tr;
+    for (const $pos of [sel.$anchor, sel.$head]) {
+      for (let d = 1; d < $pos.depth; d++) {
+        const node = tr.doc.nodeAt($pos.before(d));
+        if (node?.type === schema.nodes.bullet && node.attrs.collapsed && $pos.index(d) > 0) {
+          tr.setNodeMarkup($pos.before(d), null, { ...node.attrs, collapsed: false });
+        }
+      }
+    }
+    return tr.setMeta('addToHistory', false);
   },
 });
 

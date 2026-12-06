@@ -127,7 +127,7 @@ describe('fuzz (T12)', () => {
 
       const commands = [
         C.enter, C.backspace, C.del, C.indent, C.outdent, C.moveUp, C.moveDown,
-        C.toggleTask, C.toggleDone, undo, redo, 'type', 'block-delete', 'block-paste', 'select-all-delete',
+        C.toggleTask, C.toggleDone, C.toggleCollapse, undo, redo, 'type', 'block-delete', 'block-paste', 'select-all-delete',
       ];
       for (let i = 0; i < 500; i++) {
         const bullets = flatten(docToTree(state.doc));
@@ -157,6 +157,8 @@ describe('fuzz (T12)', () => {
           state = run(state, op);
         }
         json = checkInvariants(state, json);
+        // The caret is never left inside a collapsed bullet's hidden children.
+        if (state.selection instanceof TextSelection) expect(C.hiddenDepth(state.selection.$head)).toBe(-1);
       }
     });
   }

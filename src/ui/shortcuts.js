@@ -10,6 +10,7 @@ const GESTURES = ['Touch gestures', [
   ['Hold, then drag ↑ / ↓', 'Move up / down, on into the next day'],
   ['Hold, drag ↑, keep holding', 'Bring to today (top-level bullets)'],
   ['Pull back', 'Cancel (the label above the bullet says what letting go will do)'],
+  ['Tap the ▸ arrow', 'Collapse / expand a bullet’s children'],
 ]];
 
 const SHORTCUTS = [
@@ -23,6 +24,7 @@ const SHORTCUTS = [
     ['Mod B', 'Bold'],
     ['Mod I', 'Italic'],
     ['Mod V', 'With a URL copied: link the selected text to it'],
+    ['Mod ;', 'Collapse / expand a bullet’s children (inside them: collapse the parent)'],
   ]],
   ['Tasks', [
     ['Mod Enter', 'Switch between task and note'],
@@ -49,6 +51,7 @@ const SHORTCUTS = [
   ['Mouse & touch', [
     ['Click a day’s header', 'New task at the top of that day'],
     ['Click a checkbox', 'Mark done / not done'],
+    ['Click the ▸ arrow', 'Collapse / expand a bullet’s children'],
     ['Click a link', 'Open it in a new tab'],
     ['Double-tap a bullet', 'Cursor to the start of it (touch)'],
   ]],
