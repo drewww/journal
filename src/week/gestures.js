@@ -18,11 +18,16 @@
 // become a send turns off text selection from the moment the finger lands,
 // so iOS's long-press (caret placement, the loupe, the callout) never starts.
 //
+// The bullet is the one the caret was in when the finger landed, and the
+// caret is pinned there for the whole gesture: iOS's long-press loupe drags
+// the caret along under the finger (even across days), and without the pin
+// the bullet under the finger on lift would be the one sent.
+//
 // A touch that moves vertically before the hold is a scroll and is left
 // alone, as is one that starts near the screen's left edge (iOS's back
 // gesture) or on a button.
 
-import { docToTree, cursorInfo } from '../editor/convert.js';
+import { docToTree, cursorInfo, selectCursor } from '../editor/convert.js';
 import { indent, outdent } from '../editor/tree.js';
 import { getCtx, applyTreeResult } from '../editor/commands.js';
 import { isBlockSelection } from '../editor/blockselect.js';
@@ -92,7 +97,18 @@ export function attachGestures(target, { focusedView, onSend }) {
     setTimeout(() => { li.style.transition = ''; }, 200);
   };
 
+  /** Put the caret (and focus) back where it was when the finger landed. */
+  const pin = () => {
+    const { view } = g;
+    if (!view.hasFocus()) view.focus();
+    const { state } = view;
+    if (state.selection.eq(g.sel)) return;
+    if (state.doc === g.doc) view.dispatch(state.tr.setSelection(g.sel));
+    else if (g.cur) view.dispatch(selectCursor(state.tr, g.cur));
+  };
+
   const hold = () => {
+    pin();
     const li = g.canSend && caretBullet(g.view);
     if (!li) return release(); // the system's long-press, as usual
     g.mode = 'held';
@@ -110,6 +126,10 @@ export function attachGestures(target, { focusedView, onSend }) {
     if (!view) return;
     const canSend = caretTopLevel(view) && !onCaretLine(caretBullet(view), t.clientX, t.clientY);
     g = { view, x: t.clientX, y: t.clientY, mode: 'pending', li: null, armed: false, canSend };
+    // Where the caret is now is what the gesture acts on (see pin).
+    g.sel = view.state.selection;
+    g.doc = view.state.doc;
+    g.cur = cursorInfo(view.state);
     // Pre-empt iOS's long-press now: it would start before our hold does.
     if (canSend) document.documentElement.classList.add('gesture-hold');
     g.timer = setTimeout(hold, HOLD);
@@ -125,6 +145,7 @@ export function attachGestures(target, { focusedView, onSend }) {
     if (g.mode === 'pending') {
       if (Math.abs(dx) < SLOP && Math.abs(dy) < SLOP) return;
       clearTimeout(g.timer);
+      pin();
       const li = caretBullet(g.view);
       if (Math.abs(dx) <= 1.5 * Math.abs(dy) || !li) return release(); // a scroll
       g.mode = 'swipe';
@@ -134,6 +155,7 @@ export function attachGestures(target, { focusedView, onSend }) {
       li.classList.add('swiping');
     }
     if (e.cancelable) e.preventDefault();
+    pin();
 
     if (g.mode === 'swipe') {
       const dir = Math.sign(dx);
@@ -162,6 +184,7 @@ export function attachGestures(target, { focusedView, onSend }) {
   const end = (e) => {
     if (!g) return;
     const done = g.mode === 'pending' ? null : g;
+    if (done) pin();
     // Drop the transform without animating if the bullet is about to move.
     if (done?.armed) done.li.style.transform = '';
     release();

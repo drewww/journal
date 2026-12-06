@@ -371,3 +371,47 @@ test('pressing elsewhere turns off text selection at once, and restores it after
   await cdp.detach();
   expect(await selectable()).not.toBe('none');
 });
+
+// iOS's long-press loupe drags the caret along under the finger, even into
+// another day. Simulated here by moving the caret mid-gesture.
+async function gestureWithCaretDrift(page, from, { hold, dx = 0, dy = 0, drift }) {
+  const box = await from.boundingBox();
+  const x = box.x + box.width / 2;
+  const y = box.y + Math.min(box.height / 2, 10);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, px, py) => cdp.send('Input.dispatchTouchEvent', {
+    type, touchPoints: type === 'touchEnd' ? [] : [{ x: px, y: py }],
+  });
+  await touch('touchStart', x, y);
+  if (hold) await page.waitForTimeout(500);
+  for (let i = 1; i <= 6; i++) {
+    await touch('touchMove', x + (dx * i) / 6, y + (dy * i) / 6);
+    if (i === 3) await drift();
+  }
+  await drift();
+  await touch('touchEnd');
+  await cdp.detach();
+}
+
+test('hold-and-up sends the bullet the caret was in, even if the caret drifts under the finger', async ({ page }) => {
+  await place(page, 2, 'second of Monday', 3);
+  await gestureWithCaretDrift(page, bulletText(page, 0, 2), {
+    hold: true, dy: -120, drift: () => place(page, 0, 'short'),
+  });
+  await expect(page.locator('#notice')).toHaveText('Moved to next week');
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday']);
+  expect(await outline(page, 0)).toContain('[ ] short');
+  const c = await cursor(page);
+  expect(c.focused).toBe(true);
+});
+
+test('a swipe indents the bullet the caret was in, even if the caret drifts, and leaves the caret there', async ({ page }) => {
+  await place(page, 2, 'second of Monday', 3);
+  await gestureWithCaretDrift(page, bulletText(page, 0, 2), {
+    hold: false, dx: 100, drift: () => place(page, 0, 'short'),
+  });
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', '  second of Monday']);
+  expect(await outline(page, 0)).toContain('[ ] short');
+  const c = await cursor(page);
+  expect([c.focused, c.text, c.offset]).toEqual([true, 'second of Monday', 3]);
+});
