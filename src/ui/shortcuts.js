@@ -41,6 +41,7 @@ const SHORTCUTS = [
     ['Mod [', 'Previous week'],
     ['Mod ]', 'Next week'],
     ['Mod .', 'Back to this week'],
+    ['Mod J', 'Jump to a week (the calendar; also: click the dates at the top)'],
     ['Mod /', 'Show these shortcuts'],
   ]],
   ['Mouse & touch', [

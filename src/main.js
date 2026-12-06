@@ -45,6 +45,7 @@ const els = {
   status: $('status'),
   banner: $('conflict'),
   weekLabel: $('week-label'),
+  calendar: $('calendar'),
   prev: $('prev-week'),
   next: $('next-week'),
   thisWeek: $('this-week'),
