@@ -124,7 +124,7 @@ export function writeGif(frames, out, { width, colors = 64 }) {
     });
     const path = new URL(`../${out}`, import.meta.url).pathname;
     mkdirSync(dirname(path), { recursive: true });
-    execFileSync('magick', [...args, '-resize', `${width}x`, '-dither', 'None', '-colors', String(colors), '-fuzz', '2%', '-layers', 'Optimize', '-loop', '0', path]);
+    execFileSync('magick', [...args, '-resize', `${width}x`, '-dither', 'None', '-colors', String(colors), '-fuzz', '0.5%', '-layers', 'Optimize', '-loop', '0', path]);
     console.log(`Wrote ${out} (${kept.length} of ${frames.length} frames)`);
   } finally {
     rmSync(work, { recursive: true, force: true });
