@@ -25,6 +25,11 @@
 // selection from the moment the finger lands, so iOS's long-press (caret
 // placement, the loupe, the callout) doesn't start under ours.
 //
+// While held, the page doesn't scroll: iOS may already have begun a scroll
+// from the finger's drift during the hold, and once it has, cancelling touch
+// moves no longer stops it. So the page is locked (overflow hidden, and any
+// scroll that still happens is undone) until the finger lifts.
+//
 // A touch that moves vertically before the hold is a scroll and is left
 // alone, as is one that starts near the screen's left edge (iOS's back
 // gesture) or on a button.
@@ -114,8 +119,26 @@ export function attachGestures(target, { focusedView, canMove, onMove, onSend })
     else delete g.li.dataset.action;
   };
 
+  // Scroll lock while held (see above).
+  let lockedAt = null;
+  const holdScroll = () => {
+    if (lockedAt !== null && window.scrollY !== lockedAt) window.scrollTo(0, lockedAt);
+  };
+  const lockScroll = () => {
+    lockedAt = window.scrollY;
+    document.documentElement.classList.add('gesture-lock');
+    window.addEventListener('scroll', holdScroll);
+  };
+  const unlockScroll = () => {
+    if (lockedAt === null) return;
+    lockedAt = null;
+    document.documentElement.classList.remove('gesture-lock');
+    window.removeEventListener('scroll', holdScroll);
+  };
+
   const release = () => {
     if (!g) return;
+    unlockScroll();
     clearTimeout(g.timer);
     clearTimeout(g.escalate);
     document.documentElement.classList.remove('gesture-hold');
@@ -145,6 +168,7 @@ export function attachGestures(target, { focusedView, canMove, onMove, onSend })
     if (!li) return release(); // the system's long-press, as usual
     g.mode = 'held';
     g.li = li;
+    lockScroll();
     g.can = { up: canMove(g.view, 'up'), down: canMove(g.view, 'down') };
     li.classList.add('held');
     haptic(g.view);

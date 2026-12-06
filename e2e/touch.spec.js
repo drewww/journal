@@ -528,3 +528,23 @@ test('a swipe indents the bullet the caret was in, even if the caret drifts, and
   const c = await cursor(page);
   expect([c.focused, c.text, c.offset]).toEqual([true, 'second of Monday', 3]);
 });
+
+test('while held the page doesn\'t scroll; after letting go it does again', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 500 });
+  await place(page, 2, 'second of Monday');
+  await page.evaluate(() => window.scrollTo(0, 300));
+  const before = await page.evaluate(() => window.scrollY);
+  const from = page.locator('.day').nth(0).locator('li.bullet p').nth(3); // on screen, not the caret's line
+  await expect(from).toBeInViewport();
+  const lift = await holdAndDrag(page, from, { dy: -120, lift: false });
+  await expect(page.locator('html')).toHaveClass(/gesture-lock/);
+  // A scroll that gets through anyway (iOS, mid-gesture) is undone.
+  await page.evaluate(() => window.scrollBy(0, 200));
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  await lift.moveTo(0, -5);
+  await lift();
+  await expect(page.locator('html')).not.toHaveClass(/gesture-lock/);
+  await page.evaluate(() => window.scrollBy(0, -200));
+  expect(await page.evaluate(() => window.scrollY)).toBe(before - 200);
+});
