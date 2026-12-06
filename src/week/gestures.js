@@ -3,17 +3,21 @@
 // editor has focus. That bullet is always lightly tinted on touch screens
 // (editor/plugins.js currentBulletPlugin), so you can see what will move.
 //
-//   swipe →  / ←              indent / outdent
-//   hold, then drag ↑ / ↓     move up / down (on into the next day at an edge)
-//   hold, drag ↑, keep holding    push to next week     (top-level bullets)
-//   hold, drag ↓, keep holding    bring to today        (top-level bullets)
+//   swipe → / ←                    indent / outdent
+//   swipe → / ←, keep holding      push to next week / bring to today
+//                                  (top-level bullets; weeks are pages, side by side)
+//   hold, then drag ↑ / ↓          move up / down (on into the next day at an edge)
 //
 // The bullet follows the finger until it reaches the threshold, then stops;
 // there a label says what will happen and you get a haptic tick. Keeping the
-// finger there for ESCALATE ms (where allowed) turns a move into a send, with
-// a new label and another tick. Lift to do it; pull back first to cancel.
-// One gesture is one step. A direction the bullet can't go only gives a
-// little.
+// finger at the end of a swipe for ESCALATE ms (where allowed) turns it into
+// a send, with a new label and another tick. Lift to do it; pull back first
+// to cancel. One gesture is one step. A direction the bullet can't go only
+// gives a little.
+//
+// During a gesture only the moving bullet is marked: the caret's tint and
+// the caret itself are hidden, since iOS's loupe keeps dragging the caret
+// around under the finger (pin, below, puts it back) and they'd flicker after it.
 //
 // The bullet is the one the caret was in when the finger landed, and the
 // caret is pinned there for the whole gesture: iOS's long-press loupe drags
@@ -28,7 +32,7 @@
 //
 // A sideways drag after a hold is still a swipe (people often pause first).
 //
-// While held, the page doesn't scroll: iOS may already have begun a scroll
+// During a gesture, the page doesn't scroll: iOS may already have begun a scroll
 // from the finger's drift during the hold, and once it has, cancelling touch
 // moves no longer stops it. So the page is locked (overflow hidden, and any
 // scroll that still happens is undone) until the finger lifts.
@@ -49,7 +53,7 @@ const EDGE = 24;        // px from the left screen edge left to the system
 const HOLD = 350;       // ms still before a press becomes a hold
 const GIVE = 10;        // px a bullet gives in a direction it can't go
 const LIFT = 44;        // px a held bullet must be dragged up / down
-const ESCALATE = 600;   // ms held past LIFT before a move becomes a send
+const ESCALATE = 600;   // ms at the end of a swipe before it becomes a send
 
 const op = (dir) => (dir > 0 ? indent : outdent);
 
@@ -89,10 +93,10 @@ const ACTIONS = {
   outdent: '← Outdent',
   up: '↑ Move up',
   down: '↓ Move down',
-  next: '⇈ Next week',
-  today: '⇊ Bring to today',
-  holdNext: '↑ Hold for next week',
-  holdToday: '↓ Hold to bring to today',
+  next: 'Next week ↦',
+  today: '↤ Bring to today',
+  holdNext: 'Hold for next week ↦',
+  holdToday: '↤ Hold to bring to today',
 };
 
 const CLASSES = ['swiping', 'held', 'armed', 'sending'];
@@ -122,12 +126,13 @@ export function attachGestures(target, { focusedView, canMove, onMove, onSend })
     else delete g.li.dataset.action;
   };
 
-  // Scroll lock while held (see above).
+  // Scroll lock during a gesture (see above).
   let lockedAt = null;
   const holdScroll = () => {
     if (lockedAt !== null && window.scrollY !== lockedAt) window.scrollTo(0, lockedAt);
   };
   const lockScroll = () => {
+    if (lockedAt !== null) return;
     lockedAt = window.scrollY;
     document.documentElement.classList.add('gesture-lock');
     window.addEventListener('scroll', holdScroll);
@@ -144,7 +149,7 @@ export function attachGestures(target, { focusedView, canMove, onMove, onSend })
     unlockScroll();
     clearTimeout(g.timer);
     clearTimeout(g.escalate);
-    document.documentElement.classList.remove('gesture-hold');
+    document.documentElement.classList.remove('gesture-hold', 'gesture-active');
     const { li } = g;
     g = null;
     if (!li) return;
@@ -174,7 +179,7 @@ export function attachGestures(target, { focusedView, canMove, onMove, onSend })
     lockScroll();
     g.can = { up: canMove(g.view, 'up'), down: canMove(g.view, 'down') };
     li.classList.add('held');
-    document.documentElement.classList.add('gesture-hold');
+    document.documentElement.classList.add('gesture-hold', 'gesture-active');
     haptic(g.view);
   };
 
@@ -196,11 +201,33 @@ export function attachGestures(target, { focusedView, canMove, onMove, onSend })
     g.timer = setTimeout(hold, HOLD);
   };
 
+  /** At the end of a swipe in direction `dir`: after ESCALATE ms, `send` (if any). */
+  const escalateTo = (dir, send) => {
+    if (g.escalateDir === dir) return; // already counting (or sent)
+    clearTimeout(g.escalate);
+    g.escalateDir = dir;
+    g.escalate = send ? setTimeout(() => setAction(send, { sending: true }), ESCALATE) : null;
+  };
+  const calm = () => {
+    clearTimeout(g.escalate);
+    g.escalate = null;
+    g.escalateDir = null;
+  };
+
   const swipeMove = (dx) => {
     const dir = Math.sign(dx);
     const can = g.can[dir];
-    g.li.style.transform = `translateX(${dir * Math.min(Math.abs(dx), can ? g.step : GIVE)}px)`;
-    setAction(can && Math.abs(dx) >= g.step ? (dir > 0 ? 'indent' : 'outdent') : null);
+    const send = g.canSend && dir ? (dir > 0 ? 'next' : 'today') : null;
+    const limit = can || send ? g.step : GIVE;
+    g.li.style.transform = `translateX(${dir * Math.min(Math.abs(dx), limit)}px)`;
+    if (limit !== g.step || Math.abs(dx) < g.step) {
+      // Pulled back (or not there yet): nothing happens, and a send starts over.
+      calm();
+      return setAction(null);
+    }
+    escalateTo(dir, send);
+    if (g.action === send && send) return; // already a send
+    setAction(can ? (dir > 0 ? 'indent' : 'outdent') : (dir > 0 ? 'holdNext' : 'holdToday'));
   };
 
   const startSwipe = (li) => {
@@ -211,6 +238,8 @@ export function attachGestures(target, { focusedView, canMove, onMove, onSend })
     li.classList.remove('held');
     li.style.transform = '';
     li.classList.add('swiping');
+    document.documentElement.classList.add('gesture-active');
+    lockScroll();
   };
 
   const sideways = (dx, dy) => Math.abs(dx) >= SLOP && Math.abs(dx) > 1.5 * Math.abs(dy);
@@ -222,28 +251,9 @@ export function attachGestures(target, { focusedView, canMove, onMove, onSend })
       return swipeMove(dx);
     }
     const dir = dy < 0 ? 'up' : 'down';
-    const send = dir === 'up' ? 'next' : 'today';
-    const canMoveThere = g.can[dir];
-    const canSendThere = g.canSend;
-    const limit = canMoveThere || canSendThere ? LIFT : GIVE;
-    g.li.style.transform = `translateY(${Math.sign(dy) * Math.min(Math.abs(dy), limit)}px)`;
-    const past = Math.abs(dy) >= LIFT && Math.abs(dx) < LIFT && limit === LIFT;
-    if (!past) {
-      // Pulled back (or not there yet): nothing happens, and a send starts over.
-      clearTimeout(g.escalate);
-      g.escalate = null;
-      g.escalateDir = null;
-      return setAction(null);
-    }
-    if (g.escalateDir === dir && g.action === send) return; // already a send
-    if (g.escalateDir !== dir) {
-      clearTimeout(g.escalate);
-      g.escalateDir = dir;
-      g.escalate = canSendThere
-        ? setTimeout(() => setAction(send, { sending: true }), ESCALATE)
-        : null;
-    }
-    setAction(canMoveThere ? dir : (dir === 'up' ? 'holdNext' : 'holdToday'));
+    const can = g.can[dir];
+    g.li.style.transform = `translateY(${Math.sign(dy) * Math.min(Math.abs(dy), can ? LIFT : GIVE)}px)`;
+    setAction(can && Math.abs(dy) >= LIFT && Math.abs(dx) < LIFT ? dir : null);
   };
 
   const move = (e) => {

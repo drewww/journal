@@ -106,7 +106,7 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
     const id = weekId;
     page = createWeekPage(els.root, {
       doc, today, scrollInsets,
-      // Touch: hold, drag up / down, keep holding (week/gestures.js).
+      // Touch: swipe right / left and keep holding (week/gestures.js).
       onSend: (view, where) => (where === 'next' ? pushToNextWeek() : bringToToday()),
       onChange: () => {
         saver.changed();

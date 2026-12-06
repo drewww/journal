@@ -225,14 +225,17 @@ test('the bullet follows the finger only as far as one indent step, then tints',
 });
 
 test('a direction the bullet can\'t go only gives a little and does nothing', async ({ page }) => {
-  await place(page, 2, 'first of Monday');
-  const li = page.locator('.day').nth(2).locator('li.bullet').first();
-  const lift = await swipe(page, bulletText(page, 0, 0), 120, { lift: false });
+  await place(page, 0, 'level1'); // a first child: can't indent; nested: can't be sent
+  const li = page.locator('.day').nth(0).locator('li.bullet', { has: page.locator(':scope > .body > p', { hasText: 'level1' }) });
+  const from = page.locator('.day').nth(0).locator('li.bullet p', { hasText: 'level3' });
+  await from.scrollIntoViewIfNeeded();
+  const before = await outline(page, 0);
+  const lift = await swipe(page, from, 120, { lift: false });
   expect(await shiftOf(li)).toBeLessThanOrEqual(10);
   await expect(li).not.toHaveClass(/armed/);
+  await expect(li).not.toHaveAttribute('data-action', /./);
   await lift();
-  await swipe(page, bulletText(page, 0, 0), -120);
-  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
+  expect(await outline(page, 0)).toEqual(before);
 });
 
 test('swiping back before lifting cancels', async ({ page }) => {
@@ -338,84 +341,127 @@ test('hold, drag down moves the bullet down one; at the edge of a day, on into t
   expect(await outline(page, 1)).toContain('second of Monday');
 });
 
-test('hold, drag up and keep holding: "Next week"; lifting pushes it to next week', async ({ page }) => {
+// A swipe that stays at its end for `wait` ms (no hold first).
+const swipeAndHold = (page, from, dx, opts = {}) => holdAndDrag(page, from, { ms: 0, dx, ...opts });
+
+test('swipe right and keep holding: "Next week"; lifting pushes it to next week', async ({ page }) => {
   await place(page, 2, 'second of Monday');
   const li = bulletLi(page, 2, 1);
-  const lift = await holdAndDrag(page, bulletText(page, 0, 2), { dy: -120, wait: ESCALATED, lift: false });
-  await expect(li).toHaveAttribute('data-action', '⇈ Next week');
+  const lift = await swipeAndHold(page, bulletText(page, 0, 2), 80, { lift: false });
+  await expect(li).toHaveAttribute('data-action', 'Indent →');
+  await page.waitForTimeout(ESCALATED);
+  await expect(li).toHaveAttribute('data-action', 'Next week ↦');
   await expect(li).toHaveClass(/sending/);
   await lift();
   await expect(page.locator('#notice')).toHaveText('Moved to next week');
-  expect(await outline(page, 2)).toEqual(['[ ] first of Monday']);
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday']); // sent, not indented
   expect((await cursor(page)).focused).toBe(true);
   await page.locator('#next-week').tap();
   expect((await outline(page, 0))[0]).toBe('second of Monday');
 });
 
-test('hold, drag down and keep holding: "Bring to today"; lifting brings it to today', async ({ page }) => {
+test('swipe left and keep holding: "Bring to today"; lifting brings it to today', async ({ page }) => {
   await place(page, 2, 'first of Monday');
   const li = bulletLi(page, 2, 0);
-  const lift = await holdAndDrag(page, bulletText(page, 0, 2), { dy: 120, wait: ESCALATED, lift: false });
-  await expect(li).toHaveAttribute('data-action', '⇊ Bring to today');
+  // A top-level bullet can't outdent, so the label says to hold.
+  const lift = await swipeAndHold(page, bulletText(page, 0, 2), -80, { lift: false });
+  await expect(li).toHaveAttribute('data-action', '↤ Hold to bring to today');
+  await expect(li).not.toHaveClass(/armed/);
+  await page.waitForTimeout(ESCALATED);
+  await expect(li).toHaveAttribute('data-action', '↤ Bring to today');
   await lift();
   await expect(page.locator('#notice')).toHaveText('Moved to today');
   expect((await outline(page, 0))[0]).toBe('[ ] first of Monday');
   expect(await outline(page, 2)).toEqual(['second of Monday']);
 });
 
+test('a bullet that can\'t indent still offers next week; lifting before it turns does nothing', async ({ page }) => {
+  await place(page, 2, 'first of Monday');
+  const li = bulletLi(page, 2, 0);
+  await swipeAndHold(page, bulletText(page, 0, 2), 80);
+  await expect(page.locator('#notice')).toBeHidden();
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
+  const lift = await swipeAndHold(page, bulletText(page, 0, 2), 80, { lift: false });
+  await expect(li).toHaveAttribute('data-action', 'Hold for next week ↦');
+  await page.waitForTimeout(ESCALATED);
+  await expect(li).toHaveAttribute('data-action', 'Next week ↦');
+  await lift();
+  await expect(page.locator('#notice')).toHaveText('Moved to next week');
+});
+
 test('pulling back cancels: the label goes, and nothing happens', async ({ page }) => {
   await place(page, 2, 'second of Monday');
   const li = bulletLi(page, 2, 1);
-  const lift = await holdAndDrag(page, bulletText(page, 0, 2), { dy: -120, wait: ESCALATED, lift: false });
-  await expect(li).toHaveAttribute('data-action', '⇈ Next week');
-  await lift.moveTo(0, -15);
+  const lift = await swipeAndHold(page, bulletText(page, 0, 2), 80, { wait: ESCALATED, lift: false });
+  await expect(li).toHaveAttribute('data-action', 'Next week ↦');
+  await lift.moveTo(15, 0);
   await expect(li).not.toHaveAttribute('data-action', /./);
   await expect(li).not.toHaveClass(/armed|sending/);
   await lift();
   await expect(page.locator('#notice')).toBeHidden();
   expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
-  // Same for a swipe.
-  const swipeLift = await swipe(page, bulletText(page, 0, 0), 80, { lift: false });
-  await expect(li).toHaveAttribute('data-action', 'Indent →');
-  await swipeLift.call(null); // (lifted while armed: applies)
-  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', '  second of Monday']);
+  // Same for a vertical move.
+  const held = await holdAndDrag(page, bulletText(page, 0, 2), { dy: -120, lift: false });
+  await expect(li).toHaveAttribute('data-action', '↑ Move up');
+  await held.moveTo(0, -15);
+  await expect(li).not.toHaveAttribute('data-action', /./);
+  await held();
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
 });
 
-test('pulling back from a send and going again starts with a move', async ({ page }) => {
+test('pulling back from a send and going again starts with an indent', async ({ page }) => {
   await place(page, 2, 'second of Monday');
   const li = bulletLi(page, 2, 1);
-  const lift = await holdAndDrag(page, bulletText(page, 0, 2), { dy: -120, wait: ESCALATED, lift: false });
-  await lift.moveTo(0, -10);
-  await lift.moveTo(0, -120);
-  await expect(li).toHaveAttribute('data-action', '↑ Move up');
+  const lift = await swipeAndHold(page, bulletText(page, 0, 2), 80, { wait: ESCALATED, lift: false });
+  await lift.moveTo(10, 0);
+  await lift.moveTo(80, 0);
+  await expect(li).toHaveAttribute('data-action', 'Indent →');
   await lift();
-  expect(await outline(page, 2)).toEqual(['second of Monday', '[ ] first of Monday']);
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', '  second of Monday']);
   await expect(page.locator('#notice')).toBeHidden();
 });
 
-test('a top bullet that can\'t move up still offers next week, once held', async ({ page }) => {
-  await place(page, 0, 'The quick');
-  const li = bulletLi(page, 0, 0);
-  const lift = await holdAndDrag(page, bulletText(page, 0, 3), { dy: -120, lift: false });
-  await expect(li).toHaveAttribute('data-action', '↑ Hold for next week');
-  await expect(li).not.toHaveClass(/armed/);
-  await page.waitForTimeout(ESCALATED);
-  await expect(li).toHaveAttribute('data-action', '⇈ Next week');
+test('holding up / down only moves: no send, however long', async ({ page }) => {
+  await place(page, 2, 'second of Monday');
+  const li = bulletLi(page, 2, 1);
+  const lift = await holdAndDrag(page, bulletText(page, 0, 2), { dy: -120, wait: ESCALATED, lift: false });
+  await expect(li).toHaveAttribute('data-action', '↑ Move up');
+  await expect(li).not.toHaveClass(/sending/);
   await lift();
-  await expect(page.locator('#notice')).toHaveText('Moved to next week');
+  await expect(page.locator('#notice')).toBeHidden();
+  expect(await outline(page, 2)).toEqual(['second of Monday', '[ ] first of Monday']);
 });
 
-test('nested bullets move up and down, but never to next week / today', async ({ page }) => {
+test('nested bullets indent / outdent, but never go to next week / today', async ({ page }) => {
   await place(page, 2, 'second of Monday');
   await page.keyboard.press('Tab');
   expect(await outline(page, 2)).toEqual(['[ ] first of Monday', '  second of Monday']);
   const li = page.locator('.day').nth(2).locator('li.bullet li.bullet');
-  const lift = await holdAndDrag(page, bulletText(page, 0, 2), { dy: -120, wait: ESCALATED, lift: false });
-  await expect(li).toHaveAttribute('data-action', '↑ Move up'); // still, after holding
+  const lift = await swipeAndHold(page, bulletText(page, 0, 2), -80, { wait: ESCALATED, lift: false });
+  await expect(li).toHaveAttribute('data-action', '← Outdent'); // still, after holding
   await expect(li).not.toHaveClass(/sending/);
   await lift();
   await expect(page.locator('#notice')).toBeHidden();
-  expect(await outline(page, 1)).toContain('second of Monday'); // up into Tuesday
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'second of Monday']);
+});
+
+test('during a gesture only the moving bullet is marked, even if the caret drifts', async ({ page }) => {
+  await place(page, 2, 'second of Monday');
+  const tint = (li) => li.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const lift = await holdAndDrag(page, bulletText(page, 0, 2), { dy: -20, lift: false });
+  await expect(bulletLi(page, 2, 1)).toHaveClass(/held/);
+  // What iOS's loupe does: the caret lands on another bullet for a moment.
+  await page.evaluate(() => {
+    const view = window.journal.page.days[2].view;
+    const TextSelection = view.state.selection.constructor;
+    view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(3)))); // into the first bullet
+  });
+  await expect(bulletLi(page, 2, 0)).toHaveClass(/current/);
+  expect(await tint(bulletLi(page, 2, 0))).toBe('rgba(0, 0, 0, 0)');
+  expect(await page.locator('.day').nth(2).locator('.ProseMirror').evaluate((el) => getComputedStyle(el).caretColor)).toBe('rgba(0, 0, 0, 0)');
+  await lift.moveTo(0, -5);
+  await lift();
+  expect((await cursor(page)).text).toBe('second of Monday'); // put back
 });
 
 test('a direction a held bullet can\'t go only gives a little', async ({ page }) => {
@@ -518,10 +564,10 @@ async function gestureWithCaretDrift(page, from, { hold, dx = 0, dy = 0, wait = 
   await cdp.detach();
 }
 
-test('hold-and-send acts on the bullet the caret was in, even if the caret drifts under the finger', async ({ page }) => {
+test('swipe-and-send acts on the bullet the caret was in, even if the caret drifts under the finger', async ({ page }) => {
   await place(page, 2, 'second of Monday', 3);
   await gestureWithCaretDrift(page, bulletText(page, 0, 2), {
-    hold: true, dy: -120, wait: ESCALATED, drift: () => place(page, 0, 'short'),
+    hold: false, dx: 80, wait: ESCALATED, drift: () => place(page, 0, 'short'),
   });
   await expect(page.locator('#notice')).toHaveText('Moved to next week');
   expect(await outline(page, 2)).toEqual(['[ ] first of Monday']);

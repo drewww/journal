@@ -495,8 +495,8 @@ li.bullet {
 
 
 /* Touch gestures on the caret's bullet (week/gestures.js): swipe sideways to
-   indent / outdent; hold and drag up / down to move it, and keep holding to
-   push it to next week / bring it to today.
+   indent / outdent, and keep holding to push it to next week / bring it to
+   today; hold and drag up / down to move it.
    Vertical pans stay the browser's; horizontal ones are ours. */
 @media (pointer: coarse) {
   .page { touch-action: pan-y pinch-zoom; }
@@ -528,7 +528,12 @@ li.bullet[data-action]::after {
   background: var(--green-deep);
   pointer-events: none;
 }
-/* Held: the page stays put (plus a scroll listener, for iOS). */
+/* During a gesture only the moving bullet is marked: iOS's loupe drags the
+   caret around under the finger (gestures.js puts it back), and the tint and
+   the caret would flicker after it. */
+.gesture-active .ProseMirror-focused li.bullet.current:not(.held):not(.swiping) { background: transparent; }
+.gesture-active .ProseMirror { caret-color: transparent; }
+/* During a gesture: the page stays put (plus a scroll listener, for iOS). */
 .gesture-lock, .gesture-lock body { overflow: hidden; overscroll-behavior: none; }
 /* No text selection, caret placement or callout from a long press that may
    become ours. (Editable text doesn't inherit user-select, hence the *.) */
