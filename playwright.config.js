@@ -25,7 +25,7 @@ export default defineConfig({
     { name: 'chromium', testMatch: /(editor|week|move|links|calendar)\.spec\.js/, use: { ...devices['Desktop Chrome'], viewport: { width: 1000, height: 800 } } },
     { name: 'webkit', testMatch: /(editor|week|move|links|calendar)\.spec\.js/, use: { ...devices['Desktop Safari'], viewport: { width: 1000, height: 800 } } },
     // Touch emulation (Chromium; headless WebKit's touch/mouse coordinates are unreliable here).
-    { name: 'touch', testMatch: 'touch.spec.js', use: { ...devices['Pixel 7'] } },
+    { name: 'touch', testMatch: /touch\.spec\.js/, use: { ...devices['Pixel 7'] } },
     // Against the real Worker + D1 (two "devices" = two browser contexts).
     { name: 'server', testMatch: 'server.spec.js', fullyParallel: false, use: { ...devices['Desktop Chrome'], baseURL: server, viewport: { width: 1000, height: 800 } } },
   ],
