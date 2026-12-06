@@ -626,3 +626,24 @@ test('tapping a link opens it, even while typing, and leaves the caret where it 
   const c = await cursor(page);
   expect([c.text, c.offset]).toEqual(['first of Monday', 3]);
 });
+
+test('a swipe or hold that starts on a link moves the bullet and doesn\'t open the link', async ({ page }) => {
+  const week = structuredClone(WEEK);
+  week.days['2026-11-30'][1].text = 'see <a href="https://example.com/">the docs</a> here';
+  await seed(page, { weeks: { '2026-W49': week } });
+  await page.evaluate(() => {
+    window.__opened = [];
+    window.open = (url) => { window.__opened.push(url); return null; };
+  });
+  const a = page.locator('.day').nth(2).locator('a');
+  await place(page, 2, 'see', 1);
+  await a.scrollIntoViewIfNeeded();
+  await swipe(page, a, 80);
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', '  see the docs here']);
+  await swipe(page, a, -80);
+  expect(await outline(page, 2)).toEqual(['[ ] first of Monday', 'see the docs here']);
+  await place(page, 2, 'first of Monday');
+  await holdAndDrag(page, a, { dy: 120 });
+  expect(await outline(page, 2)).toEqual(['see the docs here', '[ ] first of Monday']);
+  expect(await page.evaluate(() => window.__opened)).toEqual([]);
+});
