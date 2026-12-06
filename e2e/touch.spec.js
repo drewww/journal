@@ -5,6 +5,46 @@ import { seed, cursor, outline, place, WEEK } from './fixture.js';
 
 test.beforeEach(({ page }) => seed(page));
 
+test('opening the app puts the caret in a blank task at the top of the page', async ({ page }) => {
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  expect((await outline(page, 0))[0]).toBe('[ ] ');
+  const c = await cursor(page);
+  expect([c.focused, c.text, c.offset]).toEqual([true, '', 0]);
+});
+
+test('coming back to the app (still in memory) goes back to the top, in the blank task', async ({ page }) => {
+  await place(page, 2, 'second of Monday', 4);
+  await page.evaluate(() => window.scrollTo(0, 400));
+  const visibility = (state) => page.evaluate((s) => {
+    Object.defineProperty(document, 'visibilityState', { value: s, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, state);
+  await visibility('hidden');
+  await visibility('visible');
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  const c = await cursor(page);
+  expect([c.focused, c.text, c.offset]).toEqual([true, '', 0]);
+  // The blank task from opening went away on leaving; there's just one again.
+  const top = await outline(page, 0);
+  expect(top.slice(0, 2)).toEqual(['[ ] ', '[ ] The quick brown fox jumps over the lazy dog again and again']);
+});
+
+test('leaving the app takes the blank task back out, unless something was typed in it', async ({ page }) => {
+  const original = (await outline(page, 0)).slice(1);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  expect(await outline(page, 0)).toEqual(original);
+  expect(await page.evaluate(() => window.journal.page.snapshot().days['2026-12-02'].length)).toBe(WEEK.days['2026-12-02'].length);
+
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(async () => (await outline(page, 0))[0]).toBe('[ ] ');
+  await page.keyboard.type('milk');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  expect(await outline(page, 0)).toEqual(['[ ] milk', ...original]);
+});
+
 test('tapping a checkbox toggles done without moving the caret', async ({ page }) => {
   await place(page, 2, 'second of Monday', 4);
   const before = await cursor(page);
@@ -604,9 +644,11 @@ test('a swipe indents the bullet the caret was in, even if the caret drifts, and
 test('while held the page doesn\'t scroll; after letting go it does again', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 500 });
   await place(page, 2, 'second of Monday');
-  await page.evaluate(() => window.scrollTo(0, 300));
+  const from = page.locator('.day').nth(0).locator('li.bullet p', { hasText: 'Thinking out loud' }); // on screen, not the caret's line
+  // Where the page stood before the blank task from opening was added above it.
+  const blank = await page.locator('.day').nth(0).locator('li.bullet').first().evaluate((el) => el.offsetHeight);
+  await page.evaluate((y) => window.scrollTo(0, y), 300 + blank);
   const before = await page.evaluate(() => window.scrollY);
-  const from = page.locator('.day').nth(0).locator('li.bullet p').nth(3); // on screen, not the caret's line
   await expect(from).toBeInViewport();
   const lift = await holdAndDrag(page, from, { dy: -120, lift: false });
   await expect(page.locator('html')).toHaveClass(/gesture-lock/);
