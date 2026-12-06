@@ -89,7 +89,6 @@ export function createWeekStrip({ store, state, getDoc, navigate }) {
     const page = card.querySelector('.ws-page');
     page.replaceChildren(...schematic(id, doc, today).map((day) => {
       const d = el('div', 'ws-day');
-      if (day.weekend) d.dataset.weekend = '';
       if (day.date === today) d.dataset.today = '';
       d.append(el('div', 'ws-dh'));
       for (const line of day.lines) {

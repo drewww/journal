@@ -157,13 +157,15 @@ view: the page you're reading shrinks into one of a row of pages.
 - **Tap the dates at the top.** The week page shrinks into a card in the
   middle of a horizontal strip of week cards, one per week.
 - **Cards are schematic.** No text inside; each one is a miniature of that
-  week's page: a bar per day header (weekend tinted), and a bar per bullet,
+  week's page: a bar per day header (all alike: the point is the shape), and a bar per bullet,
   indented like the bullet. Long bullets get more lines, and tasks have a
   little box (filled when done). You see the shape of a week (busy, empty,
   a long note) without reading it. Only the Monday's date appears as text,
   above the card.
 - **Swipe left/right with momentum** (the browser's own scrolling, snapping
   to a card when it stops), so a hard flick crosses many weeks.
+- **Cards fill the screen's height** below the heading, which sits at the
+  top, so a busy week has room to show its length.
 - **Month band** above the cards: each month's name spans its weeks, and the
   name stays in view while you're inside that month.
 - **The readout** above the strip names the centred week: "Dec 21 – 27 ·

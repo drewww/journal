@@ -660,16 +660,16 @@ li.bullet {
    A row of schematic week cards, like a Kindle's page view. */
 .weekstrip {
   --card-w: min(30vw, 150px);
-  --card-h: min(calc(var(--card-w) * 2.1), 60vh); /* about a phone's shape */
   --gap: 12px;
   position: fixed; inset: 0; z-index: 40;
-  display: flex; flex-direction: column; justify-content: center;
+  /* The heading at the top, and the cards take all the height below it. */
+  display: flex; flex-direction: column;
   padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
   background: var(--paper);
 }
 .weekstrip[hidden] { display: none; }
 html.ws-open, html.ws-open body { overflow: hidden; }
-.ws-head { display: flex; align-items: center; gap: 8px; padding: 0 12px 12px 20px; }
+.ws-head { display: flex; align-items: center; gap: 8px; padding: 6px 12px 8px 20px; }
 .ws-readout { flex: 1; margin: 0; font: 600 17px/1.3 var(--font-heading); color: var(--ink); }
 .ws-close {
   width: 40px; height: 40px; padding: 0;
@@ -678,6 +678,7 @@ html.ws-open, html.ws-open body { overflow: hidden; }
   -webkit-tap-highlight-color: transparent;
 }
 .ws-scroll {
+  flex: 1; min-height: 0;
   overflow-x: auto; overflow-y: hidden;
   scroll-snap-type: x mandatory;
   overscroll-behavior: contain;
@@ -688,9 +689,11 @@ html.ws-open, html.ws-open body { overflow: hidden; }
 .ws-track {
   position: relative;
   display: inline-flex; flex-direction: column; gap: 6px;
+  height: 100%;
   padding: 4px calc(50vw - var(--card-w) / 2) 16px;
 }
 .ws-months, .ws-cards { display: flex; gap: var(--gap); }
+.ws-cards { flex: 1; min-height: 0; }
 .ws-month {
   flex: none;
   width: calc(var(--n) * var(--card-w) + (var(--n) - 1) * var(--gap));
@@ -713,8 +716,8 @@ html.ws-open, html.ws-open body { overflow: hidden; }
 }
 .ws-date { font-size: 12px; padding-left: 2px; }
 .ws-card[data-this] .ws-date { color: var(--accent); font-weight: 700; }
+.ws-page { flex: 1; min-height: 0; }
 .ws-page, .ws-ghost {
-  height: var(--card-h);
   padding: 7px 6px;
   overflow: hidden;
   border: 1px solid var(--faint);
@@ -729,7 +732,6 @@ html.ws-open, html.ws-open body { overflow: hidden; }
 /* Inside a card: a bar per day header, a bar per line of each bullet. */
 .ws-day { margin-bottom: 6px; }
 .ws-dh { width: 45%; height: 3px; margin-bottom: 4px; border-radius: 2px; background: var(--muted); opacity: .8; }
-.ws-day[data-weekend] .ws-dh { background: var(--warn); }
 .ws-day[data-today] .ws-dh { background: var(--accent); opacity: 1; }
 .ws-l {
   position: relative;
