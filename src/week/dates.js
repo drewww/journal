@@ -104,3 +104,11 @@ export function formatWeekRange(weekId) {
   const end = fmt(days[6], sameMonth ? { day: 'numeric' } : { month: 'short', day: 'numeric' });
   return `${start} – ${end}, ${days[6].slice(0, 4)}`;
 }
+
+/** e.g. "Wed, Dec 2"; with the year if it isn't `today`'s: "Wed, Dec 2, 2025" */
+export function formatShortDate(date, today) {
+  return new Date(toUTC(date)).toLocaleDateString('en-US', {
+    weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC',
+    ...(date.slice(0, 4) !== today.slice(0, 4) && { year: 'numeric' }),
+  });
+}

@@ -46,6 +46,8 @@ const els = {
   banner: $('conflict'),
   weekLabel: $('week-label'),
   calendar: $('calendar'),
+  search: $('search'),
+  searchView: $('search-view'),
   prev: $('prev-week'),
   next: $('next-week'),
   thisWeek: $('this-week'),

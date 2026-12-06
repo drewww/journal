@@ -39,6 +39,9 @@ describe('server specifics', () => {
       expect(r.status, why).toBe(400);
     }
     expect((await (await fetch(`${url}/api/weeks/nonsense`)).status)).toBe(400);
+    expect((await fetch(`${url}/api/weeks?ids=2026-W49,nonsense`)).status).toBe(400);
+    const tooMany = Array.from({ length: 101 }, (_, i) => `${2020 + Math.floor(i / 52)}-W${String((i % 52) + 1).padStart(2, '0')}`);
+    expect((await fetch(`${url}/api/weeks?ids=${tooMany.join(',')}`)).status).toBe(400);
   });
 
   it('refuses state-changing requests from other origins', async () => {

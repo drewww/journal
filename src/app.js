@@ -16,6 +16,8 @@ import { validateWeek } from './week/format.js';
 import { findBullets, addToTop, removeBullets } from './week/move.js';
 import { createCalendar } from './ui/calendar.js';
 import { createWeekStrip } from './ui/weekstrip.js';
+import { createSearch } from './ui/search.js';
+import { createSearchIndex } from './search/search.js';
 import { el, cleanupList } from './ui/dom.js';
 
 const STATUS_TEXT = {
@@ -176,6 +178,7 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
     }
     if (mine !== token) return false;
     weekId = target;
+    search?.hideView();
     renderNav();
     showStatus('loading');
     let res;
@@ -283,9 +286,28 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
       els.weekLabel.setAttribute('popovertarget', els.calendar.id);
     });
   }
+  // Search: ⌘K (ui/search.js). Desktop only. The open week is searched as
+  // it is on the page, unsaved edits included.
+  const search = touch() || !els.search ? null : createSearch({
+    palette: els.search,
+    view: els.searchView,
+    index: createSearchIndex({ store, liveDoc: () => (page ? page.snapshot() : null) }),
+    today: () => today,
+    goTo: goToMatch,
+    backToWeek: () => page?.activeView()?.focus(),
+  });
+  if (search) cleanups.add(() => search.destroy());
+
+  /** Open a search match's week, then show the bullet there. */
+  async function goToMatch({ week, id }) {
+    if (week !== weekId) await navigate(week);
+    if (week === weekId && page && !page.reveal(id)) focusTop(); // gone since (moved or deleted)
+  }
+
   // Week/day shortcuts (listed in ui/shortcuts.js). Matched on e.code so
   // modifiers can't change the key (Shift turns '[' into '{').
   //   ⌘[ / ⌘]   previous / next week      ⌘.  this week      ⌘J  the calendar
+  //   ⌘K        search
   //   ⌘⌥↑ / ⌘⌥↓ day above (newer) / below (older)
   // (⌘⇧[ / ⌘⇧] would be nicer for days, but browsers reserve them for tabs.)
   //   ⌘⇧← / ⌘⇧→ bring the bullet to the top of today / push it to next week
@@ -321,6 +343,11 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
       e.preventDefault();
       e.stopPropagation();
       calendar.toggle();
+    } else if (e.code === 'KeyK' && search) {
+      e.preventDefault();
+      e.stopPropagation();
+      calendar.close();
+      search.open();
     }
   }, true);
 
@@ -481,7 +508,7 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
     if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
     if (e.key.length !== 1 && !EDITING_KEYS.has(e.key)) return;
     const el = document.activeElement;
-    if (el?.closest?.('.ProseMirror, input, textarea, select, [contenteditable="true"], dialog[open], .calendar')) return;
+    if (el?.closest?.('.ProseMirror, input, textarea, select, [contenteditable="true"], dialog[open], .calendar, .search, .search-view')) return;
     const view = page?.activeView();
     if (!view) return;
     if (e.key.length !== 1) e.preventDefault(); // e.g. Tab shouldn't also move focus to the next button

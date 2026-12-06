@@ -14,11 +14,7 @@ export const EXPORT_FORMAT = 'journal-export';
 
 export async function exportAll(store, now = new Date().toISOString()) {
   const list = await store.listWeeks();
-  const weeks = [];
-  for (const { id } of list) {
-    const { doc, version } = await store.getWeek(id);
-    if (doc) weeks.push({ id, version, doc });
-  }
+  const weeks = (await store.getWeeks(list.map((w) => w.id))).filter((w) => w.doc);
   return { json: exportJSON(weeks, now), markdown: weeksToMarkdown(weeks.map((w) => w.doc)) };
 }
 

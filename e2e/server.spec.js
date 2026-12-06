@@ -357,3 +357,34 @@ test('the menu shows how long opening took, and where the time went', async ({ b
   await expect(page.locator('#startup-time'))
     .toHaveText(/^Opened in \d+ ms: page \d+ · scripts \d+ · week \d+ \(server \d+\) · drawing \d+$/);
 });
+
+test('search loads every week in one request and finds edits made elsewhere', async ({ browser, request }) => {
+  const t = '2026-12-01T00:00:00.000Z';
+  const bullet = (id, text) => ({ id, kind: 'note', text, created: t, updated: t, completed: null, children: [] });
+  for (const [week, date, text] of [['2026-W40', '2026-09-29', 'dentist in the fall'], ['2025-W50', '2025-12-10', 'dentist last year']]) {
+    const put = await request.put(`/api/weeks/${week}`, { data: { doc: { schemaVersion: 1, week, days: { [date]: [bullet(`s-${week}`, text)] } }, baseVersion: 0 } });
+    expect(put.ok()).toBe(true);
+  }
+  const { page } = await device(browser);
+  const batches = [];
+  page.on('request', (r) => { if (r.url().includes('/api/weeks?ids=')) batches.push(r.url()); });
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('dentist');
+  await expect(page.locator('.search-row .search-text')).toHaveText(['dentist in the fall', 'dentist last year']);
+  expect(batches).toHaveLength(1);
+
+  // Another device changes one week: the next search fetches just that one.
+  const put = await request.put('/api/weeks/2026-W40', { data: { doc: { schemaVersion: 1, week: '2026-W40', days: { '2026-09-29': [bullet('s2', 'dentist rescheduled')] } }, baseVersion: 1 } });
+  expect(put.ok()).toBe(true);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(page.locator('.search-row .search-text')).toHaveText(['dentist rescheduled', 'dentist last year']);
+  expect(batches).toHaveLength(2);
+  expect(batches[1]).toContain('ids=2026-W40');
+  expect(batches[1]).not.toContain('2025-W50');
+
+  await page.keyboard.press('Enter');
+  await page.locator('.search-hit').first().click();
+  await expect(page.locator('#week-label')).toHaveText('Sep 28 – Oct 4, 2026');
+  await expect(page.locator('li.bullet.found > .body > p')).toHaveText('dentist rescheduled');
+});

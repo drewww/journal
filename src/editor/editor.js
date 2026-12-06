@@ -12,7 +12,7 @@ import { baseKeymap } from 'prosemirror-commands';
 import { history, undo, redo } from 'prosemirror-history';
 import { treeToDoc } from './convert.js';
 import { blockSelectPlugin } from './blockselect.js';
-import { idsPlugin, clipboardPlugin, currentBulletPlugin, revealPlugin } from './plugins.js';
+import { idsPlugin, clipboardPlugin, currentBulletPlugin, revealPlugin, foundPlugin } from './plugins.js';
 import { BulletView } from './bulletview.js';
 import * as C from './commands.js';
 
@@ -102,6 +102,7 @@ export function createDayState(tree, nav) {
       clipboardPlugin,
       currentBulletPlugin,
       revealPlugin,
+      foundPlugin,
     ],
   });
 }

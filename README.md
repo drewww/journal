@@ -44,6 +44,10 @@ Jump to any week or check the calendar quickly without changing apps.
 
 <a href="docs/screenshots/calendar-desktop.gif"><img src="docs/screenshots/calendar-desktop.gif" alt="On a laptop: clicking the dates opens the calendar; sliding the pointer across December shows each week's days, then clicking a week in October opens it" width="480"></a> <a href="docs/screenshots/calendar-phone.gif"><img src="docs/screenshots/calendar-phone.gif" alt="On a phone: tapping the dates shrinks the page into a strip of week cards; swiping and flicking back through the weeks, then tapping one opens it" width="240"></a>
 
+## Search
+
+On a laptop, ⌘K searches every week. Matching bullets appear as you type, newest first, each with its date. Pick one with the arrows or a click to go to its week with that bullet highlighted. Press Enter to see every match, grouped by day. Search runs in the browser: the first search loads every week, and later ones load only the weeks that changed.
+
 ## How it's built
 
 - **Editor:** [ProseMirror](https://prosemirror.net), one editor per day.

@@ -31,6 +31,15 @@ export function createMemoryStore({ seed = {}, latency = 0, now = () => new Date
       return w ? { doc: structuredClone(w.doc), version: w.version } : { doc: null, version: 0 };
     },
 
+    async getWeeks(ids) {
+      for (const id of ids) if (!isWeekId(id)) throw new TypeError(`bad week id: ${id}`);
+      await settle();
+      return ids.map((id) => {
+        const w = weeks.get(id);
+        return w ? { id, doc: structuredClone(w.doc), version: w.version } : { id, doc: null, version: 0 };
+      });
+    },
+
     async putWeek(id, doc, baseVersion) {
       if (!isWeekId(id)) throw new TypeError(`bad week id: ${id}`);
       assertValidWeek(doc, id);

@@ -2,14 +2,14 @@
 // by the assets binding; only /api/* reaches this code.
 //
 //   POST /api/login, POST /api/logout, POST /api/logout-all
-//   GET /api/weeks, GET|PUT /api/weeks/:id        (signed-in only)
+//   GET /api/weeks[?ids=…], GET|PUT /api/weeks/:id   (signed-in only)
 //   GET /api/backup (status), POST /api/backup (back up now)   (signed-in only)
 //
 // Plus the nightly backup to GitHub (cron trigger in wrangler.jsonc; backup.js).
 //   POST /api/test/reset, /api/test/age-sessions  (only if ALLOW_TEST_RESET=1, for tests)
 
 import { login, logout, logoutAll, currentSession, renewedCookie } from './auth.js';
-import { listWeeks, getWeek, putWeek } from './weeks.js';
+import { listWeeks, getWeeks, getWeek, putWeek } from './weeks.js';
 import { runBackup, backupStatus } from './backup.js';
 
 const json = (body, status = 200) => Response.json(body, { status });
@@ -58,7 +58,10 @@ async function api(request, env, url) {
 
 /** Routes for signed-in requests only. */
 async function signedIn(request, env, route, pathname) {
-  if (route === 'GET /api/weeks') return await listWeeks(env);
+  if (route === 'GET /api/weeks') {
+    const ids = new URL(request.url).searchParams.get('ids');
+    return await (ids === null ? listWeeks(env) : getWeeks(env, ids));
+  }
   const week = pathname.match(/^\/api\/weeks\/([^/]+)$/);
   if (week && request.method === 'GET') return await getWeek(env, decodeURIComponent(week[1]));
   if (week && request.method === 'PUT') return await putWeek(env, decodeURIComponent(week[1]), request);
