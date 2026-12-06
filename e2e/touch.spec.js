@@ -335,3 +335,36 @@ test('dragging up without holding first is just a scroll', async ({ page }) => {
   await expect(page.locator('#notice')).toBeHidden();
   await expect(page.locator('li.bullet.held')).toHaveCount(0);
 });
+
+test('hold-to-send is for top-level bullets only', async ({ page }) => {
+  await place(page, 0, 'level1');
+  await holdAndDrag(page, bulletText(page, 0, 0), { dy: -120 });
+  await expect(page.locator('#notice')).toBeHidden();
+  await expect(page.locator('li.bullet.held')).toHaveCount(0);
+});
+
+test('pressing on the caret\'s own line is left to the system (precise caret placement)', async ({ page }) => {
+  await place(page, 2, 'second of Monday');
+  const own = bulletText(page, 2, 1);
+  await own.scrollIntoViewIfNeeded();
+  const lift = await holdAndDrag(page, own, { steps: 0, lift: false });
+  expect(await page.evaluate(() => document.documentElement.classList.contains('gesture-hold'))).toBe(false);
+  await expect(page.locator('li.bullet.held')).toHaveCount(0);
+  await lift();
+  await expect(page.locator('#notice')).toBeHidden();
+});
+
+test('pressing elsewhere turns off text selection at once, and restores it after', async ({ page }) => {
+  await place(page, 2, 'second of Monday');
+  const box = await bulletText(page, 0, 2).boundingBox();
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type) => cdp.send('Input.dispatchTouchEvent', {
+    type, touchPoints: type === 'touchEnd' ? [] : [{ x: box.x + 20, y: box.y + 5 }],
+  });
+  const selectable = () => page.evaluate(() => getComputedStyle(document.querySelector('.ProseMirror p')).webkitUserSelect);
+  await touch('touchStart');
+  expect(await selectable()).toBe('none');
+  await touch('touchEnd');
+  await cdp.detach();
+  expect(await selectable()).not.toBe('none');
+});

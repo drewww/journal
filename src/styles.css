@@ -516,5 +516,6 @@ li.bullet.send-ready::after {
   font-weight: 600;
   color: var(--green-deep);
 }
-/* No text selection or callout from the long press we're using. */
-.gesture-hold .page { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* No text selection, caret placement or callout from a long press that may
+   become ours. (Editable text doesn't inherit user-select, hence the *.) */
+.gesture-hold .page, .gesture-hold .page * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

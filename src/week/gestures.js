@@ -8,10 +8,15 @@
 // then applies the change; sliding back first cancels. A direction the bullet
 // can't go only gives a little. One swipe is one step.
 //
-// Press and hold, then up: send the bullet to next week. Held still for
-// HOLD ms, the bullet lifts (highlight + tick); dragging up then carries it up
-// to LIFT px, where it's ready (stronger tint, a second tick). Lifting the
-// finger there sends it; lifting anywhere else cancels.
+// Press and hold, then up: send the bullet to next week. Top-level bullets
+// only. Held still for HOLD ms, the bullet lifts (highlight + tick); dragging
+// up then carries it up to LIFT px, where it's ready (stronger tint, a second
+// tick). Lifting the finger there sends it; lifting anywhere else cancels.
+//
+// A press on the caret's own line is left to the system, so press-and-hold
+// still places the caret precisely there. A press anywhere else that could
+// become a send turns off text selection from the moment the finger lands,
+// so iOS's long-press (caret placement, the loupe, the callout) never starts.
 //
 // A touch that moves vertically before the hold is a scroll and is left
 // alone, as is one that starts near the screen's left edge (iOS's back
@@ -49,6 +54,19 @@ function caretBullet(view) {
   return view.nodeDOM(cur.pos);
 }
 
+/** Is the caret's bullet at the top level of its day (not nested)? */
+function caretTopLevel(view) {
+  const cur = cursorInfo(view.state);
+  return !!cur && view.state.doc.resolve(cur.pos).depth === 1;
+}
+
+/** Is (x, y) on the caret's own line of text? */
+function onCaretLine(li, x, y) {
+  const p = li?.querySelector(':scope > .body > p');
+  const r = p?.getBoundingClientRect();
+  return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+}
+
 const CLASSES = ['swiping', 'swipe-armed', 'held', 'send-ready'];
 
 /**
@@ -75,13 +93,11 @@ export function attachGestures(target, { focusedView, onSend }) {
   };
 
   const hold = () => {
-    const li = caretBullet(g.view);
-    if (!li) return release();
+    const li = g.canSend && caretBullet(g.view);
+    if (!li) return release(); // the system's long-press, as usual
     g.mode = 'held';
     g.li = li;
     li.classList.add('held');
-    // Keep iOS from turning the hold into a text selection / callout.
-    document.documentElement.classList.add('gesture-hold');
     haptic(g.view);
   };
 
@@ -92,7 +108,10 @@ export function attachGestures(target, { focusedView, onSend }) {
     if (t.clientX < EDGE || e.target.closest?.('button, input, [popover], .dock')) return;
     const view = focusedView();
     if (!view) return;
-    g = { view, x: t.clientX, y: t.clientY, mode: 'pending', li: null, armed: false };
+    const canSend = caretTopLevel(view) && !onCaretLine(caretBullet(view), t.clientX, t.clientY);
+    g = { view, x: t.clientX, y: t.clientY, mode: 'pending', li: null, armed: false, canSend };
+    // Pre-empt iOS's long-press now: it would start before our hold does.
+    if (canSend) document.documentElement.classList.add('gesture-hold');
     g.timer = setTimeout(hold, HOLD);
   };
 
@@ -107,10 +126,7 @@ export function attachGestures(target, { focusedView, onSend }) {
       if (Math.abs(dx) < SLOP && Math.abs(dy) < SLOP) return;
       clearTimeout(g.timer);
       const li = caretBullet(g.view);
-      if (Math.abs(dx) <= 1.5 * Math.abs(dy) || !li) {
-        g = null; // a scroll
-        return;
-      }
+      if (Math.abs(dx) <= 1.5 * Math.abs(dy) || !li) return release(); // a scroll
       g.mode = 'swipe';
       g.li = li;
       g.step = parseFloat(getComputedStyle(li).paddingLeft); // one level of indent
