@@ -1,6 +1,6 @@
 # Journal
 
-<a href="docs/screenshots/desktop-week.png"><img src="docs/screenshots/demo.gif" alt="On a phone: typing a task, adding two sub-bullets with a swipe to indent, then swiping and holding to send it to next week (click for the full window)" width="320"></a>
+<a href="docs/screenshots/desktop-week.png"><img src="docs/screenshots/demo.gif" alt="On a phone: typing a task, adding two sub-bullets with a swipe to indent, swiping and holding to send it to next week, then holding, dragging up and holding to bring a task from Wednesday to today (click for the full window)" width="320"></a>
 
 A personal weekly journal that works like a paper notebook. Each week is a page, sorted reverse chronologically.
 
@@ -31,6 +31,15 @@ A personal weekly journal that works like a paper notebook. Each week is a page,
   private GitHub repo, and Cloudflare's 7-day database rewind.
 
 <a href="docs/screenshots/desktop-shortcuts.png"><img src="docs/screenshots/desktop-shortcuts.png" alt="Keyboard shortcuts" width="434"></a>
+
+## Calendar
+
+Jump to any week, or read off a date, without paging one week at a time.
+
+- **On a laptop,** ⌘J or a click on the dates opens a grid of weeks, a month per row, with the weeks you wrote in shaded. Slide the pointer across it to see each week's days and how far away they are ("Thu, Dec 17 · 2 weeks from now"), and click a week to open it.
+- **On a phone,** tap the dates and the page shrinks into a strip of week cards, each a miniature of that week's page. Swipe through them and tap one to open it.
+
+<a href="docs/screenshots/calendar-desktop.gif"><img src="docs/screenshots/calendar-desktop.gif" alt="On a laptop: clicking the dates opens the calendar; sliding the pointer across December shows each week's days, then clicking a week in October opens it" width="480"></a> <a href="docs/screenshots/calendar-phone.gif"><img src="docs/screenshots/calendar-phone.gif" alt="On a phone: tapping the dates shrinks the page into a strip of week cards; swiping and flicking back through the weeks, then tapping one opens it" width="240"></a>
 
 ## How it's built
 

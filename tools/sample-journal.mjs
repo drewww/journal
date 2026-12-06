@@ -1,5 +1,6 @@
 // The made-up sample journal for README screenshots and the demo GIF
-// (never real data): this week and last, as seen on Thursday 2026-12-03.
+// (never real data): this week and last, as seen on Thursday 2026-12-03,
+// plus some older weeks for the calendar.
 
 export const NOW = '2026-12-03T17:30:00Z'; // Thu Dec 3, 9:30 am Pacific
 
@@ -70,4 +71,40 @@ export const LAST_WEEK = {
   },
 };
 
-export const WEEKS = { '2026-W49': THIS_WEEK, '2026-W48': LAST_WEEK };
+// Older weeks, only for the calendar's shape (it never shows their text):
+// made-up bullets of varied lengths, a few weeks left empty (a vacation).
+const POOL = [
+  '[x] 1:1s', '[x] Review hiring loop feedback', '[ ] Draft the quarterly update',
+  'Notes from the planning meeting: keep scope small, ship the beta before the holidays',
+  '[x] Dentist', '[x] Pay the water bill', '[ ] Read the infra proposal',
+  'Idea: a shared doc for team wins', '[x] Interview: backend candidate',
+  '[x] Lunch with the design team', '[ ] Write up the retro', 'Quiet day',
+];
+const EMPTY = new Set([8, 9]); // weeks back from this one
+function olderWeek(back) {
+  const monday = new Date(Date.UTC(2026, 10, 30 - 7 * back)); // Mon Nov 30 minus `back` weeks
+  const days = {};
+  for (let d = 0; d < 7; d++) {
+    const r = (back * 7 + d * 3) % 11;
+    if (r > 6 && d < 5) continue; // some days blank
+    if (d >= 5 && r % 2) continue; // most weekends blank
+    const count = 1 + (r % 4);
+    const date = new Date(monday.getTime() + d * 864e5).toISOString().slice(0, 10);
+    days[date] = Array.from({ length: count }, (_, i) => {
+      const label = POOL[(back * 5 + d * 2 + i) % POOL.length];
+      return i === 0 && r % 3 === 0 ? b(label, [b(POOL[(r + i + 3) % POOL.length].replace(/^\[.\] /, ''))]) : b(label);
+    });
+  }
+  return days;
+}
+function isoWeek(back) {
+  const n = 49 - back; // all in 2026, which has 53 weeks
+  return `2026-W${String(n).padStart(2, '0')}`;
+}
+const OLDER = {};
+for (let back = 2; back <= 14; back++) {
+  if (EMPTY.has(back)) continue;
+  OLDER[isoWeek(back)] = { schemaVersion: 1, week: isoWeek(back), days: olderWeek(back) };
+}
+
+export const WEEKS = { '2026-W49': THIS_WEEK, '2026-W48': LAST_WEEK, ...OLDER };
