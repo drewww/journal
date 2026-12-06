@@ -231,7 +231,7 @@ export function createWeekPage(root, { doc: week, today, onChange, scrollInsets 
     prependBullet(day.view.state, day.view.dispatch);
   }
 
-  attachSwipe(root, (el) => days.find((d) => d.view.dom.contains(el))?.view ?? null);
+  const detachSwipe = attachSwipe(document, () => days.find((d) => d.view.hasFocus())?.view ?? null);
 
   // Touch: double-tap a bullet to put the caret at the start of its text.
   // (Replaces iOS's double-tap word selection inside bullets; long-press
@@ -356,6 +356,7 @@ export function createWeekPage(root, { doc: week, today, onChange, scrollInsets 
     activeDayIndex,
     applyRemote,
     destroy() {
+      detachSwipe();
       for (const d of days) d.view.destroy();
       root.replaceChildren();
     },
