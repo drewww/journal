@@ -8,8 +8,8 @@
 
 import { addDays, weekIdOf, mondayOf, shiftWeek, compareWeeks, weekDates } from './dates.js';
 
-export const BACK_WEEKS = 52;  // about 12 months back (further if there's writing further back)
-export const AHEAD_WEEKS = 13; // about 3 months ahead
+const BACK_WEEKS = 52;  // about 12 months back (further if there's writing further back)
+const AHEAD_WEEKS = 13; // about 3 months ahead
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAY = 864e5;

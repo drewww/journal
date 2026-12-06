@@ -74,9 +74,6 @@ export const schema = new Schema({
   },
 });
 
-/** The marks kept in a bullet's `marks` (links are kept apart, in `links`). */
-export const STYLES = ['bold', 'italic'];
-
 /** A pasted string that should become a link: one http(s) or mailto URL. */
 export function linkHref(text) {
   const t = text.trim();

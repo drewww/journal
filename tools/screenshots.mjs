@@ -1,59 +1,26 @@
-// Screenshots for the README, from the built app with a made-up sample week
-// (never real data). Writes docs/screenshots/*.png. The animated headline
-// is tools/demo-gif.mjs.
+// Screenshots for the README, from the built app on the made-up sample
+// journal (never real data). Writes docs/screenshots/*.png. The GIFs are
+// tools/demo-gif.mjs and tools/calendar-gifs.mjs; shared parts are in
+// tools/sample-app.mjs.
 //
 //   node tools/screenshots.mjs        (builds the app first)
-//
-// The app runs on its in-memory store (window.__JOURNAL_SEED__), with the
-// clock fixed on a Thursday so "today" and the week are always the same.
-import { chromium } from '@playwright/test';
-import { spawn, execFileSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
-import { NOW, WEEKS } from './sample-journal.mjs';
+import { serve, openApp } from './sample-app.mjs';
 
 const OUT = new URL('../docs/screenshots/', import.meta.url).pathname;
-const PORT = 4179;
 
-// Build first (with the default time zone, so the sample week's "today" holds).
-execFileSync('npx', ['vite', 'build'], { stdio: 'ignore', env: { ...process.env, JOURNAL_TEST: '1' } });
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
-const base = `http://localhost:${PORT}`;
-for (let i = 0; ; i++) {
-  try { if ((await fetch(base)).ok) break; } catch { /* starting */ }
-  if (i > 100) throw new Error('vite preview did not start');
-  await new Promise((r) => setTimeout(r, 100));
-}
-mkdirSync(OUT, { recursive: true });
-
-async function open(browserType, contextOptions, { hash = '' } = {}) {
-  const browser = await browserType.launch();
-  const context = await browser.newContext({ ...contextOptions, colorScheme: 'light' });
-  const page = await context.newPage();
-  await page.clock.setFixedTime(new Date(NOW));
-  await page.addInitScript((weeks) => { window.__JOURNAL_SEED__ = weeks; }, WEEKS);
-  await page.goto(`${base}/${hash}`);
-  await page.waitForSelector('.ProseMirror');
-  await page.waitForTimeout(300);
-  return { browser, page };
-}
-
-const shots = [];
-const shot = async (page, name) => {
-  await page.screenshot({ path: `${OUT}${name}.png` });
-  shots.push(name);
-};
-
+const { base, stop } = await serve(4179);
 try {
-  // Desktop: this week, caret in today's first bullet.
-  {
-    const { browser, page } = await open(chromium, { viewport: { width: 1100, height: 760 }, deviceScaleFactor: 2 });
-    await shot(page, 'desktop-week');
+  // Desktop: this week, caret in today's first bullet; then the shortcut list.
+  const { browser, page } = await openApp(base, { viewport: { width: 1100, height: 760 }, deviceScaleFactor: 2 });
+  try {
+    await page.screenshot({ path: `${OUT}desktop-week.png` });
     await page.keyboard.press('ControlOrMeta+Slash');
     await page.waitForTimeout(200);
-    await shot(page, 'desktop-shortcuts');
+    await page.screenshot({ path: `${OUT}desktop-shortcuts.png` });
+  } finally {
     await browser.close();
   }
-  console.log(`Wrote ${shots.map((s) => `docs/screenshots/${s}.png`).join(', ')}`);
+  console.log('Wrote docs/screenshots/desktop-week.png, docs/screenshots/desktop-shortcuts.png');
 } finally {
-  server.kill();
+  stop();
 }

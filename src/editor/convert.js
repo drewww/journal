@@ -2,8 +2,8 @@
 
 import { TextSelection } from 'prosemirror-state';
 import { Mark } from 'prosemirror-model';
-import { schema, STYLES } from './schema.js';
-import { normalizeMarks } from './tree.js';
+import { schema } from './schema.js';
+import { normalizeMarks, textSpans, STYLES } from './tree.js';
 
 export function docToTree(doc) {
   return listToTree(doc.firstChild);
@@ -55,26 +55,11 @@ function paragraphMarks(para) {
 }
 
 /** A bullet's text as ProseMirror text nodes, with its links and bold / italic marked. */
-function textNodes(text, links = [], marks = []) {
-  const clamp = (n) => Math.min(Math.max(n, 0), text.length);
-  const cuts = new Set([0, text.length]);
-  for (const r of [...links, ...marks]) {
-    cuts.add(clamp(r.from));
-    cuts.add(clamp(r.to));
-  }
-  const points = [...cuts].sort((a, b) => a - b);
-  const out = [];
-  for (let i = 0; i < points.length - 1; i++) {
-    const from = points[i];
-    const to = points[i + 1];
-    const covers = (r) => r.from <= from && r.to >= to;
-    const set = [];
-    const link = links.find(covers);
-    if (link) set.push(schema.marks.link.create({ href: link.href }));
-    for (const type of STYLES) if (marks.some((m) => m.type === type && covers(m))) set.push(schema.marks[type].create());
-    out.push(schema.text(text.slice(from, to), Mark.setFrom(set)));
-  }
-  return out;
+function textNodes(text, links, marks) {
+  return textSpans(text, links, marks).map((span) => schema.text(text.slice(span.from, span.to), Mark.setFrom([
+    ...(span.href ? [schema.marks.link.create({ href: span.href })] : []),
+    ...span.styles.map((type) => schema.marks[type].create()),
+  ])));
 }
 
 export function treeToDoc(tree) {

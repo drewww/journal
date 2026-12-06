@@ -7,9 +7,9 @@
 //   node tools/calendar-gifs.mjs [desktop|phone]   (builds the app first;
 //                                                  needs ImageMagick)
 //
-// Shared parts (sample journal, recording): tools/gif.mjs.
+// Shared parts (sample journal, recording): tools/sample-app.mjs.
 import { devices } from '@playwright/test';
-import { serve, openApp, record, writeGif, pause } from './gif.mjs';
+import { serve, openApp, record, writeGif, pause } from './sample-app.mjs';
 
 const { base, stop } = await serve(4182);
 try {

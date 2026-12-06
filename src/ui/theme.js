@@ -12,7 +12,7 @@
 // ?theme=day|dusk|night pins one for this visit, to look at it.
 
 /** The hour (local time) each scheme starts. */
-export const THEME_HOURS = { day: 7, dusk: 18, night: 21 };
+const THEME_HOURS = { day: 7, dusk: 18, night: 21 };
 export const THEMES = Object.keys(THEME_HOURS);
 export const STORAGE_KEY = 'journal-theme';
 

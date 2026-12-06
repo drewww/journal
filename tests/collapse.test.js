@@ -11,7 +11,7 @@ import * as C from '../src/editor/commands.js';
 import { docToTree, treeToDoc, posForCursor, cursorInfo } from '../src/editor/convert.js';
 import { dayToJSON, dayFromJSON } from '../src/week/serialize.js';
 import { validateWeek } from '../src/week/format.js';
-import { testCtx, outline, show, trim } from './helpers.js';
+import { testCtx, outline, expectTree } from './helpers.js';
 
 /** Mark bullets collapsed (in place). */
 function fold(tree, ...ids) {
@@ -19,8 +19,6 @@ function fold(tree, ...ids) {
   return tree;
 }
 const folded = (tree) => visibleBullets(tree).filter((f) => f.node.collapsed).map((f) => f.node.id);
-const expectTree = (res, expected) => expect(show(res.tree)).toBe(trim(expected));
-
 // a has children b, c (c has d); then e.
 const sample = () => outline(`
   [ ] a

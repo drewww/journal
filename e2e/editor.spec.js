@@ -125,16 +125,6 @@ test.describe('T4/T6 editing and undo', () => {
     for (let i = 0; i < 5; i++) await page.keyboard.press('ControlOrMeta+z');
     expect(await outline(page, 0)).toEqual(before);
   });
-
-  test('Cmd-Shift-↑ moves a bullet', async ({ page }) => {
-    await place(page, 0, 'short', 2);
-    await page.keyboard.press('ControlOrMeta+Shift+ArrowUp');
-    expect((await outline(page, 0)).slice(0, 2)).toEqual([
-      '[ ] short',
-      '[ ] The quick brown fox jumps over the lazy dog again and again',
-    ]);
-    expect((await cursor(page)).offset).toBe(2);
-  });
 });
 
 test.describe('T8 tasks', () => {

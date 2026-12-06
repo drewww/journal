@@ -12,6 +12,7 @@
 
 import { calendarRows, describeDay, describeWeek } from '../week/calendar.js';
 import { weekIdOf, compareWeeks, weekday } from '../week/dates.js';
+import { el, cleanupList } from './dom.js';
 
 export function createCalendar({ panel, invoker, store, state, navigate }) {
   const scroller = el('div', 'cal-scroll');
@@ -23,11 +24,8 @@ export function createCalendar({ panel, invoker, store, state, navigate }) {
   let earliest = null;
   let selected = null; // the week the keyboard is on
   let returnTo = null; // focus before opening, given back on close without navigating
-  const cleanups = [];
-  const listen = (target, type, fn, opts) => {
-    target.addEventListener(type, fn, opts);
-    cleanups.push(() => target.removeEventListener(type, fn, opts));
-  };
+  const cleanups = cleanupList();
+  const { listen } = cleanups;
 
   const isOpen = () => panel.matches(':popover-open');
   const tiles = () => [...scroller.querySelectorAll('.cal-week')];
@@ -276,20 +274,11 @@ export function createCalendar({ panel, invoker, store, state, navigate }) {
   function close() { if (isOpen()) panel.hidePopover(); }
 
   return {
-    open,
     close,
     toggle: () => (isOpen() ? close() : open()),
-    get isOpen() { return isOpen(); },
     destroy() {
       close();
-      cleanups.forEach((fn) => fn());
+      cleanups.runAll();
     },
   };
-}
-
-function el(tag, cls, text) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text != null) e.textContent = text;
-  return e;
 }

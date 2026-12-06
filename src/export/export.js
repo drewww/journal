@@ -7,6 +7,7 @@
 //     markdown: every week, newest first, readable on its own
 
 import { sortedDates, htmlToMarkdown } from '../week/serialize.js';
+import { outlineLines } from '../week/plaintext.js';
 import { formatDayHeader, formatWeekRange } from '../week/dates.js';
 
 export const EXPORT_FORMAT = 'journal-export';
@@ -33,15 +34,7 @@ export function weeksToMarkdown(docs) {
     for (const date of sortedDates(doc)) {
       const nodes = doc.days[date];
       if (!nodes.length) continue;
-      out.push(`## ${formatDayHeader(date)}`, '');
-      (function walk(list, depth) {
-        for (const n of list) {
-          const box = n.kind === 'open' ? '[ ] ' : n.kind === 'done' ? '[x] ' : '';
-          out.push(`${'  '.repeat(depth)}- ${box}${htmlToMarkdown(n.text)}`);
-          walk(n.children, depth + 1);
-        }
-      })(nodes, 0);
-      out.push('');
+      out.push(`## ${formatDayHeader(date)}`, '', ...outlineLines(nodes, (n) => htmlToMarkdown(n.text)), '');
     }
   }
   return out.join('\n');

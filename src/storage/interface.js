@@ -1,4 +1,5 @@
-// The storage interface every backend implements (memory now, server in M3).
+// The storage interface every backend implements: memory.js (dev and tests)
+// and http.js (the server).
 // This file is documentation; the contract tests (tests/storage-contract.js)
 // are the executable definition.
 //

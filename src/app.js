@@ -16,6 +16,7 @@ import { validateWeek } from './week/format.js';
 import { findBullets, addToTop, removeBullets } from './week/move.js';
 import { createCalendar } from './ui/calendar.js';
 import { createWeekStrip } from './ui/weekstrip.js';
+import { el, cleanupList } from './ui/dom.js';
 
 const STATUS_TEXT = {
   loading: 'Loading…',
@@ -37,7 +38,8 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
   let saver = null;
   let token = 0; // increments per open(); stale loads are discarded
   let pendingTarget = null;
-  const cleanups = [];
+  const cleanups = cleanupList();
+  const { listen } = cleanups;
 
   const currentWeek = () => weekIdOf(today);
   const isCurrent = () => weekId === currentWeek();
@@ -65,7 +67,7 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
   function onConflict({ doc, version }) {
     els.banner.hidden = false;
     els.banner.replaceChildren(
-      text('This week was changed on another device.'),
+      el('span', null, 'This week was changed on another device.'),
       button('Load theirs', () => {
         saver.takeTheirs(version);
         mount(doc ?? emptyWeek(weekId), version);
@@ -161,7 +163,7 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
     startedTask = null;
   }
 
-  async function open(target, { focus = true } = {}) {
+  async function open(target) {
     const mine = ++token;
     if (weekId && !(await leave())) {
       // Unsaved edits that can't be saved right now (offline or conflict):
@@ -182,7 +184,7 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
     } catch (err) {
       if (mine !== token) return false;
       showStatus('load-error', err);
-      els.root.replaceChildren(text("Couldn't load this week. "), button('Try again', () => open(target)));
+      els.root.replaceChildren(el('span', null, "Couldn't load this week. "), button('Try again', () => open(target)));
       return false;
     }
     if (mine !== token) return false;
@@ -201,7 +203,7 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
       if (draft) drafts.delete(target).catch(() => {});
       mount(serverDoc, res.version);
     }
-    if (focus) focusTop();
+    focusTop();
     return true;
   }
 
@@ -260,19 +262,14 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
   listen(els.thisWeek, 'click', () => navigate(currentWeek()));
 
   // The calendar: ⌘J or the week label (docs/thinking/calendar.md).
-  const calendar = els.calendar && createCalendar({
-    panel: els.calendar,
-    invoker: els.weekLabel,
-    store,
-    state: () => ({ today, weekId, isOpenable }),
-    navigate,
-  });
-  if (calendar) cleanups.push(() => calendar.destroy());
+  const calendarState = () => ({ today, weekId, isOpenable });
+  const calendar = createCalendar({ panel: els.calendar, invoker: els.weekLabel, store, state: calendarState, navigate });
+  cleanups.add(() => calendar.destroy());
   // On phones the dates open the week strip instead (ui/weekstrip.js).
   // (?strip tries it with a mouse.)
-  const strip = els.calendar && (touch() || new URLSearchParams(location.search).has('strip')) && createWeekStrip({
+  const strip = (touch() || new URLSearchParams(location.search).has('strip')) && createWeekStrip({
     store,
-    state: () => ({ today, weekId, isOpenable }),
+    state: calendarState,
     // The open week straight from the page (no waiting), others from the store.
     getDoc: (id) => (id === weekId && page ? page.snapshot() : store.getWeek(id).then((r) => r.doc)),
     navigate,
@@ -281,7 +278,7 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
     els.weekLabel.removeAttribute('popovertarget');
     els.weekLabel.title = '';
     listen(els.weekLabel, 'click', () => strip.open());
-    cleanups.push(() => {
+    cleanups.add(() => {
       strip.destroy();
       els.weekLabel.setAttribute('popovertarget', els.calendar.id);
     });
@@ -318,9 +315,9 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
       navigate(shiftWeek(weekId, week));
     } else if (e.code === 'Period') {
       e.preventDefault();
-      calendar?.close();
+      calendar.close();
       navigate(currentWeek());
-    } else if (e.code === 'KeyJ' && calendar) {
+    } else if (e.code === 'KeyJ') {
       e.preventDefault();
       e.stopPropagation();
       calendar.toggle();
@@ -343,11 +340,10 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
 
   // -------------------------------------------------------------------------
   // Moving bullets to another day: ⌘⇧← bring to today, ⌘⇧→ push to next week
-  // (or the toolbar)
+  // (or on a phone, a swipe or drag and keep holding)
 
   let noticeTimer = null;
   function notify(message, ms = 2500) {
-    if (!els.notice) return;
     els.notice.textContent = message;
     els.notice.hidden = false;
     clearTimeout(noticeTimer);
@@ -396,12 +392,7 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
         slide.clear();
         return notify('Not moved: that week has unsaved changes on this device. Open it first.');
       }
-      for (let tries = 1; ; tries++) {
-        const put = await store.putWeek(target, addToTop(res.doc ?? emptyWeek(target), date, nodes), res.version);
-        if (put.ok) break;
-        if (tries === 3) throw new Error('that week keeps changing');
-        res = put; // someone else saved that week just now: add to theirs
-      }
+      await updateStoredWeek(target, res, (doc) => addToTop(doc, date, nodes));
     } catch (err) {
       console.warn('[journal] move to', date, err);
       slide.clear();
@@ -416,14 +407,24 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
 
   async function removeFromStoredWeek(id, ids) {
     try {
-      let res = await store.getWeek(id);
-      for (let tries = 1; res.doc && tries <= 3; tries++) {
-        const put = await store.putWeek(id, removeBullets(res.doc, ids), res.version);
-        if (put.ok) return;
-        res = put;
-      }
+      const res = await store.getWeek(id);
+      if (res.doc) await updateStoredWeek(id, res, (doc) => removeBullets(doc, ids));
     } catch (err) {
       console.warn('[journal] move: the original stays in', id, err);
+    }
+  }
+
+  /**
+   * Save `change(doc)` to a week that isn't open, starting from `res` (what
+   * getWeek gave). If someone else saved it meanwhile, apply the change to
+   * theirs instead; give up after three tries.
+   */
+  async function updateStoredWeek(id, res, change) {
+    for (let tries = 1; ; tries++) {
+      const put = await store.putWeek(id, change(res.doc ?? emptyWeek(id)), res.version);
+      if (put.ok) return;
+      if (tries === 3) throw new Error('that week keeps changing');
+      res = put;
     }
   }
 
@@ -468,7 +469,7 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
   };
   syncPolling();
   listen(document, 'visibilitychange', syncPolling);
-  cleanups.push(() => clearInterval(pollTimer));
+  cleanups.add(() => clearInterval(pollTimer));
 
   // Safety net: if focus has ended up outside the editors (on a button, the
   // page margin, the week label…) and you start typing, send the keystroke to
@@ -538,50 +539,29 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
 
   // -------------------------------------------------------------------------
 
-  function listen(target, type, fn, opts) {
-    target.addEventListener(type, fn, opts);
-    cleanups.push(() => target.removeEventListener(type, fn, opts));
-  }
-
   return {
     start: async () => {
-      const ok = await open(weekFromHash(), { focus: true });
+      const ok = await open(weekFromHash());
       if (ok) readyToType();
       return ok;
     },
     get page() { return page; },
     get saver() { return saver; },
-    get weekId() { return weekId; },
-    get today() { return today; },
     store,
-    navigate,
-    stepDay,
-    checkRollover,
-    refresh,
-    drafts,
-    bringToToday,
-    pushToNextWeek,
     notify,
     destroy() {
       token++;
       clearTimeout(draftTimer);
       saver?.dispose();
       page?.destroy();
-      cleanups.forEach((fn) => fn());
+      cleanups.runAll();
     },
   };
 }
 
-function text(s) {
-  const span = document.createElement('span');
-  span.textContent = s;
-  return span;
-}
-
 function button(label, onClick) {
-  const b = document.createElement('button');
+  const b = el('button', null, label);
   b.type = 'button';
-  b.textContent = label;
   b.addEventListener('click', onClick);
   return b;
 }

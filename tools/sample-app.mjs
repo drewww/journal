@@ -1,6 +1,7 @@
-// Shared by the README GIF scripts (tools/demo-gif.mjs, tools/calendar-gifs.mjs):
-// build and serve the app, open it on the made-up sample journal with the
-// clock fixed, record with Chromium's screencast, and write a GIF.
+// Shared by the README image scripts (tools/screenshots.mjs, tools/demo-gif.mjs,
+// tools/calendar-gifs.mjs): build and serve the app, open it on the made-up
+// sample journal with the clock fixed; for GIFs, record with Chromium's
+// screencast and write the frames out.
 //
 // Frames come from the screencast (pushed as the page repaints, with
 // timestamps), so a GIF plays at the speed things really ran. Needs

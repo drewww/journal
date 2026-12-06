@@ -11,7 +11,7 @@
 // `updated` is computed here: a bullet's `updated` is kept from the previous
 // saved version if its text and kind are unchanged, otherwise set to now.
 
-import { normalizeMarks } from '../editor/tree.js';
+import { normalizeMarks, textSpans } from '../editor/tree.js';
 
 export { SCHEMA_VERSION } from './format.js';
 
@@ -32,31 +32,17 @@ export function unescapeText(s) {
 const escapeAttr = (s) => escapeText(s).replace(/"/g, '&quot;');
 
 /**
- * Plain text cut where links and marks start and end, each piece with what
- * covers it, wrapped as nested spans: link outermost, then bold, then italic.
- * A span stays open across pieces while it continues, so text with only
- * links comes out the same as before bold / italic existed.
+ * Text with links and bold / italic as nested spans (editor/tree.js
+ * textSpans): link outermost, then bold, then italic. A span stays open
+ * across pieces while it continues, so text with only links comes out the
+ * same as before bold / italic existed.
  */
-function renderSpans(text, links = [], marks = [], { esc, open, close }) {
-  const clamp = (n) => Math.min(Math.max(n, 0), text.length);
-  const cuts = new Set([0, text.length]);
-  for (const r of [...links, ...marks]) {
-    if (r.to <= r.from) continue;
-    cuts.add(clamp(r.from));
-    cuts.add(clamp(r.to));
-  }
-  const points = [...cuts].sort((a, b) => a - b);
+function renderSpans(text, links, marks, { esc, open, close }) {
   const same = (a, b) => a.type === b.type && a.href === b.href;
   const stack = [];
   let out = '';
-  for (let i = 0; i < points.length - 1; i++) {
-    const from = points[i];
-    const to = points[i + 1];
-    const covers = (r) => r.from <= from && r.to >= to && r.to > r.from;
-    const want = [];
-    const link = links.find(covers);
-    if (link) want.push({ type: 'link', href: link.href });
-    for (const type of ['bold', 'italic']) if (marks.some((m) => m.type === type && covers(m))) want.push({ type });
+  for (const span of textSpans(text, links, marks)) {
+    const want = [...(span.href ? [{ type: 'link', href: span.href }] : []), ...span.styles.map((type) => ({ type }))];
     let keep = 0;
     while (keep < stack.length && keep < want.length && same(stack[keep], want[keep])) keep++;
     while (stack.length > keep) out += close(stack.pop());
@@ -64,7 +50,7 @@ function renderSpans(text, links = [], marks = [], { esc, open, close }) {
       out += open(w);
       stack.push(w);
     }
-    out += esc(text.slice(from, to));
+    out += esc(text.slice(span.from, span.to));
   }
   while (stack.length) out += close(stack.pop());
   return out;
@@ -73,7 +59,7 @@ function renderSpans(text, links = [], marks = [], { esc, open, close }) {
 const HTML_TAGS = { bold: 'strong', italic: 'em' };
 
 /** Plain text + links + bold / italic → stored HTML. */
-export function textToHTML(text, links = [], marks = []) {
+function textToHTML(text, links = [], marks = []) {
   return renderSpans(text, links, marks, {
     esc: escapeText,
     open: (s) => (s.type === 'link' ? `<a href="${escapeAttr(s.href)}">` : `<${HTML_TAGS[s.type]}>`),

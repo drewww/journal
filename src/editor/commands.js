@@ -212,7 +212,7 @@ export function hiddenDepth($pos) {
 }
 
 /** The first textblock on screen from $from in direction dir, as a caret at its near end; or null. */
-export function visibleTextblock($from, dir) {
+function visibleTextblock($from, dir) {
   const doc = $from.doc;
   let sel = Selection.findFrom($from, dir, true);
   while (sel instanceof TextSelection) {

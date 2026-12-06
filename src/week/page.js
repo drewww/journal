@@ -438,7 +438,6 @@ export function createWeekPage(root, { doc: week, today, onChange, scrollInsets,
 
   return {
     days,
-    weekId: week.week,
     selectedIds,
     moveToTopOf,
     removeBullets,

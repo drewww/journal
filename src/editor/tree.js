@@ -52,6 +52,33 @@ function setMarks(b, marks) {
   else delete b.marks;
 }
 
+/** The kinds of run kept in a bullet's `marks`. */
+export const STYLES = ['bold', 'italic'];
+
+/**
+ * A bullet's text cut wherever a link or a bold / italic run starts or ends:
+ * [{ from, to, href, styles }], href null outside links, styles in STYLES order.
+ */
+export function textSpans(text, links = [], marks = []) {
+  const clamp = (n) => Math.min(Math.max(n, 0), text.length);
+  const cuts = new Set([0, text.length]);
+  for (const r of [...links, ...marks]) {
+    cuts.add(clamp(r.from));
+    cuts.add(clamp(r.to));
+  }
+  const points = [...cuts].sort((a, b) => a - b);
+  return points.slice(0, -1).map((from, i) => {
+    const to = points[i + 1];
+    const covers = (r) => r.from <= from && r.to >= to;
+    return {
+      from,
+      to,
+      href: links.find(covers)?.href ?? null,
+      styles: STYLES.filter((type) => marks.some((m) => m.type === type && covers(m))),
+    };
+  });
+}
+
 /**
  * Bold / italic runs in one canonical form: non-empty, runs of a type that
  * touch or overlap merged, sorted by start then type.
@@ -101,7 +128,7 @@ export function flatten(tree, { visible = false } = {}) {
 export const visibleBullets = (tree) => flatten(tree, { visible: true });
 
 /** Does this bullet hide its children? */
-export const isCollapsed = (b) => !!b.collapsed && b.children.length > 0;
+const isCollapsed = (b) => !!b.collapsed && b.children.length > 0;
 
 function expand(b) {
   delete b.collapsed;

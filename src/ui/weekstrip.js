@@ -15,6 +15,7 @@
 import { calendarRows, relativeWeek, weeksBetween } from '../week/calendar.js';
 import { schematic } from '../week/schematic.js';
 import { weekIdOf, formatWeekRange } from '../week/dates.js';
+import { el, cleanupList } from './dom.js';
 
 const LOADING_AT_ONCE = 3;
 
@@ -47,11 +48,8 @@ export function createWeekStrip({ store, state, getDoc, navigate }) {
   let centered = null;
   let observer = null;
   let animating = false;
-  const cleanups = [];
-  const listen = (target, type, fn, opts) => {
-    target.addEventListener(type, fn, opts);
-    cleanups.push(() => target.removeEventListener(type, fn, opts));
-  };
+  const cleanups = cleanupList();
+  const { listen } = cleanups;
   const cardFor = (id) => cards.querySelector(`[data-week="${id}"]`);
 
   // -------------------------------------------------------------------------
@@ -269,12 +267,10 @@ export function createWeekStrip({ store, state, getDoc, navigate }) {
 
   return {
     open,
-    close,
-    get isOpen() { return !root.hidden; },
     destroy() {
       hide();
       cancelAnimationFrame(frame);
-      cleanups.forEach((fn) => fn());
+      cleanups.runAll();
       root.remove();
     },
   };
@@ -282,11 +278,4 @@ export function createWeekStrip({ store, state, getDoc, navigate }) {
 
 function shortDate(date) {
   return new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-}
-
-function el(tag, cls, text) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text != null) e.textContent = text;
-  return e;
 }

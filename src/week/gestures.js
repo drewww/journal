@@ -59,7 +59,7 @@ const ESCALATE = 600;   // ms at the end of a swipe before it becomes a send
 const op = (dir) => (dir > 0 ? indent : outdent);
 
 /** Indent (dir > 0) or outdent (dir < 0) the caret's bullet. Without dispatch: could it? */
-export function shiftBullet(view, dir, dispatch = view.dispatch) {
+function shiftBullet(view, dir, dispatch = view.dispatch) {
   const { state } = view;
   const cur = cursorInfo(state);
   if (!cur || isBlockSelection(state.selection)) return false;

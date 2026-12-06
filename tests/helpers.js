@@ -1,5 +1,7 @@
 // Test helpers: deterministic ids/clock and a compact outline notation.
 
+import { expect } from 'vitest';
+
 export function testCtx() {
   let n = 0;
   let t = 0;
@@ -54,3 +56,6 @@ export const trim = (s) => {
   const base = Math.min(...lines.map((l) => l.match(/^ */)[0].length));
   return lines.map((l) => l.slice(base)).join('\n');
 };
+
+/** A tree-op result's tree, compared as an outline (see show / trim). */
+export const expectTree = (res, expected) => expect(show(res.tree)).toBe(trim(expected));

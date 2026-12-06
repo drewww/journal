@@ -5,9 +5,9 @@
 //
 //   node tools/demo-gif.mjs        (builds the app first; needs ImageMagick)
 //
-// A grey dot shows where the finger is. Shared parts: tools/gif.mjs.
+// A grey dot shows where the finger is. Shared parts: tools/sample-app.mjs.
 import { devices } from '@playwright/test';
-import { serve, openApp, record, writeGif, pause } from './gif.mjs';
+import { serve, openApp, record, writeGif, pause } from './sample-app.mjs';
 
 const VIEWPORT = { width: 393, height: 490 }; // shown at 320 x 400 in the README
 

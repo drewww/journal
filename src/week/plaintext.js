@@ -10,15 +10,20 @@
 import { defaultKind } from '../editor/tree.js';
 
 export function forestToText(forest) {
-  const lines = [];
-  (function walk(list, depth) {
-    for (const b of list) {
-      const box = b.kind === 'open' ? '[ ] ' : b.kind === 'done' ? '[x] ' : '';
-      lines.push(`${'  '.repeat(depth)}- ${box}${b.text}`);
-      walk(b.children, depth + 1);
-    }
-  })(forest, 0);
-  return lines.join('\n');
+  return outlineLines(forest, (b) => b.text).join('\n');
+}
+
+/**
+ * Bullets as "- [ ] text" lines, two spaces per level; `textOf(bullet)`
+ * gives each one's text. Also the Markdown export's format (export/export.js).
+ */
+export function outlineLines(list, textOf, depth = 0, out = []) {
+  for (const b of list) {
+    const box = b.kind === 'open' ? '[ ] ' : b.kind === 'done' ? '[x] ' : '';
+    out.push(`${'  '.repeat(depth)}- ${box}${textOf(b)}`);
+    outlineLines(b.children, textOf, depth + 1, out);
+  }
+  return out;
 }
 
 const LINE = /^(\s*)(?:[-*•]\s+)?(?:\[( |x|X)\]\s+)?(.*)$/;

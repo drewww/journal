@@ -4,9 +4,7 @@ import {
   withKind, toggledTaskKind, toggledDoneKind, deleteBullets, insertBullets, locate, prependBullet,
   takeBullets, placeBullets,
 } from '../src/editor/tree.js';
-import { testCtx, outline, show, trim } from './helpers.js';
-
-const expectTree = (res, expected) => expect(show(res.tree)).toBe(trim(expected));
+import { testCtx, outline, show, expectTree } from './helpers.js';
 
 describe('splitBullet (Enter)', () => {
   it('splits mid-text into a new sibling of the default kind for its depth', () => {

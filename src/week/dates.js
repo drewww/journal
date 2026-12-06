@@ -8,7 +8,7 @@
 
 /* global __TIME_ZONE__ */
 export const DEFAULT_TIME_ZONE = 'America/Los_Angeles';
-export const TZ = typeof __TIME_ZONE__ === 'string' ? __TIME_ZONE__ : DEFAULT_TIME_ZONE;
+const TZ = typeof __TIME_ZONE__ === 'string' ? __TIME_ZONE__ : DEFAULT_TIME_ZONE;
 
 const DAY = 864e5;
 const toUTC = (date) => Date.parse(`${date}T12:00:00Z`);
