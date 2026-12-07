@@ -81,3 +81,18 @@ So they don't come back by accident:
 - **A "Later" list or backlog** outside the weeks.
 - **Markup in the text** such as `@next` tags.
 - **Wiki-style `[[page links]]`** and importing Logseq history.
+
+
+## Speculative futures
+
+ - Other "nouns" in the system than week.
+  - "Person" is an obvious one; a note per person. Maybe organized by month.
+    - Could do it purely as a virtual page, with markup on the items. @[name] to include it in the person page.
+  - "Meeting" is another. Pre-populate a day with the meetings as tasks.
+    - Nice to get to tick them off as you do meetings. Natural container for stuff happening in the meeting.
+    - Meetings generate tasks.
+- Exposing this data set for agents? Writing to tasks from an MCP or reading from them. Could be an interesting exploration of how that all works. 
+- There are the handful of cases I used the pages like a 360 review for someone, or an especially meaty project. The game dev projects sometimes used more complexity.
+  - This may just make more sense in text files, keeping journal tight.
+- Visualization and metadata over time.
+- Reminders? Alerts?
