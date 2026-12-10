@@ -125,6 +125,15 @@ test.describe('T4/T6 editing and undo', () => {
     for (let i = 0; i < 5; i++) await page.keyboard.press('ControlOrMeta+z');
     expect(await outline(page, 0)).toEqual(before);
   });
+
+  test('Mod-Backspace deletes the bullet under the caret, children and all', async ({ page }) => {
+    const before = await outline(page, 0);
+    await place(page, 0, 'level0', 3);
+    await page.keyboard.press('ControlOrMeta+Backspace');
+    expect(await outline(page, 0)).toEqual(before.filter((l) => !l.includes('level')));
+    await page.keyboard.press('ControlOrMeta+z');
+    expect(await outline(page, 0)).toEqual(before);
+  });
 });
 
 test.describe('T8 tasks', () => {
