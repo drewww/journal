@@ -88,13 +88,13 @@ column can be added and filled before any app change uses it.
   with a tool. **Never committed**: the repo is on GitHub, and a roster in a
   migration file would publish everyone's names.
 
-### Loading people: `npm run people`
+### Loading people: `npm --prefix server run people`
 
 Like the restore tool (server/tools/restore.mjs):
 
 ```
-npm run people -- ~/people.csv --remote     # the real database
-npm run people -- ~/people.csv --local      # the database for npm run dev:server
+npm --prefix server run people -- ~/people.csv --remote   # the real database
+npm --prefix server run people -- ~/people.csv --local    # the database for npm run dev:server
 ```
 
 - **Input:** a CSV (or TSV, as copied from a spreadsheet) with a header
@@ -110,11 +110,11 @@ npm run people -- ~/people.csv --local      # the database for npm run dev:serve
 - **It never deletes.** People who left stay, with their mentions.
 - **Dry run first:** it prints "214 rows: 198 new, 12 updated, 4
   unchanged; 3 skipped (no name)" and the first few of each, then asks
-  before writing. The writes go in as one SQL file (`wrangler d1 execute
-  --file`), so it's all or nothing.
+  before writing. If it stops partway, running it again finishes the job:
+  it matches whoever is already there.
 
 Renames, merges and deletions are also by hand for now: a line of SQL with
-`wrangler d1 execute`, or later small `npm run people` options.
+`wrangler d1 execute`, or later small options on the same tool.
 
 ### Server and storage
 
@@ -127,8 +127,8 @@ Renames, merges and deletions are also by hand for now: a line of SQL with
   list on start and again when the app comes back into view, and keeps it
   in memory.
 - **Backups and export:** the nightly GitHub backup and "Export
-  everything" include `people.json` (every row, every column); the restore
-  tool loads it back.
+  everything" include the people in `journal-export.json` (a `people` list,
+  every row, every column); the restore tool loads them back.
 
 ### Mentions in the text
 
@@ -247,7 +247,7 @@ that week.
 
 1. **The table and the tool (M).** Migration 0003, `GET` / `PUT
    /api/people`, `listPeople` / `addPerson` in both stores with contract
-   tests, `npm run people` with matching and a dry run, and people in
+   tests, the load tool with matching and a dry run, and people in
    backups, export and restore.
 2. **Mentions (M–L).** The mention in the schema, tree and stored format;
    the `@` autocomplete on desktop and phone, with ranking and "New

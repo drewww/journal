@@ -1,4 +1,4 @@
-// Restore weeks from an export file (docs/backup.md). Run it yourself:
+// Restore weeks and people from an export file (docs/backup.md). Run it yourself:
 //
 //   npm run restore -- path/to/journal-export.json --remote             add missing weeks
 //   npm run restore -- path/to/journal-export.json --remote --replace   overwrite weeks too
@@ -24,11 +24,11 @@ if (!file || !where) {
   process.exit(2);
 }
 
-const { sql, weeks } = restoreSQL(readFileSync(file, 'utf8'), { replace: args.includes('--replace') });
+const { sql, weeks, people } = restoreSQL(readFileSync(file, 'utf8'), { replace: args.includes('--replace') });
 const dir = mkdtempSync(join(tmpdir(), 'journal-restore-'));
 const sqlFile = join(dir, 'restore.sql');
 writeFileSync(sqlFile, sql);
-console.log(`Restoring ${weeks.length} weeks (${args.includes('--replace') ? 'overwriting' : 'only missing ones'}) ${where === '--remote' ? 'to the live database' : 'locally'}…`);
+console.log(`Restoring ${weeks.length} weeks and ${people} people (${args.includes('--replace') ? 'overwriting' : 'only missing ones'}) ${where === '--remote' ? 'to the live database' : 'locally'}…`);
 // The live database: your settings (journal.config.json). Local: the dev
 // database from the generic wrangler.jsonc.
 const res = where === '--remote'

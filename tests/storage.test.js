@@ -55,6 +55,13 @@ describe('export', () => {
     for (const { id, doc } of data.weeks) expect(doc).toEqual((await original.getWeek(id)).doc);
   });
 
+  it('exports the people too', async () => {
+    const s = await filledStore();
+    await s.addPerson({ id: 'p_ella000001', name: 'Ella' });
+    const data = JSON.parse((await exportAll(s, 'NOW')).json);
+    expect(data.people).toEqual(await s.listPeople());
+  });
+
   it('renders readable markdown, newest first, skipping empty days', () => {
     const md = weeksToMarkdown([sampleWeek('2026-W49', 'Call the bank re: wire &lt; $10k &amp; limits')]);
     expect(md).toBe([

@@ -8,7 +8,8 @@
     "set-password": "node tools/set-password.mjs",
     "restore": "node tools/restore.mjs",
     "backup:setup": "node tools/backup-setup.mjs",
-    "cf": "node tools/cf.mjs"
+    "cf": "node tools/cf.mjs",
+    "people": "node tools/people.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.171.0"
