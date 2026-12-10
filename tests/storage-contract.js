@@ -6,6 +6,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { InvalidWeekError } from '../src/week/format.js';
+import { InvalidPersonError } from '../src/people/people.js';
 
 const T = '2026-12-02T16:00:00.000Z';
 const node = (id, text, extra = {}) => ({
@@ -169,6 +170,52 @@ export function storageContract(name, makeStore) {
       for (const d of ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29']) doc.days[d] = day();
       await s.putWeek('2026-W48', doc, 0);
       expect((await s.getWeek('2026-W48')).doc).toEqual(doc);
+    });
+  });
+
+  describe(`people: ${name}`, () => {
+    it('starts with nobody', async () => {
+      const s = await makeStore();
+      expect(await s.listPeople()).toEqual([]);
+    });
+
+    it('adds people, and lists them by name ignoring case, with their times', async () => {
+      const s = await makeStore();
+      expect(await s.addPerson({ id: 'p_ella000001', name: 'ella Martinez' })).toEqual({ created: true });
+      expect(await s.addPerson({ id: 'p_sam0000001', name: '  Sam Lee ' })).toEqual({ created: true });
+      expect(await s.addPerson({ id: 'p_ada0000001', name: 'Ada Ng' })).toEqual({ created: true });
+      const people = await s.listPeople();
+      expect(people.map((p) => [p.id, p.name])).toEqual([
+        ['p_ada0000001', 'Ada Ng'], ['p_ella000001', 'ella Martinez'], ['p_sam0000001', 'Sam Lee'], // trimmed
+      ]);
+      for (const p of people) {
+        expect(p.createdAt).toMatch(/^\d{4}-\d\d-\d\dT/);
+        expect(p.updatedAt).toBe(p.createdAt);
+        expect(p.mergedInto).toBeNull();
+      }
+    });
+
+    it('adding an id that exists changes nothing (sending it twice is harmless)', async () => {
+      const s = await makeStore();
+      await s.addPerson({ id: 'p_priya00001', name: 'Priya' });
+      const before = await s.listPeople();
+      expect(await s.addPerson({ id: 'p_priya00001', name: 'Someone else' })).toEqual({ created: false });
+      expect(await s.listPeople()).toEqual(before);
+    });
+
+    it('rejects a bad id or an empty name, and adds nothing', async () => {
+      const s = await makeStore();
+      await expect(s.addPerson({ id: 'ella', name: 'Ella' })).rejects.toThrow(InvalidPersonError);
+      await expect(s.addPerson({ id: 'p_ella000001', name: '  ' })).rejects.toThrow(InvalidPersonError);
+      await expect(s.addPerson({ id: 'p_ella000001', name: 'x'.repeat(201) })).rejects.toThrow(InvalidPersonError);
+      expect(await s.listPeople()).toEqual([]);
+    });
+
+    it('never shares objects with the caller', async () => {
+      const s = await makeStore();
+      await s.addPerson({ id: 'p_ella000001', name: 'Ella' });
+      (await s.listPeople())[0].name = 'changed';
+      expect((await s.listPeople())[0].name).toBe('Ella');
     });
   });
 }

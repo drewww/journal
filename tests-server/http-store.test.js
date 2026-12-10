@@ -21,7 +21,18 @@ describe('server specifics', () => {
     await expect(store.getWeek('2026-W49')).rejects.toBeInstanceOf(UnauthorizedError);
     await expect(store.putWeek('2026-W49', sampleWeek(), 0)).rejects.toBeInstanceOf(UnauthorizedError);
     await expect(store.listWeeks()).rejects.toBeInstanceOf(UnauthorizedError);
-    expect(told).toBe(3);
+    await expect(store.listPeople()).rejects.toBeInstanceOf(UnauthorizedError);
+    await expect(store.addPerson({ id: 'p_ella000001', name: 'Ella' })).rejects.toBeInstanceOf(UnauthorizedError);
+    expect(told).toBe(5);
+  });
+
+  it('validates new people on the server too', async () => {
+    const fetch = await signedInFetch(url);
+    await reset(fetch);
+    const put = (id, body) => fetch(`${url}/api/people/${id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    expect((await put('nope', { name: 'Ella' })).status).toBe(400);
+    expect((await put('p_ella000001', { name: '' })).status).toBe(400);
+    expect((await put('p_ella000001', { name: 'Ella' })).status).toBe(200);
   });
 
   it('validates on the server too (not just in the client)', async () => {

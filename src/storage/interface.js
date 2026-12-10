@@ -15,6 +15,15 @@
 //
 //   listWeeks() → Promise<Array<{ id, version, updatedAt }>>   newest week first
 //
+//   listPeople() → Promise<Array<person>>   by name, ignoring case
+//       person = { id, name, createdAt, updatedAt, mergedInto, …later columns }
+//       (src/people/people.js)
+//
+//   addPerson({ id, name }) → Promise<{ created: boolean }>
+//       Creates a person. An id that already exists is left as it is
+//       (created: false), so sending the same new person twice is harmless.
+//       Invalid ones reject (InvalidPersonError).
+//
 //   getWeeks(ids: WeekId[]) → Promise<Array<{ id, doc: WeekDoc | null, version }>>
 //       Several weeks at once (search and export load them all), in the
 //       order asked; unsaved ones as in getWeek.

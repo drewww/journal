@@ -3,6 +3,7 @@
 //
 //   POST /api/login, POST /api/logout, POST /api/logout-all
 //   GET /api/weeks[?ids=…], GET|PUT /api/weeks/:id   (signed-in only)
+//   GET /api/people, PUT /api/people/:id   (signed-in only)
 //   GET /api/backup (status), POST /api/backup (back up now)   (signed-in only)
 //
 // Plus the nightly backup to GitHub (cron trigger in wrangler.jsonc; backup.js).
@@ -10,6 +11,7 @@
 
 import { login, logout, logoutAll, currentSession, renewedCookie } from './auth.js';
 import { listWeeks, getWeeks, getWeek, putWeek } from './weeks.js';
+import { listPeople, addPerson } from './people.js';
 import { runBackup, backupStatus } from './backup.js';
 
 const json = (body, status = 200) => Response.json(body, { status });
@@ -66,12 +68,16 @@ async function signedIn(request, env, route, pathname) {
   if (week && request.method === 'GET') return await getWeek(env, decodeURIComponent(week[1]));
   if (week && request.method === 'PUT') return await putWeek(env, decodeURIComponent(week[1]), request);
 
+  if (route === 'GET /api/people') return await listPeople(env);
+  const person = pathname.match(/^\/api\/people\/([^/]+)$/);
+  if (person && request.method === 'PUT') return await addPerson(env, decodeURIComponent(person[1]), request);
+
   if (route === 'GET /api/backup') return json(await backupStatus(env));
   if (route === 'POST /api/backup') return json(await runBackup(env));
 
   if (env.ALLOW_TEST_RESET === '1') {
     if (route === 'POST /api/test/reset') {
-      await env.DB.batch(['weeks', 'login_failures', 'backup_status'].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+      await env.DB.batch(['weeks', 'people', 'login_failures', 'backup_status'].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
       return json({ ok: true });
     }
     if (route === 'POST /api/test/age-sessions') { // as if last used two days ago
