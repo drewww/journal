@@ -54,9 +54,9 @@ export function buildKeymap(nav) {
     Enter: C.enter,
     'Shift-Enter': C.enter,
     // Word/line deletes act like Backspace/Delete at bullet edges (and fall
-    // through to the browser mid-text).
+    // through to the browser mid-text). ⌘Backspace deletes the whole bullet.
     Backspace: C.backspace,
-    'Mod-Backspace': C.backspace,
+    'Mod-Backspace': C.deleteBullet,
     'Alt-Backspace': C.backspace,
     'Ctrl-h': C.backspace,
     Delete: C.del,

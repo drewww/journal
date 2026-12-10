@@ -19,6 +19,7 @@ const SHORTCUTS = [
     ['Tab', 'Indent'],
     ['Shift Tab', 'Outdent'],
     ['Backspace', 'At the start of a bullet: join it to the one above'],
+    ['Mod Backspace', 'Delete the bullet (with its children), or the selected bullets'],
     ['Mod Z', 'Undo'],
     ['Mod Shift Z', 'Redo'],
     ['Mod B', 'Bold'],
