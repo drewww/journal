@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { TextSelection } from 'prosemirror-state';
-import { createPeopleDirectory, fits, rank, shortName } from '../src/people/directory.js';
+import { createPeopleDirectory, fits, rank, shortName, matchScore } from '../src/people/directory.js';
 import { createMemoryStore } from '../src/storage/memory.js';
 import { createDayState } from '../src/editor/editor.js';
 import { posForCursor, docToTree } from '../src/editor/convert.js';
@@ -102,5 +102,29 @@ describe('Backspace and mentions', () => {
     expect(C.backspace(inside, () => {})).toBe(false); // left to the browser: one character
     const after = stateWith('hi Ella x', [{ from: 3, to: 7, person: 'p_ella000001' }], 9);
     expect(C.backspace(after, () => {})).toBe(false);
+  });
+});
+
+describe('people in ⌘K', () => {
+  it('scores: exactly a name, nickname or short name; the name starts with it; another word does', () => {
+    expect(matchScore(ELLA, 'ella')).toBe(4);
+    expect(matchScore(ALEX, 'alex')).toBe(4);
+    expect(matchScore(ELLA, 'Ella Martinez')).toBe(4);
+    expect(matchScore(ELLA, 'ella m')).toBe(3);
+    expect(matchScore(ELLA, 'e')).toBe(3);
+    expect(matchScore(ELLA, 'mart')).toBe(2);
+    expect(matchScore(ELLA, 'm')).toBe(0); // one letter: only the start of the name
+    expect(matchScore(ELLA, 'artinez')).toBe(0);
+    expect(matchScore(ELLA, '')).toBe(0);
+  });
+
+  it('best matches first, then people mentioned lately, then by name; at most three', async () => {
+    const people = [person('p_sam0000001', 'Sam Lee'), person('p_samo000001', 'Sam Ortiz'), person('p_samantha01', 'Samantha Green'), person('p_ross000001', 'Ross Samuels'), ELLA];
+    const d = createPeopleDirectory({ store: createMemoryStore({ people }) });
+    await d.load();
+    expect(d.best('sam').map((p) => p.name)).toEqual(['Sam Lee', 'Sam Ortiz', 'Samantha Green']);
+    expect(d.best('sam', new Map([['p_samo000001', '2026-12-01']])).map((p) => p.name)).toEqual(['Sam Ortiz', 'Sam Lee', 'Samantha Green']);
+    expect(d.best('sam', new Map(), 10).map((p) => p.name)).toEqual(['Sam Lee', 'Sam Ortiz', 'Samantha Green', 'Ross Samuels']);
+    expect(d.best('zzz')).toEqual([]);
   });
 });

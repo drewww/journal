@@ -1,7 +1,7 @@
 // Touch-device checks (emulated phone in Chromium): checkbox taps, the
 // toolbar in the bar at the top, and starting a new bullet without precise caret placement.
 import { test, expect } from '@playwright/test';
-import { seed, cursor, outline, place, WEEK, person } from './fixture.js';
+import { seed, cursor, outline, place, WEEK, person, b } from './fixture.js';
 
 test.beforeEach(({ page }) => seed(page));
 
@@ -739,4 +739,19 @@ test('mentions on a phone: tapping a name in the list puts it in, and the keyboa
   await expect(page.locator('.day').nth(2).locator('.mention')).toHaveText('Elliot');
   const c = await cursor(page);
   expect([c.focused, c.text]).toEqual([true, 'second of Monday with Elliot ']);
+});
+
+test('a person’s page on a phone: tapping a mention opens it, and the toolbar acts on the card you’re in', async ({ page }) => {
+  const w = structuredClone(WEEK);
+  w.days['2026-11-30'] = [b('[ ] Meet with <span data-person="p_ella000001">Ella</span>', [b('notes')])];
+  await seed(page, { weeks: { '2026-W49': w }, people: [person('p_ella000001', 'Ella Martinez')] });
+  await page.locator('.day').nth(2).locator('.mention').tap();
+  const view = page.locator('#person-view');
+  await expect(view.locator('.person-name')).toHaveText('Ella Martinez');
+  await view.locator('.person-card p', { hasText: 'notes' }).tap();
+  await page.getByRole('button', { name: 'Task / note' }).tap();
+  await expect(view.locator('.person-card li.bullet').nth(1)).toHaveAttribute('data-kind', 'open');
+  await view.locator('.person-back').tap();
+  await expect(view).toBeHidden();
+  await expect(page.locator('.day').nth(2).locator('li.bullet').nth(1)).toHaveAttribute('data-kind', 'open');
 });

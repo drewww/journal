@@ -48,6 +48,7 @@ const els = {
   calendar: $('calendar'),
   search: $('search'),
   searchView: $('search-view'),
+  personView: $('person-view'),
   prev: $('prev-week'),
   next: $('next-week'),
   thisWeek: $('this-week'),
@@ -161,8 +162,8 @@ if (touch) {
   document.body.classList.add('has-toolbar');
   const dock = document.querySelector('.dock');
   const toolbar = createToolbar({
-    getView: () => app.page?.activeView(),
-    getPage: () => app.page,
+    getView: () => app?.activeView(),
+    getPage: () => (app?.personOpen ? null : app?.page), // moving between days: the week page only
   });
   dock.prepend(toolbar);
   document.body.prepend(dock);

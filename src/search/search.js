@@ -76,7 +76,7 @@ export function matchRanges(text, query) {
  *   liveDoc  () => the open week's doc (or null)
  */
 export function createSearchIndex({ store, liveDoc = () => null }) {
-  const weeks = new Map(); // id → { version, entries }
+  const weeks = new Map(); // id → { version, doc, entries }
   let loading = null;
 
   async function update() {
@@ -86,7 +86,7 @@ export function createSearchIndex({ store, liveDoc = () => null }) {
     const stale = list.filter((w) => weeks.get(w.id)?.version !== w.version).map((w) => w.id);
     if (!stale.length) return;
     for (const { id, doc, version } of await store.getWeeks(stale)) {
-      weeks.set(id, { version, entries: doc ? bulletsOf(doc) : [] });
+      weeks.set(id, { version, doc, entries: doc ? bulletsOf(doc) : [] });
     }
   }
 
@@ -97,6 +97,10 @@ export function createSearchIndex({ store, liveDoc = () => null }) {
       return loading;
     },
     get loaded() { return weeks.size > 0; },
+    /** The saved weeks loaded so far: [{ id, version, doc }] (doc may be null). */
+    weeks() {
+      return [...weeks.entries()].map(([id, w]) => ({ id, version: w.version, doc: w.doc }));
+    },
     /** Every bullet of the weeks loaded so far (not the open week). */
     entries() {
       return [...weeks.values()].flatMap((w) => w.entries);

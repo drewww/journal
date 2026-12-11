@@ -5,12 +5,16 @@
 // Going to a match opens its week with the bullet flashing (week/page.js
 // reveal). The matching itself is search/search.js.
 //
+// People who match the search well come first, with a person icon; choosing
+// one opens their page. A search starting with @ lists only people.
+//
 //   palette    the popover element (#search)
 //   view       the results view element (#search-view), in place of the week
 //   index      search/search.js createSearchIndex
 //   today      () => today's date
 //   goTo       (match) => opens its week and reveals the bullet
 //   backToWeek () => focus back in the week page (leaving the results view)
+//   people     { find(query) → [person], open(id) } (optional)
 
 import { matchRanges } from '../search/search.js';
 import { formatShortDate, formatDayHeader } from '../week/dates.js';
@@ -19,7 +23,7 @@ import { el, cleanupList } from './dom.js';
 const PALETTE_ROWS = 8;
 const VIEW_LIMIT = 500; // more would be slow to draw, and too many to read
 
-export function createSearch({ palette, view, index, today, goTo, backToWeek }) {
+export function createSearch({ palette, view, index, today, goTo, backToWeek, people = null }) {
   const cleanups = cleanupList();
   const { listen } = cleanups;
   let query = '';
@@ -41,20 +45,30 @@ export function createSearch({ palette, view, index, today, goTo, backToWeek }) 
 
   const isOpen = () => palette.matches(':popover-open');
 
+  const onlyPeople = () => query.trim().startsWith('@');
+
   function renderPalette() {
-    const all = index.search(query);
-    shown = all.slice(0, PALETTE_ROWS);
+    const persons = (people?.find(query) ?? []).map((person) => ({ person }));
+    const all = onlyPeople() ? [] : index.search(query);
+    shown = [...persons, ...all.slice(0, Math.max(PALETTE_ROWS - persons.length, 0))];
     chosen = Math.min(chosen, shown.length - 1);
     list.replaceChildren(...shown.map((m, i) => {
-      const li = el('li', 'search-row');
+      const li = el('li', m.person ? 'search-row search-person' : 'search-row');
       li.id = `search-row-${i}`;
       li.setAttribute('role', 'option');
       li.dataset.index = i;
-      li.append(marker(m), hitText(m, query, 'search-text'), el('span', 'search-date', formatShortDate(m.date, today())));
+      if (m.person) {
+        const detail = [m.person.title, m.person.team].filter(Boolean).join(' · ');
+        li.append(personIcon(), hitText({ text: m.person.name, kind: 'note' }, query.replace(/^\s*@/, ''), 'search-text'),
+          el('span', 'search-date', detail || 'Person'));
+      } else {
+        li.append(marker(m), hitText(m, query, 'search-text'), el('span', 'search-date', formatShortDate(m.date, today())));
+      }
       return li;
     }));
     showChosen();
-    foot.textContent = !query.trim() ? 'Search every week'
+    foot.textContent = onlyPeople() ? (persons.length ? '↵ open their page' : 'Nobody by that name')
+      : !query.trim() ? 'Search every week'
       : status === 'loading' && !index.loaded ? 'Loading weeks…'
       : !all.length ? (status === 'error' ? 'No matches (couldn’t load every week)' : 'No matches')
       : `↵ all ${all.length} ${all.length === 1 ? 'match' : 'matches'}${status === 'error' ? ' (couldn’t load every week)' : ''}`;
@@ -90,6 +104,7 @@ export function createSearch({ palette, view, index, today, goTo, backToWeek }) 
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (chosen >= 0) choose(shown[chosen]);
+      else if (onlyPeople()) choose(shown[0]);
       else if (query.trim()) showView();
     }
   });
@@ -153,7 +168,8 @@ export function createSearch({ palette, view, index, today, goTo, backToWeek }) 
     returnTo = null; // going to the match puts the caret there
     close();
     hideView({ focus: false });
-    goTo(match);
+    if (match.person) people.open(match.person.id);
+    else goTo(match);
   }
 
   // -------------------------------------------------------------------------
@@ -291,6 +307,14 @@ function searchInput(controls) {
   input.setAttribute('aria-controls', controls);
   input.setAttribute('aria-expanded', 'true');
   return input;
+}
+
+/** A small outline of a person, for people in the list. */
+function personIcon() {
+  const s = el('span', 'search-person-icon');
+  s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="5.2" r="2.7"/><path d="M2.8 14c.6-2.8 2.7-4.4 5.2-4.4s4.6 1.6 5.2 4.4"/></svg>';
+  return s;
 }
 
 /** A bullet's dot or checkbox, small. */

@@ -48,7 +48,7 @@ const SHORTCUTS = [
     ['Mod ]', 'Next week'],
     ['Mod .', 'Back to this week'],
     ['Mod J', 'Jump to a week (the calendar; also: click the dates at the top)'],
-    ['Mod K', 'Search every week (Enter: all the matches)'],
+    ['Mod K', 'Search every week and everyone (Enter: all the matches; start with @ for people)'],
     ['Mod /', 'Show these shortcuts'],
   ]],
   ['Mouse & touch', [
@@ -56,6 +56,7 @@ const SHORTCUTS = [
     ['Click a checkbox', 'Mark done / not done'],
     ['Click the ▸ arrow', 'Collapse / expand a bullet’s children'],
     ['Click a link', 'Open it in a new tab'],
+    ['Click a name', 'Their page: every bullet that mentions them, editable there (Esc: back)'],
     ['Double-tap a bullet', 'Cursor to the start of it (touch)'],
   ]],
 ];

@@ -9,8 +9,10 @@
 // with nobody matching, it stays open only while what's typed looks like a
 // name ("@Zed Ortiz", for a new person); ordinary words close it.
 //
+// Clicking or tapping a mention of someone known opens their page.
+//
 // Where the people come from is set once by the app (setPeopleSource):
-//   { loaded, get(id), match(query), add(name), shortName(person) }
+//   { loaded, get(id), match(query), add(name), shortName(person), open(id) }
 // Without it (as in most unit tests) @ is just a character.
 
 import { Plugin, PluginKey, TextSelection } from 'prosemirror-state';
@@ -140,11 +142,32 @@ export const mentionPlugin = new Plugin({
         if (mentionKey.getState(view.state).active) close(view);
         return false;
       },
+      // A press on a mention doesn't place the caret; the click that follows
+      // opens the person's page (as a link opens). Its text is still reached
+      // with the arrow keys.
+      mousedown(view, event) {
+        if (!knownMentionAt(event)) return false;
+        event.preventDefault();
+        return true;
+      },
+      click(view, event) {
+        const id = knownMentionAt(event);
+        if (!id) return false;
+        event.preventDefault();
+        people.open?.(id);
+        return true;
+      },
     },
   },
 
   view: (view) => new MentionList(view),
 });
+
+/** The person id of a known mention the event is on, or null. */
+function knownMentionAt(event) {
+  const id = event.target.closest?.('[data-person]')?.dataset.person;
+  return id && people?.get(id) ? id : null;
+}
 
 /** The list under (or above) the @, drawn over the page. */
 class MentionList {

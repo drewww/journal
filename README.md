@@ -18,8 +18,10 @@ A personal weekly journal that works like a paper notebook. Each week is a page,
   - Checking a task off gets a small animation.
   - ⌘B and ⌘I for bold and italic, and paste a URL over text to link it.
   - Type `@` to mention someone: pick them from the list, or add a new
-    person on the spot. (A spreadsheet of people can be loaded too:
-    `npm --prefix server run people`.)
+    person on the spot. Click a name for their page: every bullet that
+    mentions them, by month, editable right there. On a laptop they're in
+    ⌘K too (start with `@` for people only). A spreadsheet of people can be
+    loaded with `npm --prefix server run people`.
   - Collapse a bullet's children with the arrow beside it, or ⌘;. Collapsed
     bullets stay collapsed on every device.
 - **Moving things.**

@@ -6,6 +6,7 @@
 //                       also resends people added while the server was out of reach
 //   get(id)             a person, following merges; null if unknown
 //   match(query, dates) up to `limit` people for what's typed after @
+//   best(query, dates)  people who match a search (⌘K) well, best first
 //   add(name)           a new person, usable at once; saved in the background
 //   shortName(person)   the text a mention inserts: nickname, else the first word of the name
 //   loaded              true once the list has arrived
@@ -42,6 +43,21 @@ export function rank(people, dates = new Map()) {
     if (da !== db) return da < db ? 1 : -1;
     return byName(a, b);
   });
+}
+
+/**
+ * How well a search fits someone: 4 exactly their name, short name or
+ * nickname; 3 their name starts with it; 2 another word of their name or
+ * nickname does (two letters at least); 0 not a good match.
+ */
+export function matchScore(person, query) {
+  const q = query.trim().toLowerCase();
+  if (!q) return 0;
+  const names = [person.name, person.nickname, shortName(person)].filter(Boolean).map((n) => n.trim().toLowerCase());
+  if (names.includes(q)) return 4;
+  if (person.name.toLowerCase().startsWith(q)) return 3;
+  if (q.length >= 2 && names.some((n) => n.split(/[\s-]+/).some((w) => w.startsWith(q)))) return 2;
+  return 0;
 }
 
 export function createPeopleDirectory({ store, now = () => new Date().toISOString() }) {
@@ -90,6 +106,12 @@ export function createPeopleDirectory({ store, now = () => new Date().toISOStrin
     match(query, dates, limit = MATCH_LIMIT) {
       const q = query.trim().toLowerCase();
       return rank(all().filter((p) => !p.mergedInto && fits(p, q)), dates).slice(0, limit);
+    },
+
+    best(query, dates = new Map(), limit = 3) {
+      const scored = all().filter((p) => !p.mergedInto).map((p) => ({ p, score: matchScore(p, query) })).filter((x) => x.score);
+      const order = new Map(rank(scored.map((x) => x.p), dates).map((p, i) => [p.id, i]));
+      return scored.sort((a, b) => b.score - a.score || order.get(a.p.id) - order.get(b.p.id)).slice(0, limit).map((x) => x.p);
     },
 
     add(name) {

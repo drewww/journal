@@ -449,6 +449,8 @@ html, body {
   cursor: pointer;
 }
 .search-row[data-chosen] { background: var(--select); }
+.search-person-icon { flex: none; display: inline-flex; width: 14px; color: var(--accent); align-self: center; }
+.search-person .search-text { font-weight: 550; }
 .search-row .search-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-date { flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .search-foot {
@@ -478,6 +480,7 @@ html, body {
 .search-marker[data-kind="done"] { background: var(--green); border-color: var(--green); }
 
 body.searching .weeknav, body.searching #week { display: none; }
+body.person-open .weeknav, body.person-open #week, body.person-open .search-view { display: none; }
 .search-view[hidden] { display: none; }
 .search-view-head {
   display: flex;
@@ -718,6 +721,58 @@ button.link {
 .mention-name { overflow: hidden; text-overflow: ellipsis; }
 .mention-detail { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 .mention-new .mention-name { color: var(--muted); }
+
+/* --- a person's page (ui/person.js), in the week page's place ------------- */
+
+.person-view[hidden] { display: none; }
+.ProseMirror .mention:not(.mention-unknown) { cursor: pointer; }
+.person-head { margin: 8px 0 6px; }
+.person-back {
+  font: inherit; font-size: 13px;
+  padding: 4px 10px;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--faint);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.person-back:hover { color: var(--ink); }
+.person-name { margin: 18px 0 0; font: 600 26px/1.2 var(--font-heading); }
+.person-detail { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.person-note { margin: 18px 0; color: var(--muted); }
+.person-month {
+  margin: 30px 0 2px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--faint);
+  font: 600 19px/1.3 var(--font-heading);
+}
+.person-day {
+  display: block;
+  margin: 14px 0 2px;
+  padding: 0;
+  font: 600 14px/1.3 var(--font-heading);
+  color: var(--muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.person-day:hover { color: var(--ink); }
+.person-card + .person-card { margin-top: 6px; }
+.person-path {
+  margin-left: 24px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.person-conflict {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin: 10px 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--warn) 22%, transparent);
+  font-size: 14px;
+}
+.person-conflict button { font: inherit; font-size: 13px; padding: 3px 10px; border-radius: 6px; border: 1px solid var(--faint); background: var(--paper); color: var(--ink); cursor: pointer; }
 @media (pointer: coarse) {
   .mention-row { padding: 11px 12px; font-size: 16px; } /* thumbs */
 }
