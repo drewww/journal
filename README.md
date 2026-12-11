@@ -51,7 +51,7 @@ Jump to any week or check the calendar quickly without changing apps.
 
 ## Search
 
-On a laptop, ⌘K searches every week. Matching bullets appear as you type, newest first, each with its date. Pick one with the arrows or a click to go to its week with that bullet highlighted. Press Enter to see every match, grouped by day. Search runs in the browser: the first search loads every week, and later ones load only the weeks that changed.
+On a laptop, ⌘K searches every week. Matching bullets appear as you type, newest first, each with its date (and matching people above them). Enter goes to the top one; pick another with the arrows or a click. Its week opens with that bullet highlighted. Press ⌘Enter to see every match, grouped by day. Search runs in the browser: the first search loads every week, and later ones load only the weeks that changed.
 
 ## How it's built
 

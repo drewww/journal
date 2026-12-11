@@ -73,7 +73,6 @@ test('nobody fits: "New person" makes them (any case, across spaces), and the me
   await page.keyboard.press('ControlOrMeta+k');
   await page.keyboard.type('zed');
   await expect(page.locator('#search .search-person .search-text')).toHaveText(['Zed Ortiz']);
-  await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(page.locator('#person-view .person-name')).toHaveText('Zed Ortiz');
   await expect(page.locator('#person-view .person-card p')).toHaveText(['first of Monday and Zed today']);

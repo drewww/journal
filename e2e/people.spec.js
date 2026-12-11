@@ -110,8 +110,8 @@ test('⌘K: people who match well come first, with an icon; Enter on one opens t
   await expect(rows.first().locator('.search-text')).toHaveText('Ella Martinez');
   await expect(rows.first().locator('.search-date')).toHaveText('Engineering Manager · Platform');
   await expect(rows.nth(1).locator('.search-text')).toHaveText('Meet with Ella'); // then bullets
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Enter');
+  await expect(rows.first()).toHaveAttribute('data-chosen', '');
+  await page.keyboard.press('Enter'); // the top one
   await expect(view(page).locator('.person-name')).toHaveText('Ella Martinez');
 });
 

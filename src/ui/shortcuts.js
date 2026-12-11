@@ -48,7 +48,7 @@ const SHORTCUTS = [
     ['Mod ]', 'Next week'],
     ['Mod .', 'Back to this week'],
     ['Mod J', 'Jump to a week (the calendar; also: click the dates at the top)'],
-    ['Mod K', 'Search every week and everyone (Enter: all the matches; start with @ for people)'],
+    ['Mod K', 'Search every week and everyone (Enter: the top one; Mod Enter: all the matches; @ for people)'],
     ['Mod /', 'Show these shortcuts'],
   ]],
   ['Mouse & touch', [

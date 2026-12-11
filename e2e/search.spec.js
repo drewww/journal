@@ -31,7 +31,7 @@ test('⌘K lists matches newest first with dates; Escape puts the cursor back', 
   await expect(rows(page).locator('.search-text')).toHaveText(['pack for the dentist trip', 'Book the dentist', 'dentist forms']);
   await expect(rows(page).locator('.search-date')).toHaveText(['Tue, Nov 3', 'Tue, Sep 29', 'Tue, Sep 29']);
   await expect(rows(page).first().locator('mark')).toHaveText('dentist');
-  await expect(page.locator('.search-foot')).toHaveText('↵ all 3 matches');
+  await expect(page.locator('.search-foot')).toHaveText(/^↵ open · (⌘|Ctrl\+)↵ all 3 matches$/);
   // The open week is searched too, edits included.
   await page.keyboard.press('Backspace');
   await page.keyboard.type('zzz');
@@ -42,10 +42,9 @@ test('⌘K lists matches newest first with dates; Escape puts the cursor back', 
   await expect(page.locator('.ProseMirror').first()).toBeFocused();
 });
 
-test('arrows and Enter go to a match, opening any collapsed bullets around it', async ({ page }) => {
+test('the top match is chosen; Enter goes to it, opening any collapsed bullets around it', async ({ page }) => {
   await page.keyboard.press('ControlOrMeta+k');
   await page.keyboard.type('pack dentist');
-  await page.keyboard.press('ArrowDown');
   await expect(rows(page).first()).toHaveAttribute('data-chosen', '');
   await page.keyboard.press('Enter');
   await expect(palette(page)).toBeHidden();
@@ -56,10 +55,15 @@ test('arrows and Enter go to a match, opening any collapsed bullets around it', 
   expect(await cursor(page)).toMatchObject({ text: 'pack for the dentist trip', offset: 0, focused: true });
 });
 
-test('Enter shows every match by day; clicking one goes there', async ({ page }) => {
+test('↓ chooses the next match; ⌘Enter shows every match by day; clicking one goes there', async ({ page }) => {
   await page.keyboard.press('ControlOrMeta+k');
   await page.keyboard.type('dentist');
-  await page.keyboard.press('Enter');
+  await expect(rows(page).first()).toHaveAttribute('data-chosen', '');
+  await page.keyboard.press('ArrowDown');
+  await expect(rows(page).nth(1)).toHaveAttribute('data-chosen', '');
+  await expect(rows(page).first()).not.toHaveAttribute('data-chosen', '');
+  await expect(page.locator('#search .search-foot')).toHaveText(/^↵ open · (⌘|Ctrl\+)↵ all 3 matches$/);
+  await page.keyboard.press('ControlOrMeta+Enter');
   const view = page.locator('#search-view');
   await expect(view).toBeVisible();
   await expect(palette(page)).toBeHidden();
@@ -79,7 +83,7 @@ test('Enter shows every match by day; clicking one goes there', async ({ page })
   // ⌘K again: the last search, ready to see again or type over.
   await page.keyboard.press('ControlOrMeta+k');
   await expect(page.locator('#search .search-input')).toHaveValue('dentist forms');
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('ControlOrMeta+Enter');
   await expect(view).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(view).toBeHidden();

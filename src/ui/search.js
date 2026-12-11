@@ -1,7 +1,8 @@
 // Search (desktop only): ⌘K opens a palette that lists matching bullets as
-// you type, newest first, each with its date. ↑/↓ choose one and Enter or a
-// click goes to it; Enter with none chosen shows every match in the results
-// view, which takes the week page's place until Escape (or "Back to week").
+// you type, newest first, each with its date. The top one is chosen; ↑/↓
+// choose another, and Enter or a click goes to it. ⌘Enter shows every match
+// in the results view, which takes the week page's place until Escape (or
+// "Back to week").
 // Going to a match opens its week with the bullet flashing (week/page.js
 // reveal). The matching itself is search/search.js.
 //
@@ -21,6 +22,7 @@ import { formatShortDate, formatDayHeader } from '../week/dates.js';
 import { el, cleanupList } from './dom.js';
 
 const PALETTE_ROWS = 8;
+const MOD = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || globalThis.navigator?.userAgent || '') ? '⌘' : 'Ctrl+';
 const VIEW_LIMIT = 500; // more would be slow to draw, and too many to read
 
 export function createSearch({ palette, view, index, today, goTo, backToWeek, people = null }) {
@@ -40,7 +42,7 @@ export function createSearch({ palette, view, index, today, goTo, backToWeek, pe
   palette.replaceChildren(input, list, foot);
 
   let shown = []; // matches in the palette
-  let chosen = -1; // index into `shown`, -1 = none
+  let chosen = 0; // index into `shown` (the top one unless ↑/↓ moved it); -1 = none shown
   let status = ''; // 'loading' | 'error' | ''
 
   const isOpen = () => palette.matches(':popover-open');
@@ -51,7 +53,7 @@ export function createSearch({ palette, view, index, today, goTo, backToWeek, pe
     const persons = (people?.find(query) ?? []).map((person) => ({ person }));
     const all = onlyPeople() ? [] : index.search(query);
     shown = [...persons, ...all.slice(0, Math.max(PALETTE_ROWS - persons.length, 0))];
-    chosen = Math.min(chosen, shown.length - 1);
+    chosen = shown.length ? Math.min(Math.max(chosen, 0), shown.length - 1) : -1;
     list.replaceChildren(...shown.map((m, i) => {
       const li = el('li', m.person ? 'search-row search-person' : 'search-row');
       li.id = `search-row-${i}`;
@@ -71,7 +73,7 @@ export function createSearch({ palette, view, index, today, goTo, backToWeek, pe
       : !query.trim() ? 'Search every week'
       : status === 'loading' && !index.loaded ? 'Loading weeks…'
       : !all.length ? (status === 'error' ? 'No matches (couldn’t load every week)' : 'No matches')
-      : `↵ all ${all.length} ${all.length === 1 ? 'match' : 'matches'}${status === 'error' ? ' (couldn’t load every week)' : ''}`;
+      : `↵ open · ${MOD}↵ all ${all.length} ${all.length === 1 ? 'match' : 'matches'}${status === 'error' ? ' (couldn’t load every week)' : ''}`;
   }
 
   function showChosen() {
@@ -86,11 +88,17 @@ export function createSearch({ palette, view, index, today, goTo, backToWeek, pe
 
   listen(input, 'input', () => {
     query = input.value;
-    chosen = -1;
+    chosen = 0;
     renderPalette();
   });
 
   listen(palette, 'keydown', (e) => {
+    // ⌘Enter: every match, in the results view.
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.altKey) {
+      e.preventDefault();
+      if (query.trim() && !onlyPeople()) showView();
+      return;
+    }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -104,8 +112,6 @@ export function createSearch({ palette, view, index, today, goTo, backToWeek, pe
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (chosen >= 0) choose(shown[chosen]);
-      else if (onlyPeople()) choose(shown[0]);
-      else if (query.trim()) showView();
     }
   });
 
@@ -142,10 +148,10 @@ export function createSearch({ palette, view, index, today, goTo, backToWeek, pe
     }
     if (isOpen()) return;
     palette.showPopover();
-    input.value = query; // the last search, selected: type over it, or ↵ to see it again
+    input.value = query; // the last search, selected: type over it, or ⌘↵ to see it all again
     input.focus();
     input.select();
-    chosen = -1;
+    chosen = 0;
     load();
   }
 
