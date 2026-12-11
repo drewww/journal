@@ -23,19 +23,19 @@ describe('npm run people', () => {
       execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'journal', '--local', '--persist-to', persist], { cwd: serverDir, env, stdio: 'ignore' });
       d1("INSERT INTO people (id, name, created_at, updated_at) VALUES ('p_priya00001', 'Priya', 'T', 'T')"); // made in the app
 
-      writeFileSync(sheet, "Name\tTitle\nElla Martinez\tStaff Engineer\nSam O'Neil\tPM\nPriya Shah\tDesigner\n");
+      writeFileSync(sheet, "Name\tTeam\nElla Martinez\tPlatform\nSam O'Neil\tGrowth\nPriya Shah\tDesign\n");
       let out = load();
       expect(out).toContain('3 people in the sheet: 2 new, 1 updated, 0 unchanged.');
-      expect(out).toContain('Ignored columns (no such column in the table): Title'); // names only, to start with
+      expect(out).toContain('Ignored columns (no such column in the table): Team'); // no such column yet
       expect(d1('SELECT name FROM people ORDER BY name').map((r) => r.name)).toEqual(['Ella Martinez', 'Priya Shah', "Sam O'Neil"]);
       expect(d1("SELECT id FROM people WHERE name = 'Priya Shah'")).toEqual([{ id: 'p_priya00001' }]);
 
       // A later migration adds a column; the same sheet fills it in.
-      d1('ALTER TABLE people ADD COLUMN title TEXT');
+      d1('ALTER TABLE people ADD COLUMN team TEXT');
       out = load();
       expect(out).toContain('3 people in the sheet: 0 new, 3 updated, 0 unchanged.');
-      expect(d1('SELECT name, title FROM people ORDER BY name')).toEqual([
-        { name: 'Ella Martinez', title: 'Staff Engineer' }, { name: 'Priya Shah', title: 'Designer' }, { name: "Sam O'Neil", title: 'PM' },
+      expect(d1('SELECT name, team FROM people ORDER BY name')).toEqual([
+        { name: 'Ella Martinez', team: 'Platform' }, { name: 'Priya Shah', team: 'Design' }, { name: "Sam O'Neil", team: 'Growth' },
       ]);
       expect(load()).toContain('Nothing to change.');
     } finally {
