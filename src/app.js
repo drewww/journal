@@ -270,6 +270,7 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
   listen(window, 'popstate', () => {
     const person = personFromHash();
     if (person) return void showPerson(person.id, { push: false });
+    if (decodeURIComponent(location.hash).startsWith('#@') && people.loaded) setHash(weekId, { replace: true }); // nobody by that name
     const target = weekFromHash();
     if (personView?.isOpen) return void (target === weekId ? closePerson() : open(target));
     if (target !== weekId && target !== pendingTarget) open(target);
@@ -664,9 +665,20 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
 
   return {
     start: async () => {
-      loadPeople();
+      const peopleLoaded = loadPeople();
       const ok = await open(weekFromHash());
-      if (ok) readyToType();
+      if (!ok) return ok;
+      // A person's page in the URL (#@ella-martinez): open it once people are here.
+      if (decodeURIComponent(location.hash).startsWith('#@')) {
+        await peopleLoaded;
+        const person = personFromHash();
+        if (person) {
+          await showPerson(person.id, { push: false });
+          return ok;
+        }
+        setHash(weekId, { replace: true }); // nobody by that name: just the week
+      }
+      readyToType();
       return ok;
     },
     get page() { return page; },

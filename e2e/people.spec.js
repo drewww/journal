@@ -145,3 +145,24 @@ test('a bullet’s date is always shown, at the end of its first line', async ({
   expect(Math.abs(d.x + d.width - (r.x + r.width))).toBeLessThan(2); // right-aligned
   expect(Math.abs(d.y - r.y)).toBeLessThan(4); // on the first line
 });
+
+test('opening the app on a person’s URL shows their page; an unknown one shows the week', async ({ page }) => {
+  await seed(page, { weeks: { '2026-W49': W49, '2026-W45': W45 }, people: PEOPLE, url: '/#@ella-martinez' });
+  await expect(view(page).locator('.person-name')).toHaveText('Ella Martinez');
+  await expect(cards(page)).toHaveCount(3);
+  await expect(page.locator('#week')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#week')).toBeVisible();
+
+  await seed(page, { weeks: { '2026-W49': W49 }, people: PEOPLE, url: '/#@nobody-at-all' });
+  await expect(page.locator('#week')).toBeVisible();
+  await expect(view(page)).toBeHidden();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe(''); // (once people have loaded)
+
+  // The same, opening the app afresh on it.
+  await page.evaluate(() => history.replaceState(null, '', '/#@nobody-at-all'));
+  await page.reload();
+  await page.waitForFunction(() => window.journal?.page);
+  await expect(page.locator('#week')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('');
+});

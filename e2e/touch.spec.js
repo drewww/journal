@@ -762,3 +762,14 @@ test('a person’s page on a phone: tapping a mention opens it, and the toolbar 
   await expect(view).toBeHidden();
   await expect(page.locator('.day').nth(2).locator('li.bullet').nth(1)).toHaveAttribute('data-kind', 'open');
 });
+
+test('opening the app on a person’s URL on a phone shows their page (not a blank task in the week)', async ({ page }) => {
+  const w = structuredClone(WEEK);
+  w.days['2026-11-30'] = [b('[ ] Meet with <span data-person="p_ella000001">Ella</span>')];
+  await seed(page, { weeks: { '2026-W49': w }, people: [person('p_ella000001', 'Ella Martinez')], url: '/#@ella-martinez' });
+  // (The app was already open, with nobody in it, and cleared the URL: open it afresh on the link.)
+  await page.evaluate(() => history.replaceState(null, '', '/#@ella-martinez'));
+  await page.reload();
+  await expect(page.locator('#person-view .person-name')).toHaveText('Ella Martinez');
+  expect((await outline(page, 0))[0]).not.toBe('[ ] '); // no blank task added to today
+});
