@@ -72,6 +72,8 @@ export function createPeopleDirectory({ store, now = () => new Date().toISOStrin
   async function send(person) {
     try {
       await store.addPerson({ id: person.id, name: person.name });
+      // Saved: one of the list now (it would be after the next load anyway).
+      if (!people.has(person.id)) people.set(person.id, person);
       pending.delete(person.id);
     } catch (err) {
       console.warn('[journal] person not saved yet', person.name, err); // load() tries again

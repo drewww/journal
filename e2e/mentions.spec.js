@@ -63,6 +63,20 @@ test('nobody fits: "New person" makes them (any case, across spaces), and the me
   const zed = people.find((p) => p.name === 'Zed Ortiz');
   expect(zed?.id).toMatch(/^p_/);
   expect(await stored(page)).toBe(`first of Monday and <span data-person="${zed.id}">Zed</span> `);
+
+  // Once saved, they're still known: typing on leaves the mention a mention…
+  await page.keyboard.type('today');
+  await expect(firstP(page, 2).locator('.mention')).toHaveText('Zed');
+  await expect(firstP(page, 2).locator('.mention-unknown')).toHaveCount(0);
+  await expect(firstP(page, 2).locator('[title="Zed Ortiz"]')).toHaveCount(1);
+  // …and ⌘K finds them, and opens their page.
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('zed');
+  await expect(page.locator('#search .search-person .search-text')).toHaveText(['Zed Ortiz']);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#person-view .person-name')).toHaveText('Zed Ortiz');
+  await expect(page.locator('#person-view .person-card p')).toHaveText(['first of Monday and Zed today']);
 });
 
 test('Escape leaves a plain @; an email address never opens the list; a sentence closes it', async ({ page }) => {

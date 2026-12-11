@@ -57,6 +57,10 @@ describe('the people directory', () => {
     expect(d.match('zed')).toEqual([zed]);
     expect(changes).toHaveBeenCalled();
     await vi.waitFor(async () => expect((await store.listPeople()).map((p) => p.id)).toEqual([zed.id]));
+    // Once saved, still known (mentions of them stay mentions; ⌘K finds them).
+    expect(d.get(zed.id)).toEqual(zed);
+    expect(d.match('zed')).toEqual([zed]);
+    expect(d.best('zed')).toEqual([zed]);
   });
 
   it('if the server can’t be reached, the next load sends the new person again', async () => {
