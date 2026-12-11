@@ -14,6 +14,9 @@
 //   4. otherwise a new person.
 // Nobody is ever deleted. An empty cell never blanks a value, and a name that
 // differs only in case isn't rewritten.
+//
+// The name comes from a "Name" (or "Full name") column, or else from
+// "First name" + "Last name" columns (also "Given name" / "Surname" etc.).
 
 import { validateNewPerson, newPersonId } from '../../src/people/people.js';
 
@@ -86,11 +89,16 @@ export function planLoad({ text, columns, existing, now = new Date().toISOString
   const columnFor = new Map(writable.map((c) => [squash(c), c]));
   columnFor.set('fullname', 'name');
   const map = headers.map((h) => columnFor.get(squash(h)) ?? null);
-  if (!map.includes('name')) {
-    throw new Error(`The sheet needs a "Name" column. Its headers: ${headers.join(', ') || '(none)'}`);
+  // No Name column: build it from first and last names, if the sheet has them.
+  const FIRST = ['firstname', 'first', 'givenname', 'forename', 'preferredfirstname'];
+  const LAST = ['lastname', 'last', 'surname', 'familyname'];
+  const first = map.includes('name') ? -1 : headers.findIndex((h) => FIRST.includes(squash(h)));
+  const last = map.includes('name') ? -1 : headers.findIndex((h) => LAST.includes(squash(h)));
+  if (!map.includes('name') && first < 0) {
+    throw new Error(`The sheet needs a "Name" column, or "First name" and "Last name". Its headers: ${headers.join(', ') || '(none)'}`);
   }
-  const ignored = headers.filter((h, i) => !map[i] && h);
-  const loaded = [...new Set(map.filter(Boolean))];
+  const ignored = headers.filter((h, i) => !map[i] && h && i !== first && i !== last);
+  const loaded = [...new Set([...(first >= 0 ? ['name'] : []), ...map.filter(Boolean)])];
 
   const plan = { added: [], updated: [], unchanged: [], skipped: [], ignored, loaded };
   const live = existing.filter((p) => !p.merged_into);
@@ -107,6 +115,10 @@ export function planLoad({ text, columns, existing, now = new Date().toISOString
       const v = (cells[j] ?? '').trim();
       if (col && v) values[col] = v;
     });
+    if (first >= 0) {
+      const [given, family] = [cells[first], last >= 0 ? cells[last] : ''].map((c) => (c ?? '').trim());
+      if (given) values.name = family ? `${given} ${family}` : given; // a last name alone isn't a name to mention
+    }
     if (!values.name) return plan.skipped.push({ line, reason: 'no name' });
     const keys = [`name:${lower(values.name)}`, ...(values.email ? [`email:${lower(values.email)}`] : [])];
     if (keys.some((k) => seen.has(k))) return plan.skipped.push({ line, reason: `"${values.name}" is already in the sheet` });

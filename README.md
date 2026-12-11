@@ -85,6 +85,7 @@ npm run deploy         # build and deploy to Cloudflare
 More in `docs/`:
 - [self-host.md](docs/self-host.md): running your own copy.
 - [backup.md](docs/backup.md): backups and restoring.
+- [people.md](docs/people.md): loading people from a spreadsheet, adding details, fixing them up.
 
 What's next is in [docs/thinking/roadmap.md](docs/thinking/roadmap.md); [plan.md](docs/thinking/plan.md) is the original brief.
 

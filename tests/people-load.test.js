@@ -27,11 +27,20 @@ describe('parsing a sheet', () => {
 
 describe('planning a load', () => {
   it('needs a Name column; matches headers to columns ignoring case and spaces; lists the rest', () => {
-    expect(() => plan('Person,Title\nElla,PM')).toThrow('The sheet needs a "Name" column. Its headers: Person, Title');
+    expect(() => plan('Person,Title\nElla,PM')).toThrow('The sheet needs a "Name" column, or "First name" and "Last name". Its headers: Person, Title');
     const p = plan('Full Name,NICK NAME,Job Title,Title,Manager\nElla Martinez,Ella,x,Staff Engineer,Sam');
     expect(p.loaded).toEqual(['name', 'nickname', 'title']);
     expect(p.ignored).toEqual(['Job Title', 'Manager']);
     expect(p.added).toEqual([{ id: expect.stringMatching(/^p_new/), name: 'Ella Martinez', nickname: 'Ella', title: 'Staff Engineer' }]);
+  });
+
+  it('no Name column: first and last names make it', () => {
+    const p = plan('First Name,Last Name,Title\nElla,Martinez,PM\nCher,,Singer\n,Lee,\n');
+    expect(p.loaded).toEqual(['name', 'title']);
+    expect(p.ignored).toEqual([]);
+    expect(p.added.map((a) => [a.name, a.title])).toEqual([['Ella Martinez', 'PM'], ['Cher', 'Singer']]);
+    expect(p.skipped).toEqual([{ line: 4, reason: 'no name' }]); // a last name alone isn't enough
+    expect(() => plan('Surname\nLee')).toThrow('"First name" and "Last name"');
   });
 
   it('loading the same sheet again changes nothing', () => {
