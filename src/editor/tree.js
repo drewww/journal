@@ -1,9 +1,10 @@
 // Pure outline operations on a plain-JS tree.
 //
 // A day is an array of bullets:
-//   { id, kind: 'note'|'open'|'done', text, links?, marks?, collapsed?, created, completed, children: [] }
-// `links` ([{ from, to, href }]) and `marks` ([{ from, to, type: 'bold'|'italic' }],
-// see normalizeMarks) are offsets into text, only there when non-empty.
+//   { id, kind: 'note'|'open'|'done', text, links?, mentions?, marks?, collapsed?, created, completed, children: [] }
+// `links` ([{ from, to, href }]), `mentions` ([{ from, to, person }]) and
+// `marks` ([{ from, to, type: 'bold'|'italic' }], see normalizeMarks) are
+// offsets into text, only there when non-empty.
 // `collapsed: true` hides a bullet's children; only there when it has some.
 // Ops never leave the cursor on a hidden bullet, and anything that puts a
 // bullet into a collapsed one's children (indent, a move) expands it.
@@ -41,6 +42,11 @@ function sliceRanges(ranges = [], from, to) {
 
 const shiftRanges = (ranges = [], by) => ranges.map((r) => ({ ...r, from: r.from + by, to: r.to + by }));
 
+function setMentions(b, mentions) {
+  if (mentions.length) b.mentions = mentions;
+  else delete b.mentions;
+}
+
 function setLinks(b, links) {
   if (links.length) b.links = links;
   else delete b.links;
@@ -56,13 +62,14 @@ function setMarks(b, marks) {
 export const STYLES = ['bold', 'italic'];
 
 /**
- * A bullet's text cut wherever a link or a bold / italic run starts or ends:
- * [{ from, to, href, styles }], href null outside links, styles in STYLES order.
+ * A bullet's text cut wherever a link, a mention or a bold / italic run
+ * starts or ends: [{ from, to, href, person, styles }], href / person null
+ * outside links / mentions, styles in STYLES order.
  */
-export function textSpans(text, links = [], marks = []) {
+export function textSpans(text, links = [], marks = [], mentions = []) {
   const clamp = (n) => Math.min(Math.max(n, 0), text.length);
   const cuts = new Set([0, text.length]);
-  for (const r of [...links, ...marks]) {
+  for (const r of [...links, ...marks, ...mentions]) {
     cuts.add(clamp(r.from));
     cuts.add(clamp(r.to));
   }
@@ -74,6 +81,7 @@ export function textSpans(text, links = [], marks = []) {
       from,
       to,
       href: links.find(covers)?.href ?? null,
+      person: mentions.find(covers)?.person ?? null,
       styles: STYLES.filter((type) => marks.some((m) => m.type === type && covers(m))),
     };
   });
@@ -156,7 +164,9 @@ export function splitBullet(tree, cursor, ctx) {
   const after = b.text.slice(cursor.offset);
   const afterLinks = sliceRanges(b.links, cursor.offset, b.text.length);
   const afterMarks = sliceRanges(b.marks, cursor.offset, b.text.length);
+  const afterMentions = sliceRanges(b.mentions, cursor.offset, b.text.length);
   setLinks(b, sliceRanges(b.links, 0, cursor.offset));
+  setMentions(b, sliceRanges(b.mentions, 0, cursor.offset));
   setMarks(b, sliceRanges(b.marks, 0, cursor.offset));
   b.text = b.text.slice(0, cursor.offset);
 
@@ -171,6 +181,7 @@ export function splitBullet(tree, cursor, ctx) {
     loc.list.splice(loc.index + 1, 0, created);
   }
   setLinks(created, afterLinks);
+  setMentions(created, afterMentions);
   setMarks(created, afterMarks);
   return { tree, cursor: { id: created.id, offset: 0 } };
 }
@@ -213,6 +224,7 @@ export function mergeBackward(tree, cursor, ctx) {
   loc.list.splice(loc.index, 1);
   const offset = prev.text.length;
   setLinks(prev, [...(prev.links ?? []), ...shiftRanges(b.links, offset)]);
+  setMentions(prev, [...(prev.mentions ?? []), ...shiftRanges(b.mentions, offset)]);
   setMarks(prev, [...(prev.marks ?? []), ...shiftRanges(b.marks, offset)]);
   prev.text += b.text;
 

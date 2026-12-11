@@ -122,6 +122,7 @@ describe('links', () => {
     expect(htmlToText('<span>x</span> <a href="u"></a><a href="v" title="t">y</a><br>')).toEqual({
       text: 'x y',
       links: [{ from: 2, to: 3, href: 'v' }],
+      mentions: [],
       marks: [],
     });
   });
@@ -177,11 +178,51 @@ describe('bold and italic', () => {
 
   it('load <b> / <i> too, and merge runs that touch', () => {
     expect(htmlToText('<b>a</b><strong>b</strong> <i class="x">c</i>')).toEqual({
-      text: 'ab c', links: [], marks: [M(0, 2, 'bold'), M(3, 4, 'italic')],
+      text: 'ab c', links: [], mentions: [], marks: [M(0, 2, 'bold'), M(3, 4, 'italic')],
     });
   });
 
   it('export to Markdown as **bold** and _italic_', () => {
     expect(htmlToMarkdown('a <strong>b <em>c</em></strong> <a href="u"><em>d</em></a>')).toBe('a **b _c_** [_d_](u)');
+  });
+});
+
+describe('mentions', () => {
+  const P = (from, to, person) => ({ from, to, person });
+  const mentioning = () => {
+    // "Meet with Ella and Sam": Ella (bold too) and Sam are mentions.
+    const t = outline('a:Meet with Ella and Sam\nb');
+    t[0].mentions = [P(10, 14, 'p_ella000001'), P(19, 22, 'p_sam0000001')];
+    t[0].marks = [{ from: 5, to: 14, type: 'bold' }];
+    return t;
+  };
+
+  it('store as <span data-person> (inside bold runs split around them), and load back', () => {
+    const t = mentioning();
+    const json = dayToJSON(t, [], 'NOW');
+    expect(json[0].text).toBe('Meet <strong>with </strong><span data-person="p_ella000001"><strong>Ella</strong></span> and <span data-person="p_sam0000001">Sam</span>');
+    expect(dayFromJSON(json, testCtx())).toEqual(t);
+  });
+
+  it('round-trip through a ProseMirror document', () => {
+    const t = mentioning();
+    expect(docToTree(treeToDoc(t))).toEqual(t);
+  });
+
+  it('an older copy of the app (which knows no mentions) keeps the name as text', () => {
+    // What it does with any unknown tag: drop the tag, keep the text.
+    expect(htmlToText('see <span data-person="p_x">Ella</span>, <span class="y">z</span>')).toMatchObject({ text: 'see Ella, z' });
+  });
+
+  it('export to Markdown as @Name', () => {
+    expect(htmlToMarkdown('with <span data-person="p_ella000001">Ella</span> &amp; <strong><span data-person="p_s">Sam</span></strong>'))
+      .toBe('with @Ella & @**Sam**');
+  });
+
+  it('stamp updated when only a mention changes', () => {
+    const t = outline('a:Ella');
+    const v1 = dayToJSON(t, [], 'T1');
+    t[0].mentions = [P(0, 4, 'p_ella000001')];
+    expect(dayToJSON(t, v1, 'T2')[0].updated).toBe('T2');
   });
 });

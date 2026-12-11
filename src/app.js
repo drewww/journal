@@ -19,6 +19,9 @@ import { createWeekStrip } from './ui/weekstrip.js';
 import { createSearch } from './ui/search.js';
 import { createSearchIndex } from './search/search.js';
 import { el, cleanupList } from './ui/dom.js';
+import { createPeopleDirectory, shortName } from './people/directory.js';
+import { setPeopleSource, refreshMentions } from './editor/mentions.js';
+import { schema } from './editor/schema.js';
 
 const STATUS_TEXT = {
   loading: 'Loading…',
@@ -42,6 +45,11 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
   let pendingTarget = null;
   const cleanups = cleanupList();
   const { listen } = cleanups;
+
+  // People, for mentions (people/directory.js, editor/mentions.js).
+  const people = createPeopleDirectory({ store });
+  const loadPeople = () => people.load().catch((err) => console.warn('[journal] people not loaded', err));
+  cleanups.add(people.onChange(() => page?.days.forEach((d) => refreshMentions(d.view))));
 
   const currentWeek = () => weekIdOf(today);
   const isCurrent = () => weekId === currentWeek();
@@ -288,15 +296,42 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
   }
   // Search: ⌘K (ui/search.js). Desktop only. The open week is searched as
   // it is on the page, unsaved edits included.
+  const searchIndex = createSearchIndex({ store, liveDoc: () => (page ? page.snapshot() : null) });
   const search = touch() || !els.search ? null : createSearch({
     palette: els.search,
     view: els.searchView,
-    index: createSearchIndex({ store, liveDoc: () => (page ? page.snapshot() : null) }),
+    index: searchIndex,
     today: () => today,
     goTo: goToMatch,
     backToWeek: () => page?.activeView()?.focus(),
   });
   if (search) cleanups.add(() => search.destroy());
+
+  /**
+   * The latest date each person is mentioned on, for ordering the @ list:
+   * the open week, plus every week search has loaded (on a laptop, once
+   * search has been used). id → 'YYYY-MM-DD'.
+   */
+  function mentionDates() {
+    const dates = new Map();
+    const saw = (id, date) => { if ((dates.get(id) ?? '') < date) dates.set(id, date); };
+    for (const e of searchIndex.entries()) for (const id of e.people) saw(id, e.date);
+    for (const day of page?.days ?? []) {
+      day.view.state.doc.descendants((node) => {
+        const m = node.isText && schema.marks.mention.isInSet(node.marks);
+        if (m) saw(m.attrs.person, day.date);
+      });
+    }
+    return dates;
+  }
+  setPeopleSource({
+    get loaded() { return people.loaded; },
+    get: (id) => people.get(id),
+    match: (query) => people.match(query, mentionDates()),
+    add: (name) => people.add(name),
+    shortName,
+  });
+  cleanups.add(() => setPeopleSource(null));
 
   /** Open a search match's week, then show the bullet there. */
   async function goToMatch({ week, id }) {
@@ -468,6 +503,7 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
   const comingBack = async () => {
     // The week never loaded (e.g. opened offline): try again.
     if (weekId && els.status.dataset.status === 'load-error') return void open(weekId);
+    loadPeople();
     await checkRollover();
     await refresh();
   };
@@ -568,6 +604,7 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
 
   return {
     start: async () => {
+      loadPeople();
       const ok = await open(weekFromHash());
       if (ok) readyToType();
       return ok;

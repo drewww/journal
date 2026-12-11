@@ -1,7 +1,7 @@
 // Touch-device checks (emulated phone in Chromium): checkbox taps, the
 // toolbar in the bar at the top, and starting a new bullet without precise caret placement.
 import { test, expect } from '@playwright/test';
-import { seed, cursor, outline, place, WEEK } from './fixture.js';
+import { seed, cursor, outline, place, WEEK, person } from './fixture.js';
 
 test.beforeEach(({ page }) => seed(page));
 
@@ -727,4 +727,16 @@ test('a swipe or hold that starts on a link moves the bullet and doesn\'t open t
   await holdAndDrag(page, a, { dy: 120 });
   expect(await outline(page, 2)).toEqual(['see the docs here', '[ ] first of Monday']);
   expect(await page.evaluate(() => window.__opened)).toEqual([]);
+});
+
+test('mentions on a phone: tapping a name in the list puts it in, and the keyboard stays up', async ({ page }) => {
+  await seed(page, { people: [person('p_ella000001', 'Ella Martinez'), person('p_elliot0001', 'Elliot Wu')] });
+  await place(page, 2, 'second of Monday', 16);
+  await page.keyboard.type(' with @el');
+  const rows = page.locator('.mention-list:not([hidden]) .mention-row');
+  await expect(rows).toHaveCount(3); // Ella, Elliot, New person
+  await rows.nth(1).tap();
+  await expect(page.locator('.day').nth(2).locator('.mention')).toHaveText('Elliot');
+  const c = await cursor(page);
+  expect([c.focused, c.text]).toEqual([true, 'second of Monday with Elliot ']);
 });

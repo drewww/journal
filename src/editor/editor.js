@@ -14,6 +14,7 @@ import { treeToDoc } from './convert.js';
 import { blockSelectPlugin } from './blockselect.js';
 import { idsPlugin, clipboardPlugin, currentBulletPlugin, revealPlugin, foundPlugin } from './plugins.js';
 import { BulletView } from './bulletview.js';
+import { mentionPlugin } from './mentions.js';
 import * as C from './commands.js';
 
 export function buildKeymap(nav) {
@@ -94,6 +95,7 @@ export function createDayState(tree, nav) {
   return EditorState.create({
     doc: treeToDoc(tree),
     plugins: [
+      mentionPlugin, // first: while its list is open it takes ↑ ↓ Enter Tab Escape
       keymap(buildKeymap(nav)),
       keymap(baseKeymap),
       history(),

@@ -1,6 +1,7 @@
 # People
 
-Status: **plan, for review.** Nothing built yet.
+Status: **being built** on the `people` branch. Done: the table and the
+load tool (step 1), mentions (step 2). Next: the person page (step 3).
 
 People become a second noun next to weeks. You keep writing only in the
 journal; mentioning someone with `@` links the bullet to them, and each

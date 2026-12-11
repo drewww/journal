@@ -25,6 +25,7 @@ const SHORTCUTS = [
     ['Mod B', 'Bold'],
     ['Mod I', 'Italic'],
     ['Mod V', 'With a URL copied: link the selected text to it'],
+    ['@', 'Mention someone: pick from the list (↑ ↓, Enter), or add a new person'],
     ['Mod ;', 'Collapse / expand a bullet’s children (inside them: collapse the parent)'],
   ]],
   ['Tasks', [

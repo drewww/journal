@@ -678,6 +678,50 @@ button.link {
 }
 .bullet[data-kind="done"] > .body > p a { color: inherit; }
 
+/* --- mentions of people (editor/mentions.js) ------------------------------ */
+
+.ProseMirror .mention {
+  color: var(--accent);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.bullet[data-kind="done"] > .body > p .mention { color: inherit; }
+/* Someone this app doesn't know (deleted, or not loaded yet): plain text. */
+.ProseMirror .mention.mention-unknown, .ProseMirror .mention-unknown .mention,
+.ProseMirror .mention:has(.mention-unknown) { color: inherit; border-bottom: none; }
+
+.mention-list {
+  position: fixed;
+  z-index: 20;
+  margin: 0;
+  padding: 4px;
+  min-width: 220px;
+  max-width: min(360px, calc(100vw - 8px));
+  list-style: none;
+  border: 1px solid var(--faint);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 8px 28px var(--shadow);
+}
+.mention-list[hidden] { display: none; }
+.mention-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 15px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mention-row[data-chosen] { background: var(--select); }
+.mention-name { overflow: hidden; text-overflow: ellipsis; }
+.mention-detail { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.mention-new .mention-name { color: var(--muted); }
+@media (pointer: coarse) {
+  .mention-row { padding: 11px 12px; font-size: 16px; } /* thumbs */
+}
+
 ul.bullets { list-style: none; margin: 0; padding: 0; }
 /* Children sit inside .body, which is already indented past the marker, so
    each level costs exactly one --indent (+ --marker-gap): a child's marker

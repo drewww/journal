@@ -24,6 +24,8 @@ function listToTree(list) {
     };
     const links = paragraphLinks(para);
     if (links.length) b.links = links;
+    const mentions = paragraphMentions(para);
+    if (mentions.length) b.mentions = mentions;
     const marks = paragraphMarks(para);
     if (marks.length) b.marks = marks;
     if (collapsed && b.children.length) b.collapsed = true;
@@ -44,6 +46,18 @@ function paragraphLinks(para) {
   return links;
 }
 
+function paragraphMentions(para) {
+  const mentions = [];
+  para.forEach((child, offset) => {
+    const mark = schema.marks.mention.isInSet(child.marks);
+    if (!mark) return;
+    const last = mentions[mentions.length - 1];
+    if (last && last.to === offset && last.person === mark.attrs.person) last.to = offset + child.nodeSize;
+    else mentions.push({ from: offset, to: offset + child.nodeSize, person: mark.attrs.person });
+  });
+  return mentions;
+}
+
 function paragraphMarks(para) {
   const marks = [];
   para.forEach((child, offset) => {
@@ -54,10 +68,11 @@ function paragraphMarks(para) {
   return normalizeMarks(marks);
 }
 
-/** A bullet's text as ProseMirror text nodes, with its links and bold / italic marked. */
-function textNodes(text, links, marks) {
-  return textSpans(text, links, marks).map((span) => schema.text(text.slice(span.from, span.to), Mark.setFrom([
+/** A bullet's text as ProseMirror text nodes, with its links, mentions and bold / italic marked. */
+function textNodes(text, links, marks, mentions) {
+  return textSpans(text, links, marks, mentions).map((span) => schema.text(text.slice(span.from, span.to), Mark.setFrom([
     ...(span.href ? [schema.marks.link.create({ href: span.href })] : []),
+    ...(span.person ? [schema.marks.mention.create({ person: span.person })] : []),
     ...span.styles.map((type) => schema.marks[type].create()),
   ])));
 }
@@ -70,7 +85,7 @@ export function treeToDoc(tree) {
 function bulletNode(b) {
   const { bullet, bullet_list, paragraph } = schema.nodes;
   const text = b.text.replace(/[\r\n]/g, ' '); // same length, so links still line up
-  const content = [paragraph.create(null, textNodes(text, b.links, b.marks))];
+  const content = [paragraph.create(null, textNodes(text, b.links, b.marks, b.mentions))];
   if (b.children.length) content.push(bullet_list.create(null, b.children.map(bulletNode)));
   const { id, kind, created, completed } = b;
   const collapsed = !!b.collapsed && b.children.length > 0;
