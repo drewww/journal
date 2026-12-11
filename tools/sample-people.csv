@@ -1,0 +1,11 @@
+Name,Nickname,Title,Team,Email,Manager
+Ella Martinez,,Engineering Manager,Platform,ella@example.com,Dana Whitfield
+Alexandra Chen,Alex,Product Manager,Growth,alex@example.com,Dana Whitfield
+Priya Raman,,Senior Engineer,Platform,priya@example.com,Ella Martinez
+Sam Ortiz,,Engineer,Platform,sam.o@example.com,Ella Martinez
+Sam Lee,,Data Scientist,Insights,sam.l@example.com,Farah Siddiqui
+Dana Whitfield,,Director,Engineering,dana@example.com,
+Farah Siddiqui,,Manager,Insights,farah@example.com,Dana Whitfield
+Kim Park,,Recruiter,People,kim@example.com,
+"O'Neil, Jordan",Jordan,Designer,Growth,jordan@example.com,Alexandra Chen
+,,(no name: this row is skipped),,,

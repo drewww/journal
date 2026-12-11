@@ -3,10 +3,12 @@
 // Stored node:
 //   { id, kind, text, created, updated, completed, collapsed?, children }
 // where `text` is an HTML-subset string: escaped plain text, plus
-// <a href="…">…</a> for links and <strong> / <em> for bold / italic (nested
-// in that order). In the tree, links are { from, to, href } and bold / italic
-// are { from, to, type } ranges of the plain text (editor/tree.js). Any other
-// tag is dropped on load (older versions of the app drop <strong> / <em> too).
+// <a href="…">…</a> for links, <span data-person="…">…</span> for mentions of
+// people, and <strong> / <em> for bold / italic (nested in that order). In
+// the tree, links are { from, to, href }, mentions { from, to, person } and
+// bold / italic { from, to, type } ranges of the plain text (editor/tree.js).
+// Any other tag is dropped on load (older versions of the app drop the
+// newer ones too, keeping their text).
 //
 // `updated` is computed here: a bullet's `updated` is kept from the previous
 // saved version if its text and kind are unchanged, otherwise set to now.
@@ -32,17 +34,21 @@ export function unescapeText(s) {
 const escapeAttr = (s) => escapeText(s).replace(/"/g, '&quot;');
 
 /**
- * Text with links and bold / italic as nested spans (editor/tree.js
- * textSpans): link outermost, then bold, then italic. A span stays open
+ * Text with links, mentions and bold / italic as nested spans (editor/tree.js
+ * textSpans): link outermost, then mention, bold, italic. A span stays open
  * across pieces while it continues, so text with only links comes out the
- * same as before bold / italic existed.
+ * same as before the others existed.
  */
-function renderSpans(text, links, marks, { esc, open, close }) {
-  const same = (a, b) => a.type === b.type && a.href === b.href;
+function renderSpans(text, links, marks, mentions, { esc, open, close }) {
+  const same = (a, b) => a.type === b.type && a.href === b.href && a.person === b.person;
   const stack = [];
   let out = '';
-  for (const span of textSpans(text, links, marks)) {
-    const want = [...(span.href ? [{ type: 'link', href: span.href }] : []), ...span.styles.map((type) => ({ type }))];
+  for (const span of textSpans(text, links, marks, mentions)) {
+    const want = [
+      ...(span.href ? [{ type: 'link', href: span.href }] : []),
+      ...(span.person ? [{ type: 'mention', person: span.person }] : []),
+      ...span.styles.map((type) => ({ type })),
+    ];
     let keep = 0;
     while (keep < stack.length && keep < want.length && same(stack[keep], want[keep])) keep++;
     while (stack.length > keep) out += close(stack.pop());
@@ -58,25 +64,38 @@ function renderSpans(text, links, marks, { esc, open, close }) {
 
 const HTML_TAGS = { bold: 'strong', italic: 'em' };
 
-/** Plain text + links + bold / italic → stored HTML. */
-function textToHTML(text, links = [], marks = []) {
-  return renderSpans(text, links, marks, {
+/** Plain text + links + mentions + bold / italic → stored HTML. */
+function textToHTML(text, links = [], marks = [], mentions = []) {
+  return renderSpans(text, links, marks, mentions, {
     esc: escapeText,
-    open: (s) => (s.type === 'link' ? `<a href="${escapeAttr(s.href)}">` : `<${HTML_TAGS[s.type]}>`),
-    close: (s) => (s.type === 'link' ? '</a>' : `</${HTML_TAGS[s.type]}>`),
+    open: (s) => (s.type === 'link' ? `<a href="${escapeAttr(s.href)}">`
+      : s.type === 'mention' ? `<span data-person="${escapeAttr(s.person)}">` : `<${HTML_TAGS[s.type]}>`),
+    close: (s) => (s.type === 'link' ? '</a>' : s.type === 'mention' ? '</span>' : `</${HTML_TAGS[s.type]}>`),
   });
 }
 
-/** Stored HTML → { text, links, marks }. Tags other than links, bold and italic are dropped. */
+/**
+ * Stored HTML → { text, links, mentions, marks }. Tags other than links,
+ * mentions, bold and italic are dropped (their text is kept).
+ */
 export function htmlToText(html) {
   let text = '';
   const links = [];
+  const mentions = [];
   const marks = [];
   let link = null;
+  const spans = []; // open <span>s: a mention ({ from, person }) or null for any other span
   const opened = { bold: [], italic: [] };
-  const TOKENS = /<a\s+href="([^"]*)"[^>]*>|<\/a\s*>|<(\/?)(strong|b|em|i)(?:\s[^>]*)?>|<[^>]*>|[^<]+/gi;
-  for (const [tok, href, closing, tag] of html.matchAll(TOKENS)) {
-    if (href !== undefined) {
+  const TOKENS = /<a\s+href="([^"]*)"[^>]*>|<\/a\s*>|<span\s+data-person="([^"]*)"[^>]*>|<span(?:\s[^>]*)?>|<\/span\s*>|<(\/?)(strong|b|em|i)(?:\s[^>]*)?>|<[^>]*>|[^<]+/gi;
+  for (const [tok, href, person, closing, tag] of html.matchAll(TOKENS)) {
+    if (person !== undefined) {
+      spans.push({ from: text.length, person: unescapeText(person) });
+    } else if (/^<span/i.test(tok)) {
+      spans.push(null);
+    } else if (/^<\/span/i.test(tok)) {
+      const m = spans.pop();
+      if (m && text.length > m.from) mentions.push({ from: m.from, to: text.length, person: m.person });
+    } else if (href !== undefined) {
       link = { from: text.length, href: unescapeText(href) };
     } else if (/^<\/a/i.test(tok)) {
       if (link && text.length > link.from) {
@@ -93,16 +112,16 @@ export function htmlToText(html) {
       text += unescapeText(tok);
     }
   }
-  return { text, links, marks: normalizeMarks(marks) };
+  return { text, links, mentions, marks: normalizeMarks(marks) };
 }
 
-/** Stored HTML → Markdown text: links as [text](href), **bold**, _italic_. */
+/** Stored HTML → Markdown text: links as [text](href), mentions as @Name, **bold**, _italic_. */
 export function htmlToMarkdown(html) {
-  const { text, links, marks } = htmlToText(html);
-  const MD = { bold: '**', italic: '_' };
-  return renderSpans(text, links, marks, {
+  const { text, links, marks, mentions } = htmlToText(html);
+  const MD = { bold: '**', italic: '_', mention: '' };
+  return renderSpans(text, links, marks, mentions, {
     esc: (s) => s,
-    open: (s) => (s.type === 'link' ? '[' : MD[s.type]),
+    open: (s) => (s.type === 'link' ? '[' : s.type === 'mention' ? '@' : MD[s.type]),
     close: (s) => (s.type === 'link' ? `](${s.href})` : MD[s.type]),
   });
 }
@@ -118,7 +137,7 @@ export function dayFromJSON(nodes, ctx) {
 
 function nodesToTree(nodes) {
   return nodes.map((n) => {
-    const { text, links, marks } = htmlToText(n.text);
+    const { text, links, mentions, marks } = htmlToText(n.text);
     const b = {
       id: n.id,
       kind: n.kind,
@@ -128,6 +147,7 @@ function nodesToTree(nodes) {
       children: nodesToTree(n.children ?? []),
     };
     if (links.length) b.links = links;
+    if (mentions.length) b.mentions = mentions;
     if (marks.length) b.marks = marks;
     if (n.collapsed === true && b.children.length) b.collapsed = true;
     return b;
@@ -143,7 +163,7 @@ export function dayToJSON(tree, prevNodes, now) {
   const prev = indexById(prevNodes ?? []);
   const toNodes = (list) =>
     list.map((b) => {
-      const text = textToHTML(b.text, b.links, b.marks);
+      const text = textToHTML(b.text, b.links, b.marks, b.mentions);
       const p = prev.get(b.id);
       const unchanged = p && p.text === text && p.kind === b.kind;
       const node = {

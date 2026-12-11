@@ -1,7 +1,7 @@
 // Touch-device checks (emulated phone in Chromium): checkbox taps, the
 // toolbar in the bar at the top, and starting a new bullet without precise caret placement.
 import { test, expect } from '@playwright/test';
-import { seed, cursor, outline, place, WEEK } from './fixture.js';
+import { seed, cursor, outline, place, WEEK, person, b } from './fixture.js';
 
 test.beforeEach(({ page }) => seed(page));
 
@@ -727,4 +727,49 @@ test('a swipe or hold that starts on a link moves the bullet and doesn\'t open t
   await holdAndDrag(page, a, { dy: 120 });
   expect(await outline(page, 2)).toEqual(['see the docs here', '[ ] first of Monday']);
   expect(await page.evaluate(() => window.__opened)).toEqual([]);
+});
+
+test('mentions on a phone: tapping a name in the list puts it in, and the keyboard stays up', async ({ page }) => {
+  await seed(page, { people: [person('p_ella000001', 'Ella Martinez'), person('p_elliot0001', 'Elliot Wu')] });
+  await place(page, 2, 'second of Monday', 16);
+  await page.keyboard.type(' with @el');
+  const rows = page.locator('.mention-list:not([hidden]) .mention-row');
+  await expect(rows).toHaveCount(3); // Ella, Elliot, New person
+  await rows.nth(1).tap();
+  await expect(page.locator('.day').nth(2).locator('.mention')).toHaveText('Elliot');
+  const c = await cursor(page);
+  expect([c.focused, c.text]).toEqual([true, 'second of Monday with Elliot ']);
+});
+
+test('a person’s page on a phone: tapping a mention opens it, and the toolbar acts on the card you’re in', async ({ page }) => {
+  const w = structuredClone(WEEK);
+  w.days['2026-11-30'] = [b('[ ] Meet with <span data-person="p_ella000001">Ella</span>', [b('notes')])];
+  await seed(page, { weeks: { '2026-W49': w }, people: [person('p_ella000001', 'Ella Martinez')] });
+  await page.locator('.day').nth(2).locator('.mention').tap();
+  const view = page.locator('#person-view');
+  await expect(view.locator('.person-name')).toHaveText('Ella Martinez');
+  // The date: always shown, at the end of the bullet's first line.
+  const date = view.locator('.person-date');
+  await expect(date).toHaveText('Mon, Nov 30');
+  await expect(date).toHaveCSS('opacity', '1');
+  const [d, row] = await Promise.all([date.boundingBox(), view.locator('.person-row').boundingBox()]);
+  expect(Math.abs(d.x + d.width - (row.x + row.width))).toBeLessThan(2);
+  expect(Math.abs(d.y - row.y)).toBeLessThan(4);
+  await view.locator('.person-card p', { hasText: 'notes' }).tap();
+  await page.getByRole('button', { name: 'Task / note' }).tap();
+  await expect(view.locator('.person-card li.bullet').nth(1)).toHaveAttribute('data-kind', 'open');
+  await view.locator('.person-back').tap();
+  await expect(view).toBeHidden();
+  await expect(page.locator('.day').nth(2).locator('li.bullet').nth(1)).toHaveAttribute('data-kind', 'open');
+});
+
+test('opening the app on a person’s URL on a phone shows their page (not a blank task in the week)', async ({ page }) => {
+  const w = structuredClone(WEEK);
+  w.days['2026-11-30'] = [b('[ ] Meet with <span data-person="p_ella000001">Ella</span>')];
+  await seed(page, { weeks: { '2026-W49': w }, people: [person('p_ella000001', 'Ella Martinez')], url: '/#@ella-martinez' });
+  // (The app was already open, with nobody in it, and cleared the URL: open it afresh on the link.)
+  await page.evaluate(() => history.replaceState(null, '', '/#@ella-martinez'));
+  await page.reload();
+  await expect(page.locator('#person-view .person-name')).toHaveText('Ella Martinez');
+  expect((await outline(page, 0))[0]).not.toBe('[ ] '); // no blank task added to today
 });

@@ -2,9 +2,10 @@
 
 const ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz';
 
-export function randomId() {
+/** A random id: `prefix` + 10 of [0-9a-z]. Bullets are 'n_…', people 'p_…'. */
+export function randomId(prefix = 'n_') {
   const bytes = crypto.getRandomValues(new Uint8Array(10));
-  let s = 'n_';
+  let s = prefix;
   for (const b of bytes) s += ALPHABET[b % 36];
   return s;
 }

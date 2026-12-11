@@ -38,6 +38,35 @@ describe('backup files', () => {
     expect(restoreSQL(json).weeks).toEqual(['2026-W49', '2026-W48']);
   });
 
+  it('people go in the export file, by name, every column; and the restore tool takes them', () => {
+    const people = [
+      { id: 'p_sam0000001', name: 'Sam Lee', created_at: T, updated_at: '2026-12-03T00:00:00.000Z', merged_into: null, title: 'PM' },
+      { id: 'p_ada0000001', name: "Ada O'Neil", created_at: T, updated_at: T, merged_into: null, title: null },
+    ];
+    const json = backupFiles([row(W49)], people)[1].content;
+    const data = JSON.parse(json);
+    expect(data.people).toEqual([
+      { id: 'p_ada0000001', name: "Ada O'Neil", createdAt: T, updatedAt: T, mergedInto: null, title: null },
+      { id: 'p_sam0000001', name: 'Sam Lee', createdAt: T, updatedAt: '2026-12-03T00:00:00.000Z', mergedInto: null, title: 'PM' },
+    ]);
+    expect(data.exportedAt).toBe('2026-12-03T00:00:00.000Z'); // the newest change, people included
+    const { sql, people: n } = restoreSQL(json);
+    expect(n).toBe(2);
+    expect(sql).toContain("INSERT INTO people (id, name, created_at, updated_at, merged_into, title) VALUES ('p_ada0000001', 'Ada O''Neil', ");
+    expect(sql).toContain('ON CONFLICT (id) DO NOTHING;');
+    expect(restoreSQL(json, { replace: true }).sql).toContain('ON CONFLICT (id) DO UPDATE SET name = excluded.name, created_at = excluded.created_at');
+  });
+
+  it('restore refuses bad people, and takes exports from before people', () => {
+    const data = JSON.parse(backupFiles([row(W49)])[1].content);
+    delete data.people;
+    expect(restoreSQL(JSON.stringify(data)).people).toBe(0);
+    data.people = [{ id: 'nope', name: 'x' }];
+    expect(() => restoreSQL(JSON.stringify(data))).toThrow(/Invalid people/);
+    data.people = [{ id: 'p_ada0000001', name: 'Ada', 'evil; DROP TABLE weeks': 1 }];
+    expect(() => restoreSQL(JSON.stringify(data))).toThrow(/Odd column name/);
+  });
+
   it('blob ids match git’s own', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'blob-'));
     const content = 'café & <tea>\n';

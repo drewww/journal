@@ -6,8 +6,9 @@
 // attr: it's computed at serialization time by diffing against the last saved
 // version (see week/serialize.js), so we never touch node markup while typing.
 //
-// Marks: `link`, `bold` and `italic`. In the tree (tree.js) a bullet's links
-// are `links: [{ from, to, href }]` and its bold / italic runs are
+// Marks: `link`, `mention`, `bold` and `italic`. In the tree (tree.js) a
+// bullet's links are `links: [{ from, to, href }]`, its mentions of people
+// `mentions: [{ from, to, person }]` and its bold / italic runs
 // `marks: [{ from, to, type }]`, offsets into its text, each present only
 // when there are some.
 
@@ -61,6 +62,15 @@ export const schema = new Schema({
       inclusive: false,
       toDOM: (mark) => ['a', { href: mark.attrs.href, target: '_blank', rel: 'noopener noreferrer' }, 0],
       parseDOM: [{ tag: 'a[href]', getAttrs: (dom) => ({ href: dom.getAttribute('href') }) }],
+    },
+    // A person, picked from the @ list (editor/mentions.js). The text is the
+    // name as typed; `person` is their id (people/people.js). Not inclusive:
+    // typing next to a mention is plain text.
+    mention: {
+      attrs: { person: {} },
+      inclusive: false,
+      toDOM: (mark) => ['span', { class: 'mention', 'data-person': mark.attrs.person }, 0],
+      parseDOM: [{ tag: 'span[data-person]', getAttrs: (dom) => ({ person: dom.getAttribute('data-person') }) }],
     },
     // ⌘B / ⌘I (editor/commands.js toggleStyle).
     bold: {

@@ -19,6 +19,10 @@ import { createWeekStrip } from './ui/weekstrip.js';
 import { createSearch } from './ui/search.js';
 import { createSearchIndex } from './search/search.js';
 import { el, cleanupList } from './ui/dom.js';
+import { createPeopleDirectory, shortName } from './people/directory.js';
+import { createPersonView } from './ui/person.js';
+import { setPeopleSource, refreshMentions } from './editor/mentions.js';
+import { schema } from './editor/schema.js';
 
 const STATUS_TEXT = {
   loading: 'Loading…',
@@ -42,6 +46,11 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
   let pendingTarget = null;
   const cleanups = cleanupList();
   const { listen } = cleanups;
+
+  // People, for mentions (people/directory.js, editor/mentions.js).
+  const people = createPeopleDirectory({ store });
+  const loadPeople = () => people.load().catch((err) => console.warn('[journal] people not loaded', err));
+  cleanups.add(people.onChange(() => page?.days.forEach((d) => refreshMentions(d.view))));
 
   const currentWeek = () => weekIdOf(today);
   const isCurrent = () => weekId === currentWeek();
@@ -166,6 +175,8 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
   }
 
   async function open(target) {
+    // Leaving a person's page first (if it can't save, stay on it).
+    if (personView?.isOpen && !(await personView.close({ quiet: true }))) return false;
     const mine = ++token;
     if (weekId && !(await leave())) {
       // Unsaved edits that can't be saved right now (offline or conflict):
@@ -218,7 +229,7 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
    */
   let refreshing = false;
   async function refresh() {
-    if (refreshing || !page || !saver || saver.unsaved || saver.status !== 'saved') return;
+    if (refreshing || !page || !saver || saver.unsaved || saver.status !== 'saved' || personView?.isOpen) return;
     refreshing = true;
     try {
       const id = weekId;
@@ -257,7 +268,11 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
   }
 
   listen(window, 'popstate', () => {
+    const person = personFromHash();
+    if (person) return void showPerson(person.id, { push: false });
+    if (decodeURIComponent(location.hash).startsWith('#@') && people.loaded) setHash(weekId, { replace: true }); // nobody by that name
     const target = weekFromHash();
+    if (personView?.isOpen) return void (target === weekId ? closePerson() : open(target));
     if (target !== weekId && target !== pendingTarget) open(target);
   });
   listen(els.prev, 'click', () => navigate(shiftWeek(weekId, -1)));
@@ -288,15 +303,95 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
   }
   // Search: ⌘K (ui/search.js). Desktop only. The open week is searched as
   // it is on the page, unsaved edits included.
+  const searchIndex = createSearchIndex({ store, liveDoc: () => (page ? page.snapshot() : null) });
   const search = touch() || !els.search ? null : createSearch({
     palette: els.search,
     view: els.searchView,
-    index: createSearchIndex({ store, liveDoc: () => (page ? page.snapshot() : null) }),
+    index: searchIndex,
     today: () => today,
     goTo: goToMatch,
     backToWeek: () => page?.activeView()?.focus(),
+    // People who match well come first; "@…" lists only people (just "@": those mentioned lately).
+    people: {
+      find: (query) => {
+        const q = query.trim();
+        if (!q.startsWith('@')) return people.best(q, mentionDates(), 3);
+        return q.length > 1 ? people.best(q.slice(1), mentionDates(), 8) : people.match('', mentionDates(), 8);
+      },
+      open: (id) => showPerson(id),
+    },
   });
   if (search) cleanups.add(() => search.destroy());
+
+  /**
+   * The latest date each person is mentioned on, for ordering the @ list:
+   * the open week, plus every week search has loaded (on a laptop, once
+   * search has been used). id → 'YYYY-MM-DD'.
+   */
+  function mentionDates() {
+    const dates = new Map();
+    const saw = (id, date) => { if ((dates.get(id) ?? '') < date) dates.set(id, date); };
+    for (const e of searchIndex.entries()) for (const id of e.people) saw(id, e.date);
+    for (const day of page?.days ?? []) {
+      day.view.state.doc.descendants((node) => {
+        const m = node.isText && schema.marks.mention.isInSet(node.marks);
+        if (m) saw(m.attrs.person, day.date);
+      });
+    }
+    return dates;
+  }
+  setPeopleSource({
+    get loaded() { return people.loaded; },
+    get: (id) => people.get(id),
+    match: (query) => people.match(query, mentionDates()),
+    add: (name) => people.add(name),
+    shortName,
+    open: (id) => showPerson(id),
+  });
+  cleanups.add(() => setPeopleSource(null));
+
+  // -------------------------------------------------------------------------
+  // a person's page (ui/person.js): a mention clicked, or chosen in ⌘K
+
+  const personView = els.personView && createPersonView({
+    view: els.personView, store, index: searchIndex, people, scrollInsets,
+    goTo: async (match) => {
+      await afterPerson();
+      await goToMatch(match);
+    },
+    onStatus: (status) => showStatus(status),
+    onClosed: () => afterPerson(),
+  });
+  if (personView) cleanups.add(() => personView.destroy());
+
+  const slug = (name) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  /** The person the URL names (#@ella-martinez), or null. */
+  function personFromHash() {
+    const h = decodeURIComponent(location.hash.slice(1));
+    if (!h.startsWith('@')) return null;
+    return people.match('', new Map(), Infinity).find((p) => slug(p.name) === h.slice(1)) ?? null;
+  }
+
+  /** Open someone's page, saving the open week first (if it can't save, stay). */
+  async function showPerson(id, { push = true } = {}) {
+    const person = people.get(id);
+    if (!personView || !person) return;
+    search?.hideView();
+    if (!personView.isOpen && !(await leave())) return notify('Not saved yet: try again in a moment');
+    if (push && decodeURIComponent(location.hash) !== `#@${slug(person.name)}`) history.pushState(null, '', `#@${slug(person.name)}`);
+    await personView.show(person.id);
+  }
+
+  /** Back from a person's page to the week (opened again: edits there may have changed it). */
+  async function closePerson() {
+    if (await personView.close({ quiet: true })) await afterPerson();
+  }
+  async function afterPerson() {
+    setHash(weekId, { replace: true });
+    const target = weekId;
+    weekId = null; // open it afresh, with whatever the person page saved
+    await open(target);
+  }
 
   /** Open a search match's week, then show the bullet there. */
   async function goToMatch({ week, id }) {
@@ -390,7 +485,7 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
    */
   async function moveTo(date, label) {
     const view = page?.activeView();
-    if (!view || moving) return;
+    if (!view || moving || personView?.isOpen) return; // (on a person's page: from the week page only)
     const target = weekIdOf(date);
     if (target === weekId) {
       if (page.moveToTopOf(view, date) === 'moved') notify(`Moved to ${label}`);
@@ -464,10 +559,12 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
     dropStartedTask();
     writeDraft();
     saver?.flush({ keepalive: true });
+    personView?.flush({ keepalive: true });
   };
   const comingBack = async () => {
     // The week never loaded (e.g. opened offline): try again.
     if (weekId && els.status.dataset.status === 'load-error') return void open(weekId);
+    loadPeople();
     await checkRollover();
     await refresh();
   };
@@ -508,15 +605,15 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
     if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
     if (e.key.length !== 1 && !EDITING_KEYS.has(e.key)) return;
     const el = document.activeElement;
-    if (el?.closest?.('.ProseMirror, input, textarea, select, [contenteditable="true"], dialog[open], .calendar, .search, .search-view')) return;
-    const view = page?.activeView();
+    if (el?.closest?.('.ProseMirror, input, textarea, select, [contenteditable="true"], dialog[open], .calendar, .search, .search-view, .person-view')) return;
+    const view = personView?.isOpen ? personView.activeView() : page?.activeView();
     if (!view) return;
     if (e.key.length !== 1) e.preventDefault(); // e.g. Tab shouldn't also move focus to the next button
     view.focus();
     view.dispatch(view.state.tr.scrollIntoView());
   }, true);
   listen(window, 'beforeunload', (e) => {
-    if (saver?.unsaved) e.preventDefault(); // browser asks "leave site?"
+    if (saver?.unsaved || personView?.unsaved) e.preventDefault(); // browser asks "leave site?"
   });
 
   /**
@@ -568,12 +665,28 @@ export function createApp({ store, els, now = () => new Date(), scrollInsets, dr
 
   return {
     start: async () => {
+      const peopleLoaded = loadPeople();
       const ok = await open(weekFromHash());
-      if (ok) readyToType();
+      if (!ok) return ok;
+      // A person's page in the URL (#@ella-martinez): open it once people are here.
+      if (decodeURIComponent(location.hash).startsWith('#@')) {
+        await peopleLoaded;
+        const person = personFromHash();
+        if (person) {
+          await showPerson(person.id, { push: false });
+          return ok;
+        }
+        setHash(weekId, { replace: true }); // nobody by that name: just the week
+      }
+      readyToType();
       return ok;
     },
     get page() { return page; },
     get saver() { return saver; },
+    /** The editor the caret is in: a card on a person's page, or the week page's. */
+    activeView: () => (personView?.isOpen ? personView.activeView() : page?.activeView()),
+    get personOpen() { return !!personView?.isOpen; },
+    showPerson,
     store,
     notify,
     destroy() {

@@ -3,7 +3,7 @@
 // Every night (and on "Back up now" in the menu) the Worker writes the whole
 // journal to the repo as one commit, and only if something changed:
 //
-//   journal-export.json   the Export file: import it to restore everything
+//   journal-export.json   the Export file (weeks and people): import it to restore everything
 //   weeks/<id>.md         each week as Markdown, readable on GitHub
 //   README.md             what this repo is
 //
@@ -18,6 +18,7 @@
 // The outcome of the last run is kept in D1 (backup_status) and shown in the menu.
 
 import { exportJSON, weeksToMarkdown } from '../../src/export/export.js';
+import { rowToPerson, byName } from '../../src/people/people.js';
 
 const README = `# Journal backup
 
@@ -30,17 +31,21 @@ Written automatically by the Journal app every night, when something changed.
 Git history has every earlier version.
 `;
 
-/** The files for these D1 rows ({ id, doc, version, updated_at }), deterministic for unchanged data. */
-export function backupFiles(rows) {
+/**
+ * The files for these D1 rows: weeks ({ id, doc, version, updated_at }) and
+ * people (every column). Deterministic for unchanged data.
+ */
+export function backupFiles(rows, peopleRows = []) {
   const weeks = [...rows]
     .sort((a, b) => (a.id < b.id ? 1 : -1))
     .map((r) => ({ id: r.id, version: r.version, doc: typeof r.doc === 'string' ? JSON.parse(r.doc) : r.doc }));
   // Stamp the export with the newest save rather than the clock, so a night
   // with no edits produces identical files (and no commit).
-  const newest = rows.reduce((max, r) => (r.updated_at > max ? r.updated_at : max), '');
+  const newest = [...rows, ...peopleRows].reduce((max, r) => (r.updated_at > max ? r.updated_at : max), '');
+  const people = peopleRows.map(rowToPerson).sort(byName);
   return [
     { path: 'README.md', content: README },
-    { path: 'journal-export.json', content: `${exportJSON(weeks, newest || null)}\n` },
+    { path: 'journal-export.json', content: `${exportJSON(weeks, newest || null, people)}\n` },
     ...weeks.map((w) => ({ path: `weeks/${w.id}.md`, content: weeksToMarkdown([w.doc]) })),
   ];
 }
@@ -173,10 +178,11 @@ export async function runBackup(env, { fetch = globalThis.fetch, now = () => new
   } else {
     try {
       const { results } = await env.DB.prepare('SELECT id, doc, version, updated_at FROM weeks').all();
+      const { results: people } = await env.DB.prepare('SELECT * FROM people').all();
       const repo = normalizeRepo(env.BACKUP_REPO);
       if (!repo) throw new Error(`BACKUP_REPO should look like owner/name, not "${env.BACKUP_REPO}"`);
       const { commit, changed } = await pushToGitHub({
-        files: backupFiles(results),
+        files: backupFiles(results, people),
         repo,
         token: env.GITHUB_TOKEN.trim(),
         message: `Backup ${at.slice(0, 10)}: ${results.length} weeks`,

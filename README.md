@@ -17,6 +17,11 @@ A personal weekly journal that works like a paper notebook. Each week is a page,
   - Toggle task ↔ note with ⌘↵, and done ↔ not done with ⌘⇧↵.
   - Checking a task off gets a small animation.
   - ⌘B and ⌘I for bold and italic, and paste a URL over text to link it.
+  - Type `@` to mention someone: pick them from the list, or add a new
+    person on the spot. Click a name for their page: every bullet that
+    mentions them, by month, editable right there. On a laptop they're in
+    ⌘K too (start with `@` for people only). A spreadsheet of people can be
+    loaded with `npm --prefix server run people`.
   - Collapse a bullet's children with the arrow beside it, or ⌘;. Collapsed
     bullets stay collapsed on every device.
 - **Moving things.**
@@ -46,7 +51,7 @@ Jump to any week or check the calendar quickly without changing apps.
 
 ## Search
 
-On a laptop, ⌘K searches every week. Matching bullets appear as you type, newest first, each with its date. Pick one with the arrows or a click to go to its week with that bullet highlighted. Press Enter to see every match, grouped by day. Search runs in the browser: the first search loads every week, and later ones load only the weeks that changed.
+On a laptop, ⌘K searches every week. Matching bullets appear as you type, newest first, each with its date (and matching people above them). Enter goes to the top one; pick another with the arrows or a click. Its week opens with that bullet highlighted. Press ⌘Enter to see every match, grouped by day. Search runs in the browser: the first search loads every week, and later ones load only the weeks that changed.
 
 ## How it's built
 
@@ -80,6 +85,7 @@ npm run deploy         # build and deploy to Cloudflare
 More in `docs/`:
 - [self-host.md](docs/self-host.md): running your own copy.
 - [backup.md](docs/backup.md): backups and restoring.
+- [people.md](docs/people.md): loading people from a spreadsheet, adding details, fixing them up.
 
 What's next is in [docs/thinking/roadmap.md](docs/thinking/roadmap.md); [plan.md](docs/thinking/plan.md) is the original brief.
 

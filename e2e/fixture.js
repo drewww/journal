@@ -33,15 +33,17 @@ export const WEEK = {
 export const NOW = '2026-12-02T18:00:00Z';
 
 /**
- * Load the app with a fixed clock and seeded weeks (default: just WEEK).
+ * Load the app with a fixed clock, seeded weeks (default: just WEEK) and
+ * people (default: none).
  * The clock is fixed, not frozen: timers still run.
  */
-export async function seed(page, { weeks = { '2026-W49': WEEK }, now = NOW, url = '/' } = {}) {
+export async function seed(page, { weeks = { '2026-W49': WEEK }, people = [], now = NOW, url = '/' } = {}) {
   await page.clock.setFixedTime(new Date(now));
-  await page.addInitScript((w) => {
+  await page.addInitScript(({ w, p }) => {
     window.__JOURNAL_TEST__ = true;
     window.__JOURNAL_SEED__ = w;
-  }, weeks);
+    window.__JOURNAL_PEOPLE__ = p;
+  }, { w: weeks, p: people });
   await page.goto(url);
   await page.waitForFunction(() => window.journal?.page);
 }
@@ -63,3 +65,9 @@ export const outline = (page, day) => page.evaluate((d) => window.journal.outlin
 export const place = (page, day, prefix, offset) =>
   page.evaluate(([d, p, o]) => window.journal.place(d, p, o), [day, prefix, offset]);
 
+
+/** A person as the store lists them. */
+export function person(id, name, extra = {}) {
+  const t = '2026-11-01T00:00:00.000Z';
+  return { id, name, createdAt: t, updatedAt: t, mergedInto: null, ...extra };
+}

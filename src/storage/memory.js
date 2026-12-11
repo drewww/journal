@@ -7,13 +7,20 @@
 
 import { assertValidWeek } from '../week/format.js';
 import { isWeekId } from '../week/dates.js';
+import { validateNewPerson, InvalidPersonError, byName } from '../people/people.js';
 
-export function createMemoryStore({ seed = {}, latency = 0, now = () => new Date().toISOString() } = {}) {
+/**
+ * @param seed    { [weekId]: weekDoc }
+ * @param people  [person] to start with (as the server would list them)
+ */
+export function createMemoryStore({ seed = {}, people: seedPeople = [], latency = 0, now = () => new Date().toISOString() } = {}) {
   const weeks = new Map(); // id → { doc, version, updatedAt }
   for (const [id, doc] of Object.entries(seed)) {
     assertValidWeek(doc, id);
     weeks.set(id, { doc: structuredClone(doc), version: 1, updatedAt: now() });
   }
+
+  const people = new Map(seedPeople.map((p) => [p.id, structuredClone(p)])); // id → person
 
   let failures = [];
   const settle = async () => {
@@ -60,6 +67,21 @@ export function createMemoryStore({ seed = {}, latency = 0, now = () => new Date
       return [...weeks.entries()]
         .map(([id, w]) => ({ id, version: w.version, updatedAt: w.updatedAt }))
         .sort((a, b) => (a.id < b.id ? 1 : -1));
+    },
+
+    async listPeople() {
+      await settle();
+      return [...people.values()].map((p) => structuredClone(p)).sort(byName);
+    },
+
+    async addPerson({ id, name }) {
+      const problems = validateNewPerson({ id, name });
+      if (problems.length) throw new InvalidPersonError(problems);
+      await settle();
+      if (people.has(id)) return { created: false };
+      const at = now();
+      people.set(id, { id, name: name.trim(), createdAt: at, updatedAt: at, mergedInto: null });
+      return { created: true };
     },
 
     /** Test helper: the next `n` calls reject with `error`. */

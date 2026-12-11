@@ -110,8 +110,34 @@ export const enter = (state, dispatch, view) => {
   return true;
 };
 
+/** The mention that ends at the caret: { from, to }, or null. */
+function mentionEndingAtCaret(state) {
+  const { empty, $head } = state.selection;
+  if (!empty || $head.parent.type !== schema.nodes.paragraph) return null;
+  const mark = $head.nodeBefore && schema.marks.mention.isInSet($head.nodeBefore.marks);
+  if (!mark) return null;
+  // Back from the caret through text with this same mention (bold inside a
+  // mention splits its text into pieces).
+  const pieces = [];
+  $head.parent.forEach((child, offset) => pieces.push({ child, from: $head.start() + offset }));
+  let i = pieces.findIndex((p) => p.from + p.child.nodeSize === $head.pos);
+  if (i < 0) return null; // the caret is inside the mention: an ordinary Backspace
+  let from = $head.pos;
+  while (i >= 0 && schema.marks.mention.isInSet(pieces[i].child.marks)?.attrs.person === mark.attrs.person) {
+    from = pieces[i].from;
+    i--;
+  }
+  return { from, to: $head.pos };
+}
+
 export const backspace = (state, dispatch) => {
   if (isBlockSelection(state.selection)) return deleteBlock(state, dispatch);
+  // A mention goes as a whole, like one word.
+  const mention = mentionEndingAtCaret(state);
+  if (mention) {
+    dispatch?.(state.tr.delete(mention.from, mention.to).scrollIntoView());
+    return true;
+  }
   const { empty, $head } = state.selection;
   if (!empty || !inParagraph(state) || $head.parentOffset !== 0) return false;
   treeCommand(T.mergeBackward)(state, dispatch);

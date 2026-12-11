@@ -9,6 +9,7 @@
 
 import { assertValidWeek, InvalidWeekError } from '../week/format.js';
 import { isWeekId } from '../week/dates.js';
+import { validateNewPerson, InvalidPersonError } from '../people/people.js';
 
 export class UnauthorizedError extends Error {
   constructor() {
@@ -83,6 +84,21 @@ export function createHttpStore({ base = '', fetch = globalThis.fetch.bind(globa
       const { status, data } = await call('GET', '/api/weeks');
       if (status !== 200) throw new Error(data.error ?? `HTTP ${status}`);
       return data;
+    },
+
+    async listPeople() {
+      const { status, data } = await call('GET', '/api/people');
+      if (status !== 200) throw new Error(data.error ?? `HTTP ${status}`);
+      return data;
+    },
+
+    async addPerson({ id, name }) {
+      const problems = validateNewPerson({ id, name });
+      if (problems.length) throw new InvalidPersonError(problems);
+      const { status, data } = await call('PUT', `/api/people/${id}`, { name });
+      if (status === 200) return { created: data.created };
+      if (status === 400 && data.problems) throw new InvalidPersonError(data.problems);
+      throw new Error(data.error ?? `HTTP ${status}`);
     },
   };
 }

@@ -8,7 +8,7 @@ Two layers:
 2. **A nightly copy in a private GitHub repo (off Cloudflare).** Every night
    at 10:00 UTC, the Worker commits the whole journal
    to the repo, but only if something changed:
-   - `journal-export.json`: everything, in the Export format. This is what you restore from.
+   - `journal-export.json`: everything (weeks and people), in the Export format. This is what you restore from.
    - `weeks/2026-W49.md` etc.: each week as Markdown, readable on GitHub.
 
    Files are only ever added or updated, never deleted, and git keeps every
@@ -69,9 +69,9 @@ any earlier version of it from the file's History), then:
 
     npm --prefix server run restore -- ~/Downloads/journal-export.json --remote
 
-This adds only the weeks the database doesn't have. To overwrite weeks that
-are there too:
+This adds only the weeks (and people) the database doesn't have. To
+overwrite those that are there too:
 
     npm --prefix server run restore -- ~/Downloads/journal-export.json --remote --replace
 
-Weeks not in the file are left alone. Reload the app on each device afterwards.
+Weeks and people not in the file are left alone. Reload the app on each device afterwards.

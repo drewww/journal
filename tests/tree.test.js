@@ -426,3 +426,23 @@ describe('bold / italic through Enter and Backspace', () => {
     expect(res.tree[0]).not.toHaveProperty('links');
   });
 });
+
+describe('mentions through Enter and Backspace', () => {
+  const P = (from, to, person = 'p_ella000001') => ({ from, to, person });
+
+  it('Enter splits them between the two halves', () => {
+    const t = outline('a:Ella and Sam');
+    t[0].mentions = [P(0, 4), P(9, 12, 'p_sam0000001')];
+    const [a, b] = splitBullet(t, { id: 'a', offset: 5 }, testCtx()).tree;
+    expect(a.mentions).toEqual([P(0, 4)]);
+    expect(b.mentions).toEqual([P(4, 7, 'p_sam0000001')]);
+  });
+
+  it('Backspace at the start joins them, shifting the second bullet’s', () => {
+    const t = outline('a:Ella\nb: Sam');
+    t[0].mentions = [P(0, 4)];
+    t[1].mentions = [P(1, 4, 'p_sam0000001')];
+    const res = mergeBackward(t, { id: 'b', offset: 0 }, testCtx());
+    expect(res.tree[0].mentions).toEqual([P(0, 4), P(5, 8, 'p_sam0000001')]);
+  });
+});

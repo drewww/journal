@@ -18,7 +18,7 @@ import './styles.css';
 import { createApp } from './app.js';
 import { createMemoryStore } from './storage/memory.js';
 import { createToolbar } from './ui/toolbar.js';
-import { sampleWeeks } from './dev/sample.js';
+import { sampleWeeks, samplePeople } from './dev/sample.js';
 import { todayDate } from './week/dates.js';
 import { installTestHooks } from './dev/hooks.js';
 import { createShortcutsDialog } from './ui/shortcuts.js';
@@ -48,6 +48,7 @@ const els = {
   calendar: $('calendar'),
   search: $('search'),
   searchView: $('search-view'),
+  personView: $('person-view'),
   prev: $('prev-week'),
   next: $('next-week'),
   thisWeek: $('this-week'),
@@ -63,7 +64,9 @@ const signin = useServer ? createSignIn() : null;
 
 /** A store for this session: the server, or memory seeded with `seed`. */
 function makeStore(seed) {
-  if (!useServer) return createMemoryStore({ seed });
+  // People: the tests' (window.__JOURNAL_PEOPLE__), or made-up ones in dev mode.
+  const people = window.__JOURNAL_PEOPLE__ ?? (window.__JOURNAL_SEED__ ? [] : samplePeople());
+  if (!useServer) return createMemoryStore({ seed, people });
   return createHttpStore({
     // Signed out mid-session (expired, or "sign out everywhere" elsewhere):
     // show the sign-in screen over the page. Edits stay in the editor and the
@@ -159,8 +162,8 @@ if (touch) {
   document.body.classList.add('has-toolbar');
   const dock = document.querySelector('.dock');
   const toolbar = createToolbar({
-    getView: () => app.page?.activeView(),
-    getPage: () => app.page,
+    getView: () => app?.activeView(),
+    getPage: () => (app?.personOpen ? null : app?.page), // moving between days: the week page only
   });
   dock.prepend(toolbar);
   document.body.prepend(dock);
