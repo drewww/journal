@@ -753,28 +753,21 @@ button.link {
 .person-date {
   position: absolute;
   top: 0;
-  height: calc(var(--line) * 1em);
   padding: 0;
   font: inherit;
   font-size: 12px;
+  line-height: calc(var(--line) * 17 / 12); /* the text's line (17px), so it sits mid-line */
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   color: var(--muted);
   background: none;
   border: none;
   cursor: pointer;
+  right: 0; /* at the end of the bullet's first line… */
 }
 .person-date:hover { color: var(--ink); text-decoration: underline; }
-/* With a mouse: in the left margin, past the disclosure arrows, on hover. */
-@media (hover: hover) and (pointer: fine) {
-  .person-date { right: calc(100% + 24px); opacity: 0; transition: opacity 120ms ease; }
-  .person-card:hover .person-date, .person-date:focus-visible { opacity: 1; }
-}
-/* On a phone: always there, grey, at the end of the bullet's first line. */
-@media not ((hover: hover) and (pointer: fine)) {
-  .person-date { right: 0; }
-  .person-editor > .ProseMirror > ul > li.bullet:first-child > .body > p { padding-right: 84px; }
-}
+/* …which leaves it room. */
+.person-editor > .ProseMirror > ul > li.bullet:first-child > .body > p { padding-right: 84px; }
 .person-path {
   margin-left: 24px;
   color: var(--muted);

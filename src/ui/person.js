@@ -1,7 +1,7 @@
 // A person's page (docs/thinking/people.md): every bullet that mentions them,
 // with its children, newest first, under month headings. Each bullet's date
-// is beside it: in the left margin on hover (a click goes to it in its
-// week), or on a phone, in grey at the end of its first line. It takes the
+// is in grey at the end of its first line (a click goes to it in its
+// week). It takes the
 // week page's place, like search's results view; Escape or "Back to week"
 // leaves.
 //

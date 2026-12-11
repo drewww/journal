@@ -136,12 +136,12 @@ test('a mention of someone unknown does nothing when clicked', async ({ page }) 
   await expect(view(page)).toBeHidden();
 });
 
-test('with a mouse, a bullet’s date is in the left margin and shows on hover', async ({ page }) => {
+test('a bullet’s date is always shown, at the end of its first line', async ({ page }) => {
   await click(page.locator('#week .mention').first());
-  const card = cards(page).first();
-  const date = card.locator('.person-date');
-  await expect(date).toHaveCSS('opacity', '0');
-  const [d, c] = await Promise.all([date.boundingBox(), card.locator('.ProseMirror').boundingBox()]);
-  expect(d.x + d.width).toBeLessThan(c.x); // left of the bullet
-  expect(Math.abs(d.y - c.y)).toBeLessThan(4); // on its first line
+  const row = cards(page).first().locator('.person-row');
+  const date = row.locator('.person-date');
+  await expect(date).toHaveCSS('opacity', '1');
+  const [d, r] = await Promise.all([date.boundingBox(), row.boundingBox()]);
+  expect(Math.abs(d.x + d.width - (r.x + r.width))).toBeLessThan(2); // right-aligned
+  expect(Math.abs(d.y - r.y)).toBeLessThan(4); // on the first line
 });
