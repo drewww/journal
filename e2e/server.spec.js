@@ -383,8 +383,7 @@ test('search loads every week in one request and finds edits made elsewhere', as
   expect(batches[1]).toContain('ids=2026-W40');
   expect(batches[1]).not.toContain('2025-W50');
 
-  await page.keyboard.press('Enter');
-  await page.locator('.search-hit').first().click();
+  await page.keyboard.press('Enter'); // the top match
   await expect(page.locator('#week-label')).toHaveText('Sep 28 – Oct 4, 2026');
   await expect(page.locator('li.bullet.found > .body > p')).toHaveText('dentist rescheduled');
 });
