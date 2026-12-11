@@ -48,9 +48,14 @@ test('a nickname is what goes in; matching works on any word; Tab and a click pi
   expect((await page.evaluate(() => window.journal.cursor())).focused).toBe(true);
 });
 
-test('nobody fits: "New person" makes them, and the mention points at them', async ({ page }) => {
+test('nobody fits: "New person" makes them (any case, across spaces), and the mention points at them', async ({ page }) => {
   await place(page, 2, 'first of Monday', 15);
-  await page.keyboard.type(' and @Zed Ortiz');
+  await page.keyboard.type(' and @zed');
+  await expect(rows(page)).toHaveText(['New person: zed']);
+  await page.keyboard.type(' ');
+  await expect(rows(page)).toHaveText(['New person: zed']);
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace');
+  await page.keyboard.type('Zed Ortiz');
   await expect(rows(page)).toHaveText(['New person: Zed Ortiz']);
   await page.keyboard.press('Enter');
   await expect(firstP(page, 2).locator('.mention')).toHaveText('Zed');
@@ -60,15 +65,15 @@ test('nobody fits: "New person" makes them, and the mention points at them', asy
   expect(await stored(page)).toBe(`first of Monday and <span data-person="${zed.id}">Zed</span> `);
 });
 
-test('Escape leaves a plain @; an email address never opens the list; ordinary words close it', async ({ page }) => {
+test('Escape leaves a plain @; an email address never opens the list; a sentence closes it', async ({ page }) => {
   await place(page, 2, 'first of Monday', 15);
   await page.keyboard.type(' @el');
   await expect(list(page)).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(list(page)).toHaveCount(0);
-  await page.keyboard.type('se me@example.com, @qq went');
+  await page.keyboard.type('se me@example.com, @qq went to lunch');
   await expect(list(page)).toHaveCount(0);
-  await expect(firstP(page, 2)).toHaveText('first of Monday @else me@example.com, @qq went');
+  await expect(firstP(page, 2)).toHaveText('first of Monday @else me@example.com, @qq went to lunch');
   await expect(firstP(page, 2).locator('.mention')).toHaveCount(0);
 });
 

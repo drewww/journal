@@ -5,9 +5,10 @@
 //
 // The list opens when @ is typed at the start of a bullet or after a space
 // (so an email address doesn't open it). ↑/↓ choose, Enter or Tab pick,
-// Escape closes it and leaves the @. A click or tap picks too. Past a space,
-// with nobody matching, it stays open only while what's typed looks like a
-// name ("@Zed Ortiz", for a new person); ordinary words close it.
+// Escape closes it and leaves the @. A click or tap picks too. It stays open
+// across spaces (for "@Zed Ortiz", a new person) up to three words; with
+// nobody matching, punctuation or a double space closes it, so a sentence
+// typed after an @ doesn't turn into a person.
 //
 // Clicking or tapping a mention of someone known opens their page.
 //
@@ -43,8 +44,11 @@ function typedQuery(state) {
 
 const CLOSED = { active: false };
 
-/** "Zed", "Zed Ortiz", "Mary-Kate O'Neil " — each word capitalised. */
-const looksLikeName = (query) => /^(\p{Lu}[\p{L}'’.-]*\s?)+$/u.test(query);
+/**
+ * Could this still be someone's name? Up to three words of letters (and
+ * ' ’ . -), single spaces: "zed", "Zed Ortiz ", "mary-kate o'neil".
+ */
+const nameSoFar = (query) => /^[\p{L}'’.-]+( [\p{L}'’.-]+){0,2} ?$/u.test(query) && !/[.]\s?$/.test(query);
 
 /** The rows for a query: matching people, then "New person" if nobody has exactly that name. */
 export function listFor(query) {
@@ -81,7 +85,7 @@ export const mentionPlugin = new Plugin({
       if (meta?.close) return { active: false, dismissed: typed?.from ?? null };
       if (!typed) return CLOSED;
       if (prev.active && prev.from === typed.from) {
-        if (/\s/.test(typed.query) && !people.match(typed.query.trim()).length && !looksLikeName(typed.query)) {
+        if (/\s/.test(typed.query) && !people.match(typed.query.trim()).length && !nameSoFar(typed.query)) {
           return { active: false, dismissed: typed.from };
         }
         const index = meta?.index ?? (typed.query === prev.query ? prev.index : 0);
