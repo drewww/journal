@@ -200,8 +200,10 @@ as plain text.
 
 - **Header:** the name, and title · team when the table has them. Nothing
   else.
-- **Body:** months, newest first; within a month, days newest first; within
-  a day, bullets in their order on that day.
+- **Body:** month headings, newest first; the bullets newest first (in
+  their order within a day). No grouping by day: each bullet's date is in
+  the left margin on hover (a click goes to it in its week), or on a phone,
+  in grey at the end of its first line.
 - **What's included:** each bullet that mentions the person, **with all its
   children** (the notes under "Meet with @Ella" are the point, and they
   won't mention her). If a mentioned bullet sits under one that doesn't

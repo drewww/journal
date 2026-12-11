@@ -31,14 +31,15 @@ const stored = (page, week) => page.evaluate(async (w) => (await window.journal.
 
 test.beforeEach(({ page }) => seed(page, { weeks: { '2026-W49': W49, '2026-W45': W45 }, people: PEOPLE }));
 
-test('clicking a mention opens their page: by month, each bullet with its children; Escape goes back', async ({ page }) => {
+test('clicking a mention opens their page: by month, each bullet with its children and date; Escape goes back', async ({ page }) => {
   await click(page.locator('#week .mention').first());
   await expect(view(page)).toBeVisible();
   await expect(page.locator('#week')).toBeHidden();
   await expect(view(page).locator('.person-name')).toHaveText('Ella Martinez');
   await expect(view(page).locator('.person-detail')).toHaveText('Engineering Manager · Platform');
   await expect(view(page).locator('.person-month')).toHaveText(['December 2026', 'November 2026']);
-  await expect(view(page).locator('.person-day')).toHaveText(['Wednesday, Dec 2', 'Wednesday, Nov 4']);
+  await expect(view(page).locator('.person-day')).toHaveCount(0); // no grouping by day
+  await expect(view(page).locator('.person-date')).toHaveText(['Wed, Dec 2', 'Wed, Dec 2', 'Wed, Nov 4']);
   await expect(cards(page)).toHaveCount(3);
   await expect(cards(page).nth(0).locator('p')).toHaveText(['Meet with Ella', 'Wants more ownership of the API work']);
   await expect(cards(page).nth(1).locator('.person-path')).toHaveText('Planning');
@@ -81,9 +82,9 @@ test('editing on the page edits the journal: the week has it, saved, and it’s 
   await expect(cards(page).nth(0).locator('p').nth(1)).toHaveText('Wants MUCH more ownership of the API work');
 });
 
-test('a day’s heading goes to that bullet in its week', async ({ page }) => {
+test('a bullet’s date goes to it in its week', async ({ page }) => {
   await click(page.locator('#week .mention').first());
-  await click(view(page).locator('.person-day').nth(1));
+  await click(view(page).locator('.person-date').nth(2));
   await expect(view(page)).toBeHidden();
   await expect(page.locator('#week-label')).toHaveText('Nov 2 – 8, 2026');
   await expect(page.locator('li.bullet.found')).toHaveCount(1);
@@ -133,4 +134,14 @@ test('a mention of someone unknown does nothing when clicked', async ({ page }) 
   await click(page.locator('.day').nth(2).locator('[data-person]'));
   await page.waitForTimeout(300);
   await expect(view(page)).toBeHidden();
+});
+
+test('with a mouse, a bullet’s date is in the left margin and shows on hover', async ({ page }) => {
+  await click(page.locator('#week .mention').first());
+  const card = cards(page).first();
+  const date = card.locator('.person-date');
+  await expect(date).toHaveCSS('opacity', '0');
+  const [d, c] = await Promise.all([date.boundingBox(), card.locator('.ProseMirror').boundingBox()]);
+  expect(d.x + d.width).toBeLessThan(c.x); // left of the bullet
+  expect(Math.abs(d.y - c.y)).toBeLessThan(4); // on its first line
 });

@@ -748,6 +748,13 @@ test('a person’s page on a phone: tapping a mention opens it, and the toolbar 
   await page.locator('.day').nth(2).locator('.mention').tap();
   const view = page.locator('#person-view');
   await expect(view.locator('.person-name')).toHaveText('Ella Martinez');
+  // The date: always shown, at the end of the bullet's first line.
+  const date = view.locator('.person-date');
+  await expect(date).toHaveText('Mon, Nov 30');
+  await expect(date).toHaveCSS('opacity', '1');
+  const [d, row] = await Promise.all([date.boundingBox(), view.locator('.person-row').boundingBox()]);
+  expect(Math.abs(d.x + d.width - (row.x + row.width))).toBeLessThan(2);
+  expect(Math.abs(d.y - row.y)).toBeLessThan(4);
   await view.locator('.person-card p', { hasText: 'notes' }).tap();
   await page.getByRole('button', { name: 'Task / note' }).tap();
   await expect(view.locator('.person-card li.bullet').nth(1)).toHaveAttribute('data-kind', 'open');

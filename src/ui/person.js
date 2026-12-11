@@ -1,6 +1,9 @@
 // A person's page (docs/thinking/people.md): every bullet that mentions them,
-// with its children, by month and day, newest first. It takes the week
-// page's place, like search's results view; Escape or "Back to week" leaves.
+// with its children, newest first, under month headings. Each bullet's date
+// is beside it: in the left margin on hover (a click goes to it in its
+// week), or on a phone, in grey at the end of its first line. It takes the
+// week page's place, like search's results view; Escape or "Back to week"
+// leaves.
 //
 // The bullets are the journal's own, editable here: each card is a small day
 // editor, and each week with cards on the page has its own save loop
@@ -24,7 +27,7 @@ import { docToTree } from '../editor/convert.js';
 import { getCtx } from '../editor/commands.js';
 import { createSaver } from '../sync/saver.js';
 import { mentionedBullets, monthLabel, placeOf, putBack } from '../people/mentioned.js';
-import { formatDayHeader, mondayOf } from '../week/dates.js';
+import { formatDayHeader, formatShortDate, mondayOf, todayDate } from '../week/dates.js';
 import { el, cleanupList } from './dom.js';
 
 const WORST = ['conflict', 'error', 'saving', 'dirty', 'saved'];
@@ -74,26 +77,12 @@ export function createPersonView({ view, store, index, people, goTo, onStatus = 
     if (!found.length) body.append(el('p', 'person-note', `Nothing mentions ${person.name} yet.`));
 
     let month = null;
-    let day = null;
-    let dayList = null;
     for (const m of found) {
       if (m.date.slice(0, 7) !== month) {
         month = m.date.slice(0, 7);
         body.append(el('h2', 'person-month', monthLabel(month)));
-        day = null;
       }
-      if (m.date !== day) {
-        day = m.date;
-        const h = el('button', 'person-day', formatDayHeader(m.date));
-        h.type = 'button';
-        h.title = 'Go to this day';
-        const first = m.node.id;
-        h.addEventListener('click', () => leaveFor({ week: m.week, id: first }));
-        body.append(h);
-        dayList = el('div', 'person-cards');
-        body.append(dayList);
-      }
-      dayList.append(card(m));
+      body.append(card(m));
     }
     for (const w of open.weeks.values()) w.saver = saverFor(w);
     active = open.cards[0]?.view ?? null;
@@ -110,8 +99,14 @@ export function createPersonView({ view, store, index, people, goTo, onStatus = 
     }
     const box = el('div', 'person-card');
     if (m.path.length) box.append(el('div', 'person-path', m.path.map(short).join(' › ')));
+    const row = el('div', 'person-row');
+    const date = el('button', 'person-date', formatShortDate(m.date, todayDate()));
+    date.type = 'button';
+    date.title = `${formatDayHeader(m.date)}: go to it`;
+    date.addEventListener('click', () => leaveFor({ week: m.week, id: c.place.ids[0] ?? m.node.id }));
     const place = el('div', 'person-editor');
-    box.append(place);
+    row.append(date, place);
+    box.append(row);
     const c = { week: w, place: placeOf(w.doc, m.date, m.node.id), saved: [m.node], view: null };
     c.view = createDayEditor({
       place,
