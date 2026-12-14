@@ -316,3 +316,41 @@ test.describe('check-off effect', () => {
     expect([c.focused, c.text, c.offset]).toEqual([true, 'short', 3]);
   });
 });
+
+test.describe('deleting without a Backspace key (phone keyboards)', () => {
+  // What a phone keyboard sends when it deletes without a usable key event:
+  // only the browser's "about to delete" event.
+  const nativeDelete = (page, inputType = 'deleteContentBackward') => page.evaluate((type) => {
+    const e = new InputEvent('beforeinput', { inputType: type, bubbles: true, cancelable: true });
+    document.activeElement.dispatchEvent(e);
+    return e.defaultPrevented;
+  }, inputType);
+
+  test('an empty bullet goes in one press, like Backspace (it used to add one, or indent)', async ({ page }) => {
+    await place(page, 0, 'short', 5);
+    await page.keyboard.press('Enter');
+    expect(await outline(page, 0)).toContain('[ ] ');
+    expect(await nativeDelete(page)).toBe(true); // handled here, not by the browser
+    expect(await outline(page, 0)).not.toContain('[ ] ');
+    expect((await cursor(page)).text).toBe('short');
+  });
+
+  test('an empty bullet after a collapsed one goes without taking its hidden children', async ({ page }) => {
+    await place(page, 0, 'level0', 0);
+    await page.keyboard.press('ControlOrMeta+Semicolon'); // collapse
+    await place(page, 0, 'level0', 6);
+    await page.keyboard.press('Enter'); // an empty bullet after it
+    await nativeDelete(page);
+    const lines = await outline(page, 0);
+    expect(lines.filter((l) => /level\d/.test(l))).toHaveLength(6); // level0 and all five hidden levels
+    expect(lines).not.toContain('[ ] ');
+  });
+
+  test('inside a bullet’s text, the browser deletes as usual; at its end, forward delete follows Delete', async ({ page }) => {
+    await place(page, 2, 'first of Monday', 5);
+    expect(await nativeDelete(page)).toBe(false); // mid-text: left to the browser
+    await place(page, 2, 'first of Monday', 15);
+    expect(await nativeDelete(page, 'deleteContentForward')).toBe(true);
+    expect(await outline(page, 2)).toEqual(['[ ] first of Mondaysecond of Monday']);
+  });
+});

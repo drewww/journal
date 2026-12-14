@@ -37,8 +37,6 @@ Effort: **S** = under an hour, **M** = an afternoon, **L** = a day or more.
 - **Bold / italic on the phone (S).** Untested: iOS's text menu (Format →
   B / I) should work, since the editor reads back `<b>` / `<i>`. Check on a
   real iPhone, then add a test that sends the same commands.
-- **Delete on an empty bullet, on the phone (S).** Seen once: the first
-  press indented it, the second deleted it. Not reproduced yet.
 
 ## Calendar and week strip polish
 

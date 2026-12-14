@@ -136,6 +136,7 @@ export function createDayEditor({ place, tree, nav, onChange, onFocus, scrollIns
     },
     handleDOMEvents: {
       keydown: (v, event) => nav.keydown(v, event),
+      beforeinput: (v, event) => nativeDelete(v, event),
       // A press on a link doesn't place the caret (or focus the editor);
       // the click that follows opens it.
       mousedown: (v, event) => {
@@ -153,6 +154,24 @@ export function createDayEditor({ place, tree, nav, onChange, onFocus, scrollIns
     },
   });
   return view;
+}
+
+/**
+ * Phone keyboards often delete without a Backspace / Delete key event (or
+ * with one ProseMirror can't use), so the browser edits the page itself and
+ * ProseMirror reads the result back. Inside a bullet's text that's fine;
+ * across bullets (at the start or end of one) the browser's idea of
+ * deleting doesn't follow the outline's rules: it added a bullet, or took a
+ * collapsed bullet's hidden children with it. So there, do what the keys do.
+ */
+const BACKWARD = new Set(['deleteContentBackward', 'deleteWordBackward', 'deleteSoftLineBackward', 'deleteHardLineBackward']);
+const FORWARD = new Set(['deleteContentForward', 'deleteWordForward', 'deleteSoftLineForward', 'deleteHardLineForward']);
+function nativeDelete(view, event) {
+  const cmd = BACKWARD.has(event.inputType) ? C.backspace : FORWARD.has(event.inputType) ? C.del : null;
+  if (!cmd || event.isComposing) return false;
+  if (!cmd(view.state, view.dispatch, view)) return false; // inside the text: the browser's own delete is right
+  event.preventDefault();
+  return true;
 }
 
 const linkAt = (event) => event.target.closest?.('a[href]');
